@@ -19,7 +19,11 @@ class C {
   static const goldDark = Color(0xFFB07D00);
   static const locked = Color(0xFFC9C1B4);
   static const water = Color(0xFF3E9BDB);
-  static const boardBg = Color(0xFF2F2A25);
+  // 보드 판 = 나무 테를 두른 흙 화단 (2026-11-28). boardBg 는 흙 색이고 씨앗·발아 칸 색을 섞는 바탕이기도 하다
+  static const boardBg = Color(0xFF33241B);
+  static const boardRim = Color(0xFF8F6342);
+  static const boardRimLight = Color(0xFFA67650);
+  static const boardRimDark = Color(0xFF5C3E29);
   static const dim = Color(0x8C1D1A16);
 }
 

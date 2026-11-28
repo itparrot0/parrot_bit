@@ -193,16 +193,65 @@ class GamePainter extends CustomPainter {
         Paint()..color = const Color.fromRGBO(0, 0, 0, 0.55),
       );
     }
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(L.boardOuter, const Radius.circular(36)),
-      Paint()..color = C.boardBg,
-    );
+    _planter(canvas);
     if (sprites.ready(skinId)) {
       _cellsSprites(canvas);
     } else {
       _cellsCode(canvas);
     }
     if (fx.dim) canvas.restore();
+  }
+
+  /// 보드 판: 나무 테를 두른 흙 화단. 모두 boardOuter 안에 그려서 배치는 바뀌지 않는다.
+  /// 테 두께는 칸 바깥 여백(pad)의 45% (6~18) — 칸이 작은 큰 보드에서도 칸을 가리지 않는다
+  void _planter(Canvas canvas) {
+    final o = L.boardOuter;
+    final rim = (L.pad * 0.45).clamp(6.0, 18.0).toDouble();
+    final depth = rim * 0.45; // 아래쪽에 보이는 테의 두께
+    const r = Radius.circular(36);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(o, r),
+      Paint()..color = C.boardRimDark,
+    );
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTRB(o.left, o.top, o.right, o.bottom - depth),
+        r,
+      ),
+      Paint()..color = C.boardRim,
+    );
+    // 테 윗면의 빛
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(
+          o.left + rim * 0.9,
+          o.top + rim * 0.2,
+          o.width - rim * 1.8,
+          rim * 0.22,
+        ),
+        Radius.circular(rim * 0.11),
+      ),
+      Paint()..color = C.boardRimLight,
+    );
+    // 흙
+    final soil = RRect.fromRectAndRadius(
+      Rect.fromLTRB(
+        o.left + rim,
+        o.top + rim,
+        o.right - rim,
+        o.bottom - rim - depth,
+      ),
+      Radius.circular(math.max(8.0, 36 - rim)),
+    );
+    canvas.drawRRect(soil, Paint()..color = C.boardBg);
+    // 테가 흙 위쪽에 드리우는 그늘
+    canvas.save();
+    canvas.clipRRect(soil);
+    canvas.drawRect(
+      Rect.fromLTWH(soil.left, soil.top, soil.width, rim * 0.5),
+      Paint()..color = const Color(0x47000000),
+    );
+    canvas.restore();
   }
 
   /// 칸을 스프라이트 시트로: 상태별 시트마다 drawRawAtlas 한 번(+ light 레이어 한 번)
