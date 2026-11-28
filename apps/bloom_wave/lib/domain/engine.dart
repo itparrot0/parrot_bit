@@ -8,6 +8,7 @@
 //  - 웨이브가 진행 중일 때도 탭할 수 있다(realtime). 틱 사이 "어느 줄을, 언제" 넣느냐가 플레이어의 선택이다.
 //  - 활성 슬롯의 물방울은 자동으로 동작한다. 한 틱에 "한 링"씩 퍼진다.
 //    링 = 그 물방울과 같은 색인 발아 칸 전체 (발아한 순서대로). 남은 양만큼만 개화.
+//    (시험 중: [bloomOrder] 가 surrounded 면 주변에 핀 꽃이 많은 칸부터, topDown 이면 윗줄부터)
 //  - 개화한 칸은 8방향(남동>남>남서>서>북서>북>북동>동)의 씨앗을 색과 상관없이 발아시킨다.
 //  - 물방울은 발아 칸에만 소모된다. 양이 남으면 슬롯에 남아 다음 틱에 다음 링을 다시 계산한다.
 //  - 슬롯의 어떤 물방울도 더 퍼질 수 없으면 "안정" 상태. 이때 슬롯이 모두 차 있으면 실패.
@@ -499,6 +500,39 @@ List<(int, int)> deployGroup(Level level, State s, [int lane = 0]) {
 int deploy(Level level, State s, [int lane = 0]) =>
     deployGroup(level, s, lane).first.$1;
 
+/// 링 안에서 물방울 양이 모자랄 때 어느 발아 칸부터 피우나 (2026-11-24 시험 중)
+enum BloomOrder {
+  /// 먼저 발아한 칸부터 (출시 팩이 이 규칙으로 생성·검증됨)
+  sprouted,
+
+  /// 주변 8칸에 이미 핀 꽃(색 무관)이 많은 칸부터, 같으면 먼저 발아한 칸부터.
+  /// 빈틈부터 메워지며 핀 영역이 넓어지는 것으로 보인다
+  surrounded,
+
+  /// 보드 전체에서 맨 윗줄의 발아 칸부터 한 줄씩 아래로, 같은 줄은 왼쪽부터 (2026-11-28)
+  topDown,
+}
+
+/// 시험용 전역 설정. 기본값은 빌드 옵션 `--dart-define=BLOOM_ORDER=surrounded|topDown` 으로 바꿀 수 있고,
+/// 디버그 빌드에서는 홈 화면의 DEBUG 패널에서 바꾼다. 솔버·힌트도 같은 값을 쓴다
+BloomOrder bloomOrder = BloomOrder.values.firstWhere(
+  (o) => o.name == const String.fromEnvironment('BLOOM_ORDER'),
+  orElse: () => BloomOrder.sprouted,
+);
+
+/// i 칸 주변 8칸 중 개화한 칸 수
+int bloomedNeighbors(Level level, State s, int i) {
+  final w = level.width, h = level.height;
+  final x = i % w, y = i ~/ w;
+  var n = 0;
+  for (final (dx, dy) in dir8) {
+    final nx = x + dx, ny = y + dy;
+    if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+    if (s.cell[ny * w + nx] == bloom) n++;
+  }
+  return n;
+}
+
 /// 한 틱: 슬롯 순서대로 각 물방울이 한 링씩 퍼진다
 TickEvent tick(Level level, State s) {
   final w = level.width, h = level.height, cells = level.cells;
@@ -514,7 +548,18 @@ TickEvent tick(Level level, State s) {
         ring.add(i);
       }
     }
-    ring.sort((a, b) => s.seq[a] - s.seq[b]);
+    if (bloomOrder == BloomOrder.topDown) {
+      ring.sort(); // 칸 번호 = 줄 × 폭 + 열 이라 번호 순이 곧 위→아래, 왼→오른
+    } else if (bloomOrder == BloomOrder.surrounded && ring.length > d.amount) {
+      // 이 슬롯이 피우기 직전의 보드로 센다 (앞 슬롯이 이번 틱에 피운 칸은 포함)
+      final nb = {for (final i in ring) i: bloomedNeighbors(level, s, i)};
+      ring.sort((a, b) {
+        final c = nb[b]! - nb[a]!;
+        return c != 0 ? c : s.seq[a] - s.seq[b];
+      });
+    } else {
+      ring.sort((a, b) => s.seq[a] - s.seq[b]);
+    }
     final bloomed = ring.length > d.amount ? ring.sublist(0, d.amount) : ring;
     for (final i in bloomed) {
       s.cell[i] = bloom;

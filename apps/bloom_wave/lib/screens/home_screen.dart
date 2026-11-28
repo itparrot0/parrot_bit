@@ -1,13 +1,12 @@
 // 홈: 스테이지 시작 버튼 + 상점·스킨 뽑기 버튼 (2026-11-04). 지난 스테이지를 고르는 메뉴는 없다.
-// 위쪽에는 햇빛(라이프, 왼쪽)과 골드 잔액(오른쪽), 가운데에는 가장 최근에 완성한 그림(없으면 첫 그림의 실루엣).
+// 위쪽에는 햇빛(라이프, 왼쪽)과 골드 잔액(오른쪽). 가운데 그림은 2026-11-28 에 뺐다.
 // 뒤로 가기는 종료 확인.
-import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
 import '../app.dart';
+import '../domain/engine.dart' show BloomOrder, bloomOrder;
 import '../game/game_painter.dart';
 import '../ui/sun.dart';
 import '../ui/theme.dart';
@@ -24,29 +23,16 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen>
-    with SingleTickerProviderStateMixin {
-  late final Ticker _ticker;
-  final ValueNotifier<double> _time = ValueNotifier(0);
+class _HomeScreenState extends State<HomeScreen> {
   bool _exitDialog = false;
 
   /// 햇빛 패널 (배지를 누르거나 햇빛 없이 시작하려 할 때)
   bool _lives = false;
   bool _livesEmpty = false;
 
-  @override
-  void initState() {
-    super.initState();
-    _ticker = createTicker((d) => _time.value = d.inMilliseconds.toDouble())
-      ..start();
-  }
-
-  @override
-  void dispose() {
-    _ticker.dispose();
-    _time.dispose();
-    super.dispose();
-  }
+  /// 디버그: 스테이지 고르기 패널과 고른 번호
+  bool _debugPick = false;
+  int _debugStage = 1;
 
   void _start(AppServices app, int n) {
     // 햇빛이 없으면 시작하지 않고 채우기 패널 (시작할 때 1개를 쓰는 것은 게임 화면이 한다)
@@ -68,6 +54,19 @@ class _HomeScreenState extends State<HomeScreen>
     );
   }
 
+  /// 디버그: 고른 스테이지를 바로 한다 (햇빛·진행·골드에 영향 없음)
+  void _debugPlay(int n) {
+    setState(() => _debugPick = false);
+    Navigator.of(context).push(
+      PageRouteBuilder<void>(
+        pageBuilder: (_, _, _) => GameScreen(levelNo: n, debug: true),
+        transitionDuration: const Duration(milliseconds: 180),
+        transitionsBuilder: (_, a, _, child) =>
+            FadeTransition(opacity: a, child: child),
+      ),
+    );
+  }
+
   void _open(Widget screen) {
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => screen));
   }
@@ -76,17 +75,14 @@ class _HomeScreenState extends State<HomeScreen>
   Widget build(BuildContext context) {
     final app = AppServices.of(context);
     final next = app.nextStage;
-    final cleared = [
-      for (final l in app.levels)
-        if (app.save.data.cleared.contains(l.id)) l,
-    ];
-    final art = cleared.isNotEmpty ? cleared.last : app.levels.first;
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
         setState(() {
-          if (_lives) {
+          if (_debugPick) {
+            _debugPick = false;
+          } else if (_lives) {
             _lives = false;
           } else {
             _exitDialog = !_exitDialog;
@@ -141,19 +137,6 @@ class _HomeScreenState extends State<HomeScreen>
                   size: 46,
                   color: C.inkSoft,
                   weight: FontWeight.w500,
-                ),
-              ),
-              // 그림이 위아래로 천천히 떠 있다
-              ValueListenableBuilder<double>(
-                valueListenable: _time,
-                builder: (context, t, _) => Positioned(
-                  left: kW / 2 - 260,
-                  top: top + 940 - 260 + math.sin(t / 900) * 14,
-                  width: 520,
-                  height: 520,
-                  child: CustomPaint(
-                    painter: ArtPainter(art, silhouette: cleared.isEmpty),
-                  ),
                 ),
               ),
               if (next != null)
@@ -241,6 +224,36 @@ class _HomeScreenState extends State<HomeScreen>
                   onTap: () => _open(const GachaScreen()),
                 ),
               ),
+              // 디버그 도구: 스테이지 고르기 (디버그 빌드에서만)
+              if (app.debugTools)
+                At(
+                  x: kW / 2,
+                  y: kH - bottom - 200,
+                  w: 520,
+                  h: 110,
+                  child: PillButton(
+                    'DEBUG · 스테이지 고르기',
+                    key: const ValueKey('btn-debug-stage'),
+                    w: 500,
+                    h: 90,
+                    size: 32,
+                    color: C.bgDeep,
+                    textColor: C.inkSoft,
+                    onClick: app.sfx.click,
+                    onTap: () => setState(() {
+                      _debugStage = (next ?? app.total).clamp(1, app.total);
+                      _debugPick = true;
+                    }),
+                  ),
+                ),
+              if (_debugPick)
+                _DebugStagePanel(
+                  app: app,
+                  stage: _debugStage,
+                  onChange: (n) => setState(() => _debugStage = n),
+                  onPlay: () => _debugPlay(_debugStage),
+                  onClose: () => setState(() => _debugPick = false),
+                ),
               if (_lives)
                 LivesPanel(
                   app: app,
@@ -285,6 +298,130 @@ class _HomeScreenState extends State<HomeScreen>
                 ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 디버그: 스테이지 번호를 골라 바로 한다. ±1 / ±10 / ±100 으로 옮기고, 그림 이름·판 크기를 보여 준다
+class _DebugStagePanel extends StatelessWidget {
+  const _DebugStagePanel({
+    required this.app,
+    required this.stage,
+    required this.onChange,
+    required this.onPlay,
+    required this.onClose,
+  });
+  final AppServices app;
+  final int stage;
+  final ValueChanged<int> onChange;
+  final VoidCallback onPlay, onClose;
+
+  Widget _step(int d) => PillButton(
+    d > 0 ? '+$d' : '$d',
+    key: ValueKey('btn-debug-step-$d'),
+    w: d.abs() >= 100 ? 150 : 120,
+    h: 110,
+    size: 34,
+    color: C.panel,
+    textColor: C.ink,
+    onClick: app.sfx.click,
+    onTap: () => onChange((stage + d).clamp(1, app.total)),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final level = app.levels[stage - 1];
+    return OverlayPanel(
+      key: const ValueKey('overlay-debug-stage'),
+      w: 980,
+      h: 1320,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 50),
+        child: Column(
+          children: [
+            const Label('DEBUG · 스테이지 고르기', size: 48),
+            const SizedBox(height: 24),
+            SizedBox(
+              width: 360,
+              height: 360,
+              child: CustomPaint(painter: ArtPainter(level)),
+            ),
+            const SizedBox(height: 16),
+            Label(
+              '$stage / ${app.total}',
+              key: const ValueKey('debug-stage-no'),
+              size: 76,
+              color: C.accentDark,
+              weight: FontWeight.w800,
+            ),
+            Label(
+              '${level.id} · ${level.width}×${level.height}',
+              key: const ValueKey('debug-stage-info'),
+              size: 32,
+              color: C.inkSoft,
+              weight: FontWeight.w500,
+            ),
+            const SizedBox(height: 24),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                _step(-100),
+                const SizedBox(width: 10),
+                _step(-10),
+                const SizedBox(width: 10),
+                _step(-1),
+                const SizedBox(width: 10),
+                _step(1),
+                const SizedBox(width: 10),
+                _step(10),
+                const SizedBox(width: 10),
+                _step(100),
+              ],
+            ),
+            const SizedBox(height: 24),
+            // 개화 순서 규칙 시험 (2026-11-24): 누를 때마다 바뀐다. 앱을 다시 켜면 기본값으로
+            PillButton(
+              switch (bloomOrder) {
+                BloomOrder.sprouted => '개화 순서: 먼저 발아한 칸부터 (지금 규칙)',
+                BloomOrder.surrounded => '개화 순서: 주변 꽃 많은 칸부터 (시험)',
+                BloomOrder.topDown => '개화 순서: 윗줄부터 아래로 (시험)',
+              },
+              key: const ValueKey('btn-debug-bloom-order'),
+              w: 860,
+              h: 100,
+              size: 32,
+              color: bloomOrder == BloomOrder.sprouted ? C.panel : C.gold,
+              textColor: C.ink,
+              onClick: app.sfx.click,
+              onTap: () {
+                // 지금 규칙 → 주변 → 윗줄 → 지금 규칙 …
+                const all = BloomOrder.values;
+                bloomOrder = all[(bloomOrder.index + 1) % all.length];
+                onChange(stage); // 다시 그리기
+              },
+            ),
+            const Spacer(),
+            PillButton(
+              '이 스테이지 하기',
+              key: const ValueKey('btn-debug-play'),
+              w: 720,
+              h: 130,
+              onClick: app.sfx.click,
+              onTap: onPlay,
+            ),
+            const SizedBox(height: 20),
+            PillButton(
+              app.t('close'),
+              key: const ValueKey('btn-debug-close'),
+              w: 420,
+              color: C.bgDeep,
+              textColor: C.ink,
+              onClick: app.sfx.click,
+              onTap: onClose,
+            ),
+          ],
         ),
       ),
     );

@@ -3,6 +3,7 @@
 // 지난 스테이지를 다시 보는 메뉴(스테이지 맵·정원)는 없다 — 완성한 스테이지는 다시 쓰지 않는다.
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'domain/engine.dart';
@@ -28,6 +29,7 @@ class AppServices extends ChangeNotifier {
     math.Random? rng,
     this.version = '1.0.0',
     this.manualTick = false,
+    this.debugTools = kDebugMode,
     DateTime Function()? clock,
   }) : rng = rng ?? math.Random(),
        clock = clock ?? DateTime.now,
@@ -69,6 +71,9 @@ class AppServices extends ChangeNotifier {
 
   /// true 면 게임이 타이머로 틱을 돌리지 않는다 (테스트용)
   final bool manualTick;
+
+  /// 디버그 도구 (2026-11-22): 홈의 스테이지 고르기. 디버그 빌드에서만 켜진다 — 릴리스 빌드에는 보이지 않는다
+  final bool debugTools;
 
   /// 비슷한 색이 처음 나오는 스테이지 번호 (도움말용)
   final int firstSimilar;

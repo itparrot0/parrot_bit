@@ -3,8 +3,11 @@
 // 파일 규격 (assets/anim/, 자세한 설명은 docs/anim/README.md):
 //   seed.png, sprout.png, bloom_<스킨 id>.png, full_<스킨 id>.png — tint 레이어 (회색조, 게임이 칸 색을 곱한다)
 //   (full_ = 완성 마무리 연출의 "개화 → 만개", 2026-11-05)
+//   seed_<스킨 id>.png, sprout_<스킨 id>.png — 그 스킨 전용 씨앗·발아 (선택, 없으면 공용 seed·sprout, 2026-11-23)
 //   같은 이름 + _light.png                      — light 레이어 (선택, 색 없이 그대로 위에 얹는다)
+//   같은 이름 + _under.png                      — under 레이어 (선택, 색 없이 tint 보다 먼저 아래에 그린다, 2026-11-29)
 //   한 프레임 = 정사각형 한 칸, 가로로 이어 붙인다 → 프레임 수 = 가로 / 세로
+//   지금 스킨(튤립·은방울꽃·물망초)은 tool/sprite_import/to_anim.py 가 만든다: tint + under, 프레임 = 칸의 [spriteCellScale] 배
 //   anim.json — 시트별 프레임 길이 {"sprout": {"frameMs": 32}, ...} (없으면 32ms)
 // 마지막 프레임 = 그 상태의 정지 모습. 파일이 없으면 cell_sprites_gen.dart 의 코드 그림으로 만든다.
 // 불러오기 전에는 게임이 예전 코드 그리기(shapes.dart)로 그린다.
@@ -18,12 +21,19 @@ import 'cell_sprites_gen.dart';
 
 const double defaultFrameMs = 32;
 
+/// 스프라이트 한 프레임을 칸의 몇 배로 그리나 (2026-11-29 옆에서 본 꽃 스킨).
+/// 프레임 한가운데가 칸 가운데, 식물 밑동이 프레임의 (80, 122)/160 이라 꽃이 칸 위로 솟아 윗줄과 겹친다
+const double spriteCellScale = 1.5;
+
 class SpriteSheet {
-  SpriteSheet(this.tint, this.light, this.frameMs)
+  SpriteSheet(this.tint, this.light, this.frameMs, {this.under})
     : frames = (tint.width / tint.height).round().clamp(1, 1 << 16),
       size = tint.height.toDouble();
   final ui.Image tint;
   final ui.Image? light;
+
+  /// tint 보다 먼저 그리는 색 없는 레이어 (잎·줄기·씨앗)
+  final ui.Image? under;
   final double frameMs;
   final int frames;
 
@@ -54,6 +64,10 @@ double frameMsFor(Map<String, dynamic> manifest, String sheet) {
       ? 'bloom'
       : sheet.startsWith('full_')
       ? 'full'
+      : sheet.startsWith('sprout_')
+      ? 'sprout'
+      : sheet.startsWith('seed_')
+      ? 'seed'
       : null;
   return (read(sheet) ?? (group != null ? read(group) : null))?.toDouble() ??
       defaultFrameMs;
@@ -75,8 +89,13 @@ class CellSprites {
   Set<String>? _assets;
   bool _assetsRead = false;
 
+  /// 공용 씨앗·발아 시트 (스킨 전용 시트가 없는 스킨이 쓴다)
   SpriteSheet? get seed => _sheets['seed'];
   SpriteSheet? get sprout => _sheets['sprout'];
+
+  /// 이 스킨의 씨앗·발아 시트: `seed_스킨`·`sprout_스킨` 파일이 있으면 그것, 없으면 공용 (ensure 뒤에 채워진다)
+  SpriteSheet? seedOf(String skinId) => _sheets['seed_$skinId'];
+  SpriteSheet? sproutOf(String skinId) => _sheets['sprout_$skinId'];
   SpriteSheet? bloomOf(String skinId) => _sheets['bloom_$skinId'];
 
   /// 완성 마무리 연출의 "개화 → 만개" 시트
@@ -84,15 +103,15 @@ class CellSprites {
 
   /// 이 스킨으로 칸을 그릴 시트가 다 있나
   bool ready(String skinId) =>
-      seed != null &&
-      sprout != null &&
+      seedOf(skinId) != null &&
+      sproutOf(skinId) != null &&
       bloomOf(skinId) != null &&
       fullOf(skinId) != null;
 
   /// 씨앗·발아·이 스킨의 개화 시트를 (아직이면) 불러온다
   Future<void> ensure(String skinId) => Future.wait([
-    _get('seed'),
-    _get('sprout'),
+    _skinned('seed', skinId),
+    _skinned('sprout', skinId),
     _get('bloom_$skinId'),
     _get('full_$skinId'),
   ]);
@@ -100,7 +119,29 @@ class CellSprites {
   Future<void> _get(String sheet) =>
       _loading.putIfAbsent(sheet, () => _load(sheet));
 
-  Future<void> _load(String sheet) async {
+  /// `base_스킨` 파일이 있으면 그것을, 없으면 공용 `base` 시트를 그 이름으로 건다
+  Future<void> _skinned(String base, String skinId) {
+    final sheet = '${base}_$skinId';
+    return _loading.putIfAbsent(sheet, () async {
+      await _prepare();
+      final tint = await _png('assets/anim/$sheet.png', quiet: true);
+      if (tint != null) {
+        final light = await _png('assets/anim/${sheet}_light.png', quiet: true);
+        final under = await _png('assets/anim/${sheet}_under.png', quiet: true);
+        _sheets[sheet] = SpriteSheet(
+          tint,
+          light,
+          frameMsFor(_manifest!, sheet),
+          under: under,
+        );
+      } else {
+        await _get(base);
+        _sheets[sheet] = _sheets[base]!;
+      }
+    });
+  }
+
+  Future<void> _prepare() async {
     _manifest ??= await _readManifest();
     if (!_assetsRead) {
       _assetsRead = true;
@@ -110,17 +151,22 @@ class CellSprites {
         )).listAssets().toSet();
       } catch (_) {}
     }
+  }
+
+  Future<void> _load(String sheet) async {
+    await _prepare();
     final ms = frameMsFor(_manifest!, sheet);
     var tint = await _png('assets/anim/$sheet.png');
-    ui.Image? light;
+    ui.Image? light, under;
     if (tint != null) {
-      light = await _png('assets/anim/${sheet}_light.png');
+      light = await _png('assets/anim/${sheet}_light.png', quiet: true);
+      under = await _png('assets/anim/${sheet}_under.png', quiet: true);
     } else {
       final n = defaultFrames(sheet);
       tint = await renderSheet(sheet, n, light: false);
       light = await renderSheet(sheet, n, light: true);
     }
-    _sheets[sheet] = SpriteSheet(tint, light, ms);
+    _sheets[sheet] = SpriteSheet(tint, light, ms, under: under);
   }
 
   Future<Map<String, dynamic>> _readManifest() async {
@@ -132,14 +178,14 @@ class CellSprites {
     }
   }
 
-  Future<ui.Image?> _png(String path) async {
+  Future<ui.Image?> _png(String path, {bool quiet = false}) async {
     if (_assets != null && !_assets!.contains(path)) return null;
     try {
       final data = await _b.load(path);
       final codec = await ui.instantiateImageCodec(data.buffer.asUint8List());
       return (await codec.getNextFrame()).image;
     } catch (e) {
-      if (kDebugMode && !path.endsWith('_light.png')) {
+      if (kDebugMode && !quiet && !path.endsWith('_light.png')) {
         debugPrint('cell sprite $path 없음 → 코드 그림 사용');
       }
       return null;

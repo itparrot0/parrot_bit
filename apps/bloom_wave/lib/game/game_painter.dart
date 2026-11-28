@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 
 import '../domain/engine.dart' as e;
+import '../economy/skins.dart';
 import '../ui/cell_sprites.dart';
 import '../ui/shapes.dart';
 import '../ui/skin_art.dart';
@@ -17,6 +18,10 @@ import 'game_layout.dart';
 /// 씨앗·이미 핀 칸·다른 색은 흐리게. 그 색 발아 칸이 없으면 전부 흐려져 "지금은 퍼질 곳이 없다"가 보인다
 bool previewLit(int? preview, int colorIndex, int cellState) =>
     preview != null && preview == colorIndex && cellState == e.sprout;
+
+/// 씨앗 칸의 불투명도. 2026-11-23 에는 칸 색이 든 씨앗을 흐리게(0.2) 그렸다.
+/// 2026-11-29 스킨 교체로 씨앗에는 칸 색이 없어(색 없는 씨앗 한 알) 흐리게 할 까닭이 없어져 1.0
+const double seedAlpha = 1.0;
 
 /// "?" 물방울을 숨긴 채 그리나: 숨김 물방울이 맨 위(k = 0, 탭할 자리)가 아닐 때. 맨 위에 오면 색·크기가 드러난다
 bool showsAsMystery(e.Drop d, int k) => d.hidden && k > 0;
@@ -64,7 +69,7 @@ class GamePainter extends CustomPainter {
     this.c,
     this.fx,
     this.L, {
-    this.skinId = 'basic',
+    this.skinId = defaultSkinId,
     CellSprites? sprites,
   }) : sprites = sprites ?? CellSprites.instance,
        super(repaint: fx);
@@ -194,7 +199,10 @@ class GamePainter extends CustomPainter {
       );
     }
     canvas.drawRRect(
-      RRect.fromRectAndRadius(L.boardOuter, const Radius.circular(36)),
+      RRect.fromRectAndRadius(
+        L.boardOuter,
+        Radius.circular(boardRadius(L.pad)),
+      ),
       Paint()..color = C.boardBg,
     );
     if (sprites.ready(skinId)) {
@@ -205,25 +213,41 @@ class GamePainter extends CustomPainter {
     if (fx.dim) canvas.restore();
   }
 
-  /// 칸을 스프라이트 시트로: 상태별 시트마다 drawRawAtlas 한 번(+ light 레이어 한 번)
+  /// 칸을 스프라이트 시트로: 줄마다, 상태별 시트마다 drawRawAtlas 한 번(+ under · light 레이어).
+  /// 옆에서 본 꽃이 칸 위로 솟아 윗줄과 겹치므로 윗줄부터 그려 아랫줄 꽃이 앞에 오게 한다 (2026-11-29)
   void _cellsSprites(Canvas canvas) {
     final cs = L.cellSize;
+    final w = c.level.width;
     final preview = fx.previewColor;
-    final sheets = [sprites.seed!, sprites.sprout!, sprites.bloomOf(skinId)!];
+    final sheets = [
+      sprites.seedOf(skinId)!,
+      sprites.sproutOf(skinId)!,
+      sprites.bloomOf(skinId)!,
+    ];
     final full = sprites.fullOf(skinId)!;
     // 0 씨앗 · 1 발아 · 2 개화 · 3 만개(완성 마무리 연출)
-    final batches = [
+    final paint = Paint()..filterQuality = FilterQuality.medium;
+    var batches = [
       for (final sh in [...sheets, full]) _Atlas(sh),
     ];
+    void flush() {
+      for (final b in batches) {
+        b.draw(canvas, paint);
+      }
+      batches = [
+        for (final sh in [...sheets, full]) _Atlas(sh),
+      ];
+    }
+
     final lit = <int>[];
     for (var i = 0; i < c.level.cells.length; i++) {
+      if (i > 0 && i % w == 0) flush(); // 줄이 바뀌면 윗줄을 먼저 그린다
       final ci = c.level.cells[i];
       if (ci == e.empty) continue;
       final st = fx.vis[i];
       if (st < e.seed || st > e.bloom) continue;
       final isLit = previewLit(preview, ci, st);
       if (isLit) lit.add(i);
-      final alpha = preview != null && !isLit ? 0.22 : 1.0;
       final isFull = st == e.bloom && fx.fullStarted(i);
       final sh = isFull ? full : sheets[st];
       final frame = isFull
@@ -231,18 +255,22 @@ class GamePainter extends CustomPainter {
           : st == e.seed
           ? 0
           : sh.frameAt(fx.now - fx.animStart[i]);
+      // 씨앗은 흐리게 (발아 첫 프레임 = 씨앗 그림도 같게 해 발아 순간 번쩍이지 않게)
+      final seedLike = st == e.seed || (st == e.sprout && frame == 0);
+      final alpha = preview != null && !isLit
+          ? 0.22
+          : seedLike
+          ? seedAlpha
+          : 1.0;
       batches[isFull ? 3 : st].add(
         L.cellCenter(i),
-        cs * fx.celebrateScale(i) / sh.size,
+        cs * spriteCellScale * fx.celebrateScale(i) / sh.size,
         frame,
         _colors[ci],
         alpha,
       );
     }
-    final paint = Paint()..filterQuality = FilterQuality.medium;
-    for (final b in batches) {
-      b.draw(canvas, paint);
-    }
+    flush();
     final glowA = fx.glowAlpha;
     for (final i in lit) {
       drawGlow(
@@ -473,7 +501,8 @@ class GamePainter extends CustomPainter {
       old.c != c || old.fx != fx || old.skinId != skinId;
 }
 
-/// 한 시트에 그릴 칸들을 모아 drawRawAtlas 로 한 번에. tint 는 칸 색을 곱하고(modulate), light 는 흰색(투명도만)
+/// 한 시트에 그릴 칸들을 모아 drawRawAtlas 로 한 번에. under → tint → light 순서.
+/// tint 는 칸 색을 곱하고(modulate), under · light 는 흰색(투명도만)
 class _Atlas {
   _Atlas(this.sheet);
   final SpriteSheet sheet;
@@ -493,6 +522,18 @@ class _Atlas {
   void draw(Canvas canvas, Paint paint) {
     if (_tint.isEmpty) return;
     final xf = Float32List.fromList(_xf), rect = Float32List.fromList(_rect);
+    final under = sheet.under;
+    if (under != null) {
+      canvas.drawRawAtlas(
+        under,
+        xf,
+        rect,
+        Int32List.fromList(_light),
+        BlendMode.modulate,
+        null,
+        paint,
+      );
+    }
     canvas.drawRawAtlas(
       sheet.tint,
       xf,

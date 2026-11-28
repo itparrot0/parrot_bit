@@ -16,16 +16,6 @@ Path _circles(List<(Offset, double)> cs) {
   return p;
 }
 
-/// 중심에서 거리 d, 각도 a 에 놓인 (가로 w, 세로 h) 꽃잎. 긴 쪽이 바깥을 향한다
-Path _petal(double a, double d, double w, double h) {
-  final m = Matrix4Lite.rotation(a + math.pi / 2, _c);
-  // Path.transform 은 새 경로를 돌려준다 (제자리에서 바뀌지 않음)
-  return (Path()..addOval(
-        Rect.fromCenter(center: Offset(64, 64 - d), width: w, height: h),
-      ))
-      .transform(m.storage);
-}
-
 Path _union(Iterable<Path> ps) {
   Path? out;
   for (final p in ps) {
@@ -34,12 +24,59 @@ Path _union(Iterable<Path> ps) {
   return out ?? Path();
 }
 
+/// 종 하나: 둥근 머리 + 아래로 벌어진 치마 (꼭대기 = top)
+Path _bell(Offset top, double r) {
+  final c = top + Offset(0, r);
+  return _union([
+    _circles([(c, r)]),
+    Path()
+      ..moveTo(c.dx - r, c.dy)
+      ..lineTo(c.dx - r * 1.45, c.dy + r * 1.05)
+      ..quadraticBezierTo(c.dx, c.dy + r * 0.7, c.dx + r * 1.45, c.dy + r * 1.05)
+      ..lineTo(c.dx + r, c.dy)
+      ..close(),
+  ]);
+}
+
 Path _build(String id) {
   switch (id) {
-    case 'daisy':
+    case 'lily':
+      // 은방울꽃: 아치 모양 꽃대에 종 세 개가 매달린다
+      final arch = Path.combine(
+        PathOperation.intersect,
+        Path.combine(
+          PathOperation.difference,
+          _circles([(const Offset(64, 78), 46)]),
+          _circles([(const Offset(64, 78), 40)]),
+        ),
+        Path()..addRect(const Rect.fromLTRB(0, 0, 128, 66)),
+      );
       return _union([
-        for (var i = 0; i < 10; i++) _petal(i * math.pi / 5, 30, 15, 40),
-        _circles([(_c, 15)]),
+        arch,
+        Path()..addRect(const Rect.fromLTWH(97, 62, 7, 54)), // 꽃대 (오른쪽으로 내려온다)
+        _bell(const Offset(24, 60), 12),
+        _bell(const Offset(52, 38), 13),
+        _bell(const Offset(84, 40), 12),
+      ]);
+    case 'forgetmenot':
+      // 물망초: 동그란 꽃잎 다섯 장 + 가운데 고리
+      final petals = _circles([
+        for (var i = 0; i < 5; i++)
+          (
+            Offset(
+              64 + math.cos(-math.pi / 2 + i * 2 * math.pi / 5) * 30,
+              64 + math.sin(-math.pi / 2 + i * 2 * math.pi / 5) * 30,
+            ),
+            24,
+          ),
+      ]);
+      return _union([
+        Path.combine(
+          PathOperation.difference,
+          _union([petals, _circles([(_c, 20)])]),
+          _circles([(_c, 13)]),
+        ),
+        _circles([(_c, 6)]),
       ]);
     case 'tulip':
       return _union([
@@ -56,55 +93,7 @@ Path _build(String id) {
           ..close(),
         Path()..addRect(const Rect.fromLTWH(60, 94, 8, 18)),
       ]);
-    case 'sakura':
-      // 꽃잎 다섯 장, 끝에 작은 홈
-      final petals = _union([
-        for (var i = 0; i < 5; i++)
-          _petal(-math.pi / 2 + i * 2 * math.pi / 5, 26, 34, 46),
-      ]);
-      final notches = _union([
-        for (var i = 0; i < 5; i++)
-          _petal(-math.pi / 2 + i * 2 * math.pi / 5, 50, 10, 14),
-      ]);
-      return Path.combine(PathOperation.difference, petals, notches);
-    case 'sunflower':
-      final rays = Path();
-      for (var i = 0; i < 14; i++) {
-        final a = i * 2 * math.pi / 14;
-        Offset at(double r, double da) =>
-            Offset(64 + math.cos(a + da) * r, 64 + math.sin(a + da) * r);
-        rays
-          ..moveTo(at(22, -0.2).dx, at(22, -0.2).dy)
-          ..lineTo(at(54, 0).dx, at(54, 0).dy)
-          ..lineTo(at(22, 0.2).dx, at(22, 0.2).dy)
-          ..close();
-      }
-      return _union([
-        rays,
-        _circles([(_c, 24)]),
-      ]);
-    case 'clover':
-      // 하트 모양 잎 네 장
-      return _union([
-        for (var i = 0; i < 4; i++)
-          () {
-            final a = i * math.pi / 2;
-            final heart = Path()
-              ..addOval(
-                Rect.fromCircle(center: const Offset(55, 36), radius: 13),
-              )
-              ..addOval(
-                Rect.fromCircle(center: const Offset(73, 36), radius: 13),
-              )
-              ..moveTo(43, 40)
-              ..lineTo(64, 64)
-              ..lineTo(85, 40)
-              ..close();
-            return heart.transform(Matrix4Lite.rotation(a, _c).storage);
-          }(),
-        _circles([(_c, 8)]),
-      ]);
-    default: // basic: 동그란 꽃잎 다섯 장 + 가운데 (전환 전과 같은 모양)
+    default: // 모르는 스킨: 동그란 꽃잎 다섯 장 + 가운데
       return _circles([
         for (var i = 0; i < 5; i++)
           (

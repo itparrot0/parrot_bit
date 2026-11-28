@@ -46,11 +46,16 @@ class FakeAds implements AdProvider {
 }
 
 class Harness {
-  Harness({SaveData? data, List<Level>? levels, int seed = 1, DateTime? now})
-    : ads = FakeAds(),
-      billing = DevBilling(),
-      sfx = SilentSfx(),
-      store = MemoryStore() {
+  Harness({
+    SaveData? data,
+    List<Level>? levels,
+    int seed = 1,
+    DateTime? now,
+    bool debugTools = false,
+  }) : ads = FakeAds(),
+       billing = DevBilling(),
+       sfx = SilentSfx(),
+       store = MemoryStore() {
     save = SaveStore(store);
     if (data != null) save.data = data;
     services = AppServices(
@@ -62,6 +67,7 @@ class Harness {
       haptics: Haptics()..enabled = false,
       rng: math.Random(seed),
       manualTick: true,
+      debugTools: debugTools,
       clock: () => this.now,
     );
     if (now != null) this.now = now;

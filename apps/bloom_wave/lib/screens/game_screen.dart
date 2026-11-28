@@ -38,8 +38,11 @@ const Map<e.Difficulty, (String, Color)> difficultyAlert = {
 enum _Panel { none, intro, pause, settings, clear, fail, lives }
 
 class GameScreen extends StatefulWidget {
-  const GameScreen({super.key, required this.levelNo});
+  const GameScreen({super.key, required this.levelNo, this.debug = false});
   final int levelNo;
+
+  /// 디버그 플레이 (홈의 스테이지 고르기): 햇빛을 쓰지 않고, 완성해도 진행·골드를 기록하지 않는다
+  final bool debug;
 
   @override
   State<GameScreen> createState() => GameScreenState();
@@ -97,7 +100,7 @@ class GameScreenState extends State<GameScreen>
     app = AppServices.of(context);
     level = app.levels[widget.levelNo - 1];
     // 햇빛 1개를 내고 시작 (홈에서 0개면 들어오지 않는다. 혹시 없으면 내지 않고 그냥 한다)
-    _paid = app.save.spendLife(app.clock());
+    _paid = !widget.debug && app.save.spendLife(app.clock());
     // 칸 애니메이션 시트 (보통 앱 시작 때 이미 불러 둠). 준비 전에는 코드 그리기로 그린다
     CellSprites.instance.ensure(app.save.data.skin.id);
     controller = GameController(
@@ -437,6 +440,7 @@ class GameScreenState extends State<GameScreen>
 
   /// 다시 하기 = 새 도전: 햇빛 1개를 낸다. 없으면 햇빛 패널을 띄우고 false
   bool _restart() {
+    if (widget.debug) return true;
     if (!app.save.spendLife(app.clock())) {
       _cancelPress();
       controller.pause();
@@ -502,12 +506,14 @@ class GameScreenState extends State<GameScreen>
       app.haptics.success();
       _startFinale();
       final reward = goldReward.roll(app.rng);
-      earned = await app.save.recordClear(
-        level.id,
-        widget.levelNo,
-        app.total,
-        gold: reward,
-      );
+      earned = widget.debug
+          ? 0
+          : await app.save.recordClear(
+              level.id,
+              widget.levelNo,
+              app.total,
+              gold: reward,
+            );
       app.changed();
     } else {
       app.sfx.fail();
@@ -533,7 +539,8 @@ class GameScreenState extends State<GameScreen>
     final L = _layout;
     if (L == null) return;
     final from = L.boardOuter;
-    final area = Rect.fromLTRB(30, L.top + 40, kW - 30, L.bottom - 40);
+    // 좌우 여백 8 = 게임 중 보드의 최대 폭(1064)과 같다 — 넓은 보드가 마무리 연출에서 줄어들지 않게
+    final area = Rect.fromLTRB(8, L.top + 40, kW - 8, L.bottom - 40);
     final k = math.min(area.width / from.width, area.height / from.height);
     final target = Rect.fromCenter(
       center: area.center,
@@ -587,7 +594,8 @@ class GameScreenState extends State<GameScreen>
   void _goNext() {
     Navigator.of(context).pushReplacement(
       PageRouteBuilder<void>(
-        pageBuilder: (_, _, _) => GameScreen(levelNo: widget.levelNo + 1),
+        pageBuilder: (_, _, _) =>
+            GameScreen(levelNo: widget.levelNo + 1, debug: widget.debug),
         transitionDuration: const Duration(milliseconds: 180),
         transitionsBuilder: (_, a, _, child) =>
             FadeTransition(opacity: a, child: child),
@@ -1086,17 +1094,11 @@ class GameScreenState extends State<GameScreen>
     return OverlayPanel(
       key: const ValueKey('overlay-clear'),
       w: 900,
-      h: 1400,
+      h: 900,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(40, 60, 40, 60),
         child: Column(
           children: [
-            SizedBox(
-              width: 460,
-              height: 460,
-              child: CustomPaint(painter: ArtPainter(level)),
-            ),
-            const SizedBox(height: 30),
             Label(app.t('cleared'), size: 60),
             Label(
               level.meta?.name?.of(app.save.data.settings.lang) ?? '',

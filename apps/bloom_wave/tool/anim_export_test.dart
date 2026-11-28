@@ -5,6 +5,8 @@
 //   docs/anim/cell_anim_preview.gif — 색을 입혀 재생한 미리보기 (씨앗 → 발아 → 개화)
 // 주의: 디자이너 PNG 로 바꾼 뒤에 다시 돌리면 덮어쓴다. --dart-define=ONLY_PREVIEW=true 면 PNG 는 그대로 두고
 // assets/anim 의 PNG 로 미리보기만 다시 만든다.
+// 스킨 전용 씨앗(seed_<스킨>.png)이 있는 스킨은 그림 변환기(tool/anim_convert)로 만든 것이라 건드리지 않는다.
+// anim.json 은 공용 값만 고치고 다른 항목은 그대로 둔다.
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -22,16 +24,25 @@ Future<Uint8List> _png(ui.Image im) async =>
     (await im.toByteData(format: ui.ImageByteFormat.png))!.buffer.asUint8List();
 
 /// 미리보기 칸 색 (스킨마다 하나)
-const _sample = [0x46A758, 0xF5D90A, 0xE5484D, 0xF19CBB, 0xF76B15, 0x3E9BDB];
+const _sample = [
+  0x46A758,
+  0xF5D90A,
+  0xE5484D,
+  0xF19CBB,
+  0xF76B15,
+  0x3E9BDB,
+  0x8E4EC6,
+];
 
 void main() {
   test('칸 애니메이션 견본 PNG · 미리보기 GIF', () async {
     final dir = Directory('assets/anim')..createSync(recursive: true);
+    bool art(String id) => File('${dir.path}/seed_$id.png').existsSync();
     final sheets = [
       'seed',
       'sprout',
-      for (final s in skins) 'bloom_${s.id}',
-      for (final s in skins) 'full_${s.id}',
+      for (final s in skins)
+        if (!art(s.id)) ...['bloom_${s.id}', 'full_${s.id}'],
     ];
     if (!onlyPreview) {
       for (final sh in sheets) {
@@ -44,8 +55,13 @@ void main() {
           ).writeAsBytesSync(await _png(im));
         }
       }
-      File('${dir.path}/anim.json').writeAsStringSync(
+      final mf = File('${dir.path}/anim.json');
+      final old = mf.existsSync()
+          ? jsonDecode(mf.readAsStringSync()) as Map<String, dynamic>
+          : <String, dynamic>{};
+      mf.writeAsStringSync(
         '${const JsonEncoder.withIndent('  ').convert({
+          ...old,
           'seed': {'frameMs': 0},
           'sprout': {'frameMs': defaultFrameMs},
           'bloom': {'frameMs': defaultFrameMs},
@@ -64,17 +80,26 @@ void main() {
     final manifest =
         jsonDecode(File('${dir.path}/anim.json').readAsStringSync())
             as Map<String, dynamic>;
-    final seed = (await load('seed'))!;
-    final sprout = (await load('sprout'))!,
-        sproutL = await load('sprout_light');
+    // 스킨마다 씨앗·발아 시트 (전용 파일이 없으면 공용)
+    Future<img.Image> loadSkinned(String base, String id) async =>
+        (await load('${base}_$id')) ?? (await load(base))!;
     const cell = 128, pad = 16;
     final w = skins.length * (cell + pad) + pad, h = cell + pad * 2;
     // 타임라인 (40ms 단위): 씨앗 6 → 발아 → 멈춤 6 → 개화 → 멈춤 12
     const step = 40.0;
-    final sproutMs = frameMsFor(manifest, 'sprout');
-    final sproutN = sprout.width ~/ sprout.height;
+    final seeds = <img.Image>[];
+    final sprouts = <(img.Image, img.Image?, int, double)>[];
     final blooms = <(img.Image, img.Image?, int, double)>[];
     for (final s in skins) {
+      seeds.add(await loadSkinned('seed', s.id));
+      final spName = art(s.id) ? 'sprout_${s.id}' : 'sprout';
+      final sp = (await load(spName))!;
+      sprouts.add((
+        sp,
+        await load('${spName}_light'),
+        sp.width ~/ sp.height,
+        frameMsFor(manifest, spName),
+      ));
       final t = (await load('bloom_${s.id}'))!;
       blooms.add((
         t,
@@ -83,7 +108,9 @@ void main() {
         frameMsFor(manifest, 'bloom_${s.id}'),
       ));
     }
-    final sproutDur = sproutN * sproutMs;
+    final sproutDur = sprouts
+        .map((b) => b.$3 * b.$4)
+        .reduce((a, b) => a > b ? a : b);
     final bloomDur = blooms
         .map((b) => b.$3 * b.$4)
         .reduce((a, b) => a > b ? a : b);
@@ -91,7 +118,7 @@ void main() {
     img.Image? anim;
     for (var ms = 0.0; ms < total; ms += step) {
       final frame = img.Image(width: w, height: h);
-      img.fill(frame, color: img.ColorRgb8(0x2F, 0x2A, 0x25));
+      img.fill(frame, color: img.ColorRgb8(0xC9, 0xC3, 0xB8)); // C.boardBg
       for (var k = 0; k < skins.length; k++) {
         final col = _sample[k % _sample.length];
         final ox = pad + k * (cell + pad), oy = pad;
@@ -100,10 +127,11 @@ void main() {
         int f;
         var t = ms - 6 * step;
         if (t < 0) {
-          (tint, light, f) = (seed, null, 0);
+          (tint, light, f) = (seeds[k], null, 0);
         } else if (t < sproutDur + 6 * step) {
-          (tint, light) = (sprout, sproutL);
-          f = spriteFrameAt(t, sproutN, sproutMs);
+          final sp = sprouts[k];
+          (tint, light) = (sp.$1, sp.$2);
+          f = spriteFrameAt(t, sp.$3, sp.$4);
         } else {
           t -= sproutDur + 6 * step;
           final b = blooms[k];

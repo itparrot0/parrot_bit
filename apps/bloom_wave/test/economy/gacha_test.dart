@@ -137,6 +137,23 @@ void main() {
       expect(b.skin.id, s.id);
     });
 
+    test('예전 스킨을 장착한 저장은 기본 스킨으로 읽는다', () async {
+      final d = await SaveStore(
+        MemoryStore({
+          saveKey: jsonEncode({
+            'skins': {
+              'pieces': {
+                'rose': [0, 1, 2, 3],
+              },
+              'equipped': 'rose',
+            },
+          }),
+        }),
+      ).load();
+      expect(d.skinPieces, isEmpty);
+      expect(d.skin.id, defaultSkinId);
+    });
+
     test('schema 3 저장은 기본 스킨, 모르는 스킨·범위 밖 조각은 버린다', () async {
       final d3 = await SaveStore(
         MemoryStore({
@@ -151,20 +168,21 @@ void main() {
           saveKey: jsonEncode({
             'skins': {
               'pieces': {
-                'daisy': [0, 9, -1, 'x', 2],
+                'lily': [0, 9, -1, 'x', 2],
                 'nope': [0],
-                'basic': [0],
+                'daisy': [0], // 2026-11-29 에 없앤 스킨
+                defaultSkinId: [0],
               },
-              'equipped': 'tulip',
+              'equipped': 'lily',
             },
           }),
         }),
       ).load();
       expect(bad.skinPieces, {
-        'daisy': {0, 2},
+        'lily': {0, 2},
       });
       // 해금 안 된 스킨이 장착돼 있으면 기본 스킨으로 그린다
-      expect(bad.equippedSkin, 'tulip');
+      expect(bad.equippedSkin, 'lily');
       expect(bad.skin.id, defaultSkinId);
     });
   });

@@ -1,14 +1,29 @@
 {
-  "seed": {
-    "frameMs": 0
+  "sprout_tulip": {
+    "frameMs": 24
   },
-  "sprout": {
-    "frameMs": 32.0
+  "bloom_tulip": {
+    "frameMs": 20
   },
-  "bloom": {
-    "frameMs": 32.0
+  "full_tulip": {
+    "frameMs": 60
   },
-  "full": {
-    "frameMs": 40
+  "sprout_lily": {
+    "frameMs": 36
+  },
+  "bloom_lily": {
+    "frameMs": 20
+  },
+  "full_lily": {
+    "frameMs": 60
+  },
+  "sprout_forgetmenot": {
+    "frameMs": 36
+  },
+  "bloom_forgetmenot": {
+    "frameMs": 20
+  },
+  "full_forgetmenot": {
+    "frameMs": 60
   }
 }

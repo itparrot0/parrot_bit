@@ -11,10 +11,42 @@
 | `sprout.png` (+ `sprout_light.png`) | 발아: 씨앗 → 싹. **마지막 프레임 = 싹 칸 정지 모습** | 자유 (지금 8) |
 | `bloom_<스킨>.png` (+ `_light.png`) | 개화: 싹 → 꽃. 스킨마다 한 벌. **마지막 프레임 = 꽃 칸 정지 모습** | 자유 (지금 8) |
 | `full_<스킨>.png` (+ `_light.png`) | 완성 마무리 연출의 개화 → 만개. 스킨마다 한 벌. **첫 프레임 = 개화 정지 모습, 마지막 프레임 = 만개 모습** | 자유 (지금 10) |
+| `seed_<스킨>.png`, `sprout_<스킨>.png` (+ `_light.png`) | 그 스킨 전용 씨앗·발아 (선택). 없으면 공용 `seed`·`sprout` 을 쓴다 | 자유 |
 | `anim.json` | 시트별 한 프레임 길이(ms) | |
 
-스킨 id: `basic`(기본 꽃) · `daisy`(데이지) · `tulip`(튤립) · `sakura`(벚꽃) · `sunflower`(해바라기) · `clover`(네잎클로버).
-`bloom_<스킨>` 의 시간은 `anim.json` 에 그 이름이 없으면 `"bloom"` 값을 쓴다. 파일이 없는 시트는 코드 견본으로 대신 그린다.
+스킨 id: `basic`(기본 꽃) · `daisy`(데이지) · `tulip`(튤립) · `sakura`(벚꽃) · `sunflower`(해바라기) · `clover`(네잎클로버) · `rose`(장미).
+`bloom_<스킨>` 의 시간은 `anim.json` 에 그 이름이 없으면 `"bloom"` 값을 쓴다 (`sprout_<스킨>` → `"sprout"`, `full_<스킨>` → `"full"` 도 같다).
+파일이 없는 시트는 코드 견본으로 대신 그린다.
+
+## 성장 그림 한 장으로 만들기 (튤립·장미, 2026-11-23)
+
+> 새로 그릴 때의 크기·비율·색 규격: **[ART_SPEC_topview.md](ART_SPEC_topview.md)** (비율 가이드 [art_template_topview.png](art_template_topview.png))
+
+꽃이 자라는 그림 **10프레임 한 줄**(투명 배경, 꽃잎은 분홍·빨강)을 주면 변환기가 네 시트로 나눈다.
+원본은 `tool/anim_convert/src/` 에 둔다. 지금 쓰는 그림은 **위에서 내려다본 모습(탑뷰)**, ART_SPEC_topview.md 규격으로 다시 그린 `*_art.png` 다 (2026-11-23).
+
+```
+# 지금 에셋을 다시 만드는 명령 (Pillow·numpy 필요)
+python tool/anim_convert/convert.py tool/anim_convert/src/tulip_art.png tulip --top
+python tool/anim_convert/convert.py tool/anim_convert/src/rose_art.png rose --top
+python tool/anim_convert/convert.py tool/anim_convert/src/tulip_art.png basic --top
+```
+
+- `--top`: 탑뷰 그림. 3~8번 프레임의 잎 십자 중심 높이에 모든 프레임을 맞춘다 (꽃이 커져도 잎은 제자리).
+- `--top` 없이: 화분 옆모습 그림. 화분 바닥선·화분 가운데에 맞춘다.
+
+| 원본 프레임 | 시트 | 쓰임 |
+|---|---|---|
+| 1 | `seed_<스킨>` | 씨앗 칸 (씨앗 전체가 칸 색으로 물든다) |
+| 1~4 | `sprout_<스킨>` | 발아. 4번 = 발아 칸 정지 모습 |
+| 4~8 | `bloom_<스킨>` | 물을 줄 때 개화. 8번 = 개화 칸 정지 모습 |
+| 8~10 | `full_<스킨>` | 완성 후 Full Bloom 전에 물결치듯 만개 |
+
+- 꽃잎(분홍 계열 픽셀)만 회색조로 바꿔 tint 레이어에 넣는다 → 스테이지 색으로 핀다. 잎·줄기·노란 수술(옆모습이면 흙도)은 원래 색 그대로 light 레이어.
+- 칸 바탕 타일은 그리지 않는다 — 보드 바탕색(`C.boardBg`, 중간 밝기 회색)이 그대로 보인다.
+- 프레임 길이는 `anim.json` 에 직접 적는다 (지금 튤립·장미: 발아 4×60ms, 개화 5×70ms, 만개 3×60ms).
+- `tool/anim_export_test.dart` 는 `seed_<스킨>.png` 가 있는 스킨을 덮어쓰지 않는다.
+- **기본 스킨(`basic`)은 전용 그림이 올 때까지 튤립 그림을 쓴다** (위 세 번째 명령). 튤립 원본을 고치면 이 줄도 다시 돌린다.
 
 ## 그리는 법
 

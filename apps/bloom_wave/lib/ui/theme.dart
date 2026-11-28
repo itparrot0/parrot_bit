@@ -19,7 +19,9 @@ class C {
   static const goldDark = Color(0xFFB07D00);
   static const locked = Color(0xFFC9C1B4);
   static const water = Color(0xFF3E9BDB);
-  static const boardBg = Color(0xFF2F2A25);
+
+  /// 보드 바탕: 중간 밝기의 따뜻한 회색 — 흰 꽃·검은 꽃 둘 다 보인다 (2026-11-23, 전에는 짙은 갈색 0xFF2F2A25)
+  static const boardBg = Color(0xFFC9C3B8);
   static const dim = Color(0x8C1D1A16);
 }
 

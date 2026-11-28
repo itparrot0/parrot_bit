@@ -2,7 +2,7 @@
 // 퍼즐에는 영향이 없다. 모양(경로)은 lib/ui/skin_art.dart 가 스킨 id 로 그린다.
 //
 // 기본 스킨 말고는 뽑기로 퍼즐 조각을 모아 해금한다. 조각을 모두 모으면 해금.
-// 스킨을 늘리려면 여기에 한 줄 + skin_art.dart 에 모양 하나 + 문구(이름은 여기)를 더한다.
+// 스킨을 늘리려면 여기에 한 줄 + skin_art.dart 에 카드용 모양 하나 + 보드용 시트(design/skins/README.md)를 더한다.
 
 class SkinDef {
   const SkinDef({
@@ -29,21 +29,21 @@ class SkinDef {
   String name(String lang) => lang == 'ko' ? ko : en;
 }
 
-const defaultSkinId = 'basic';
+/// 2026-11-29: 예전 일곱 스킨(기본·데이지·튤립·벚꽃·해바라기·네잎클로버·장미)을 옆에서 본 꽃 세 종으로 바꿨다.
+/// 그림은 design/skins/ → tool/sprite_import/to_anim.py → assets/anim/.
+/// 예전 스킨을 장착했거나 조각을 모은 저장은 읽을 때 버려지고 기본 스킨(튤립)으로 그린다
+const defaultSkinId = 'tulip';
 
 const List<SkinDef> skins = [
   SkinDef(
-    id: 'basic',
-    ko: '기본 꽃',
-    en: 'Classic',
-    color: 0x46A758,
+    id: 'tulip',
+    ko: '튤립',
+    en: 'Tulip',
+    color: 0xE5484D,
     isDefault: true,
   ),
-  SkinDef(id: 'daisy', ko: '데이지', en: 'Daisy', color: 0xF5D90A),
-  SkinDef(id: 'tulip', ko: '튤립', en: 'Tulip', color: 0xE5484D),
-  SkinDef(id: 'sakura', ko: '벚꽃', en: 'Cherry Blossom', color: 0xF19CBB),
-  SkinDef(id: 'sunflower', ko: '해바라기', en: 'Sunflower', color: 0xF76B15),
-  SkinDef(id: 'clover', ko: '네잎클로버', en: 'Four-leaf Clover', color: 0x30A46C),
+  SkinDef(id: 'lily', ko: '은방울꽃', en: 'Lily of the Valley', color: 0x46A758),
+  SkinDef(id: 'forgetmenot', ko: '물망초', en: 'Forget-me-not', color: 0x3E63DD),
 ];
 
 SkinDef? skinById(String id) {
