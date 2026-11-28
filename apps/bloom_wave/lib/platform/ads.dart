@@ -35,6 +35,10 @@ class AdConfig {
   static const every = 1;
 }
 
+/// 보상형 광고가 닫힌 뒤 보상 콜백을 더 기다리는 시간 ([rewardGraceTick] × [rewardGraceTicks] = 1.5초)
+const rewardGraceTick = Duration(milliseconds: 100);
+const rewardGraceTicks = 15;
+
 abstract class AdProvider {
   Future<void> init();
 
@@ -175,6 +179,11 @@ class AdMobProvider implements AdProvider {
       finish();
     }
     await closed.future.timeout(const Duration(minutes: 2), onTimeout: () {});
+    // 기기에 따라 보상 콜백(onUserEarnedReward)이 닫힘 콜백보다 늦게 온다 (2026-11-22 실기기:
+    // 보상을 받았는데도 채워지지 않음). 닫힌 뒤 잠깐 더 기다렸다가 판정한다
+    for (var i = 0; i < rewardGraceTicks && !earned; i++) {
+      await Future<void>.delayed(rewardGraceTick);
+    }
     return earned;
   }
 }

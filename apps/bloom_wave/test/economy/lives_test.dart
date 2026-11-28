@@ -132,20 +132,28 @@ void main() {
       expect(s.data.gold, 1000);
     });
 
-    test('광고로 채우기는 하루 1번, 아침 6시에 다시', () async {
+    test('광고는 1개만 주고 하루 1번, 아침 6시에 다시. 가득이면 쓰지 않는다', () async {
       final s = SaveStore(MemoryStore());
+      // 가득이면 광고 기회를 쓰지 않는다
+      expect(await s.gainLifeWithAd(t0), isFalse);
+      expect(s.data.lives.adAvailable(t0), isTrue);
       for (var i = 0; i < 5; i++) {
         s.spendLife(t0);
       }
-      expect(await s.refillLivesWithAd(t0), isTrue);
-      expect(s.data.lives.count, maxLives);
-      for (var i = 0; i < 5; i++) {
-        s.spendLife(at(1));
-      }
-      expect(await s.refillLivesWithAd(DateTime(2026, 11, 6, 5, 59)), isFalse);
+      expect(await s.gainLifeWithAd(t0), isTrue);
+      expect(s.data.lives.count, adLifeGain);
+      // 회복 타이머는 그대로 이어진다
+      expect(s.data.lives.untilNext(t0), lifeRegen);
+      s.spendLife(at(1));
+      expect(await s.gainLifeWithAd(at(2)), isFalse);
       expect(s.data.lives.count, 0);
-      expect(await s.refillLivesWithAd(DateTime(2026, 11, 6, 6)), isTrue);
-      expect(s.data.lives.count, maxLives);
+      // 다음 날 아침 6시 (그 사이 저절로 가득 찼으므로 다시 쓴 뒤 확인)
+      final next = DateTime(2026, 11, 6, 6);
+      for (var i = 0; i < 5; i++) {
+        s.spendLife(next);
+      }
+      expect(await s.gainLifeWithAd(next), isTrue);
+      expect(s.data.lives.count, adLifeGain);
     });
   });
 }

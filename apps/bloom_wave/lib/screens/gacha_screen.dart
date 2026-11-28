@@ -43,6 +43,9 @@ class GachaScreenState extends State<GachaScreen>
   bool _odds = false;
   String? _msg;
 
+  /// [_msg] 가 좋은 소식인가 (색)
+  bool _msgOk = false;
+
   /// 보상형 광고를 보는 중
   bool _adBusy = false;
 
@@ -54,14 +57,15 @@ class GachaScreenState extends State<GachaScreen>
 
   Future<void> _pull(AppServices app) async {
     if (anim.isAnimating) return;
-    final block = pullBlock(app.save.data);
+    final block = pullBlock(app.save.data, free: app.save.data.freePulls > 0);
     if (block != null) {
       app.sfx.deny();
-      setState(
-        () => _msg = app.t(
+      setState(() {
+        _msg = app.t(
           block == PullBlock.allUnlocked ? 'allSkinsUnlocked' : 'notEnoughGold',
-        ),
-      );
+        );
+        _msgOk = false;
+      });
       return;
     }
     final r = await app.save.pullSkin(app.rng);
@@ -75,9 +79,11 @@ class GachaScreenState extends State<GachaScreen>
     anim.forward(from: 0);
   }
 
-  /// 광고 보고 무료 뽑기 (하루 1번, 아침 6시 초기화)
+  /// 광고 보고 무료 뽑기 기회 받기 (하루 1번, 아침 6시 초기화). 2026-11-22: 바로 뽑지 않고
+  /// 기회만 채운다 — 뽑기는 [뽑기] 버튼으로 (기회가 있으면 골드 대신 기회를 쓴다)
   Future<void> _pullAd(AppServices app) async {
     if (anim.isAnimating || _adBusy) return;
+    // 광고를 보는 동안 아침 6시가 지나도 광고를 시작한 날로 친다
     final now = app.clock();
     if (!app.save.data.adPullAvailable(now) ||
         pullBlock(app.save.data, free: true) != null) {
@@ -86,23 +92,20 @@ class GachaScreenState extends State<GachaScreen>
     }
     setState(() => _adBusy = true);
     final ok = await app.ads.rewarded();
+    // 보상은 화면을 떠났어도 반드시 지급한다
+    final granted = ok && await app.save.grantAdPull(now);
+    if (granted) app.changed();
     if (!mounted) return;
-    setState(() => _adBusy = false);
-    if (!ok) {
+    if (granted) {
+      app.sfx.coin();
+    } else {
       app.sfx.deny();
-      setState(() => _msg = app.t('pullAdFailed'));
-      return;
     }
-    // 광고를 보는 동안 아침 6시가 지나도 광고를 시작한 날로 친다
-    final r = await app.save.pullSkinWithAd(app.rng, now);
-    if (!mounted) return;
-    app.sfx.tap();
     setState(() {
-      result = r;
-      revealed = false;
-      _msg = null;
+      _adBusy = false;
+      _msg = app.t(granted ? 'pullAdGranted' : 'pullAdFailed');
+      _msgOk = granted;
     });
-    anim.forward(from: 0);
   }
 
   void _reveal() {
@@ -225,7 +228,7 @@ class GachaScreenState extends State<GachaScreen>
                     _msg!,
                     key: const ValueKey('gacha-msg'),
                     size: 42,
-                    color: C.warn,
+                    color: _msgOk ? C.accentDark : C.warn,
                   ),
                 ),
               At(
@@ -236,6 +239,8 @@ class GachaScreenState extends State<GachaScreen>
                 child: PillButton(
                   block == PullBlock.allUnlocked
                       ? app.t('allSkinsUnlocked')
+                      : d.freePulls > 0
+                      ? app.t('pullFree', {'n': d.freePulls})
                       : '${app.t('pull')} · ${app.t('pullCost', {'n': GachaConfig.pullCost})}',
                   key: const ValueKey('btn-pull'),
                   w: 800,
@@ -244,7 +249,7 @@ class GachaScreenState extends State<GachaScreen>
                   color: C.gold,
                   textColor: C.ink,
                   enabled: block != PullBlock.allUnlocked && !anim.isAnimating,
-                  leading: block == PullBlock.allUnlocked
+                  leading: block == PullBlock.allUnlocked || d.freePulls > 0
                       ? null
                       : const CoinIcon(size: 64),
                   onClick: app.sfx.click,

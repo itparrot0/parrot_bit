@@ -2,14 +2,18 @@
 //
 // - 최대 [maxLives]개. 모자라면 [lifeRegen]마다 1개씩 저절로 찬다 (앱이 꺼져 있어도 시각으로 계산).
 // - 스테이지를 시작할 때 1개를 쓰고, 완성하면 돌려받는다 → 실패하거나 도중에 그만두면(다시 하기·홈·앱 종료) 1개가 줄어든다.
-// - 0개면 시작할 수 없다. 한 번에 가득 채우는 방법 두 가지:
-//     골드 [refillGoldCost] 로 채우기 (언제든)
-//     보상형 광고 보고 채우기 (하루 1번, 아침 [adResetHour]시에 다시 가능)
+// - 0개면 시작할 수 없다. 채우는 방법 두 가지:
+//     골드 [refillGoldCost] 로 가득 채우기 (언제든)
+//     보상형 광고 보고 [adLifeGain]개 받기 (하루 1번, 아침 [adResetHour]시에 다시 가능.
+//     2026-11-22: 가득 채우기 → 1개로 줄임)
 // - 기기 시계를 뒤로 돌리면 회복 기준 시각을 지금으로 당긴다 (회복이 멈추지 않게, 미래 시각으로 몰아 받지 못하게).
 
 const maxLives = 5;
 const lifeRegen = Duration(minutes: 20);
 const refillGoldCost = 100;
+
+/// 보상형 광고 한 번에 받는 햇빛
+const adLifeGain = 1;
 
 /// 광고 충전 하루 경계 (현지 시각)
 const adResetHour = 6;
@@ -61,6 +65,16 @@ class Lives {
     settle(now);
     count++;
     settle(now);
+  }
+
+  /// n개 받기 (광고 보상). 최대를 넘지 않고, 회복 타이머는 그대로 이어진다
+  void gain(DateTime now, int n) {
+    settle(now);
+    count += n;
+    if (count >= maxLives) {
+      count = maxLives;
+      anchorMs = null;
+    }
   }
 
   void fill() {

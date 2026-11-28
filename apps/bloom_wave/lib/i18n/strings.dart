@@ -1,9 +1,11 @@
 // 화면 문구 (한국어 / 영어). 키를 바꾸면 두 언어를 함께 바꾼다 — 테스트가 키 짝을 확인한다.
 
 const Map<String, String> ko = {
-  'pullAd': '광고 보고 무료 뽑기 · 하루 1번',
-  'pullAdUsed': '무료 뽑기는 아침 6시에 다시',
-  'pullAdFailed': '광고를 끝까지 봐야 뽑을 수 있어요',
+  'pullAd': '광고 보고 뽑기 기회 받기 · 하루 1번',
+  'pullAdGranted': '무료 뽑기 기회 1번을 받았어요!',
+  'pullFree': '무료 뽑기 · {n}번 남음',
+  'pullAdUsed': '뽑기 기회는 아침 6시에 다시',
+  'pullAdFailed': '광고를 끝까지 봐야 받을 수 있어요',
   'tutorial_sets':
       '테두리 색이 같은 물방울은 한 묶음(set)이에요.\n묶인 물방울이 모두 줄 맨 위에 와야 누를 수 있고,\n누르면 한꺼번에 슬롯으로 들어가요.\n빈 슬롯이 묶음 수만큼 있어야 해요.',
   'setWaiting': '묶인 물방울이 모두 맨 위에 와야 해요',
@@ -23,10 +25,11 @@ const Map<String, String> ko = {
   'livesEmptyTitle': '햇빛이 없어요',
   'livesInfo': '스테이지를 시작하면 햇빛 1개를 써요.\n완성하면 돌려받고, 20분마다 1개씩 차요. (최대 5개)',
   'livesRefillGold': '{n} 골드로 가득 채우기',
-  'livesRefillAd': '광고 보고 가득 채우기',
+  'livesRefillAd': '광고 보고 햇빛 1개 받기',
   'livesAdLeft': '광고 충전 하루 1번 (아침 6시 초기화)',
   'livesAdUsed': '오늘 광고 충전을 썼어요 · 아침 6시에 다시',
-  'livesAdFailed': '광고를 끝까지 봐야 채워져요',
+  'livesAdFailed': '광고를 끝까지 봐야 받을 수 있어요',
+  'livesAdGained': '햇빛 1개를 받았어요!',
   'livesFilled': '햇빛이 가득 찼어요!',
   'livesNoGold': '골드가 모자라요',
   'livesLeft': '남은 햇빛 {n}개',
@@ -138,9 +141,11 @@ const Map<String, String> ko = {
 };
 
 const Map<String, String> en = {
-  'pullAd': 'Free pull with an ad · once a day',
+  'pullAd': 'Watch an ad for a free pull · once a day',
+  'pullAdGranted': 'You got 1 free pull!',
+  'pullFree': 'Free pull · {n} left',
   'pullAdUsed': 'Free pull is back at 6 AM',
-  'pullAdFailed': 'Watch the whole ad to pull',
+  'pullAdFailed': 'Watch the whole ad to get it',
   'tutorial_sets':
       'Drops with the same colored ring are a set.\nYou can tap a set only when all of its drops\nare at the top of their lanes,\nand they all go into the slots together.\nYou need that many free slots.',
   'setWaiting': 'All drops in the set must be at the top',
@@ -162,10 +167,11 @@ const Map<String, String> en = {
   'livesInfo':
       'Starting a stage uses 1 sunshine.\nYou get it back when you finish, and 1 refills every 20 minutes. (max 5)',
   'livesRefillGold': 'Refill for {n} gold',
-  'livesRefillAd': 'Watch an ad to refill',
+  'livesRefillAd': 'Watch an ad for +1 sunshine',
   'livesAdLeft': 'Ad refill once a day (resets at 6 AM)',
   'livesAdUsed': 'Ad refill used today · back at 6 AM',
-  'livesAdFailed': 'Watch the whole ad to refill',
+  'livesAdFailed': 'Watch the whole ad to get it',
+  'livesAdGained': '+1 sunshine!',
   'livesFilled': 'Sunshine refilled!',
   'livesNoGold': 'Not enough gold',
   'livesLeft': '{n} sunshine left',

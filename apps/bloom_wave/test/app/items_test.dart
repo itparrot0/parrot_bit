@@ -82,55 +82,86 @@ void main() {
     expect(byKey('btn-pause-restart'), findsOneWidget);
   });
 
-  testWidgets('x2: 기본은 느린 속도, 켜면 빠르게, 웨이브가 진행될 때만 남은 시간이 준다', (tester) async {
+  testWidgets('x2: 기본은 느린 속도, 켜면 빠르게, 켜 둔 동안은 플레이와 관계없이 실제 시간으로 준다', (
+    tester,
+  ) async {
     await phone(tester);
     final h = Harness(data: at(3));
+    final t0 = h.now;
     await start(tester, h);
     await closeTutorials(tester);
     final g = game(tester);
     expect(g.controller.tickMs, baseTickMs);
     expect(find.text('10:00'), findsOneWidget);
+    // 꺼져 있으면 시간이 흘러도 줄지 않는다
+    h.now = t0.add(const Duration(seconds: 30));
+    await advance(tester, 100);
+    expect(h.save.data.x2Ms, x2InitialMs);
     await tester.tap(byKey('btn-x2'));
     await advance(tester, 100);
     expect(h.save.data.x2On, isTrue);
     expect(g.controller.tickMs, x2TickMs);
-    // 웨이브가 없으면 줄지 않는다
-    await advance(tester, 1000);
-    expect(h.save.data.x2Ms, x2InitialMs);
-    // 퍼질 수 있는 물방울을 넣어 웨이브를 시작 (수동 틱이라 웨이브가 계속 진행 중)
-    final s = g.controller.state;
-    final lane = [
-      for (var i = 0; i < s.lanes.length; i++) i,
-    ].firstWhere((i) => g.controller.usable(i));
-    g.tap(lane);
-    await advance(tester, 1000);
-    expect(
-      h.save.data.x2Ms,
-      inInclusiveRange(x2InitialMs - 1100, x2InitialMs - 900),
-    );
+    // 웨이브가 없어도 시간이 흐르면 준다
+    h.now = h.now.add(const Duration(seconds: 1));
+    await advance(tester, 100);
+    expect(h.save.data.x2Ms, x2InitialMs - 1000);
     expect(find.text('9:59'), findsOneWidget);
-    // 일시정지 중에는 줄지 않는다
-    final paused = h.save.data.x2Ms;
+    // 일시정지 중에도 준다
     await tester.tap(byKey('btn-pause'));
-    await advance(tester, 1000);
-    expect(h.save.data.x2Ms, paused);
+    await advance(tester, 100);
+    h.now = h.now.add(const Duration(seconds: 2));
+    await advance(tester, 100);
+    expect(h.save.data.x2Ms, x2InitialMs - 3000);
     await tester.tap(byKey('btn-resume'));
     await advance(tester, 100);
-    // 끄면 느린 속도
+    // 끄면 느린 속도, 더 줄지 않는다
     await tester.tap(byKey('btn-x2'));
     await advance(tester, 100);
     expect(h.save.data.x2On, isFalse);
     expect(g.controller.tickMs, baseTickMs);
+    h.now = h.now.add(const Duration(minutes: 1));
+    await advance(tester, 100);
+    expect(h.save.data.x2Ms, x2InitialMs - 3000);
     // 시간이 다 되면 저절로 꺼지고 다시 켤 수 없다
     h.save.data.x2Ms = 300;
     await tester.tap(byKey('btn-x2'));
-    await advance(tester, 600);
+    await advance(tester, 100);
+    h.now = h.now.add(const Duration(milliseconds: 600));
+    await advance(tester, 100);
     expect(h.save.data.x2Ms, 0);
     expect(h.save.data.x2On, isFalse);
     expect(g.controller.tickMs, baseTickMs);
     await tester.tap(byKey('btn-x2'));
     await advance(tester, 100);
     expect(h.save.data.x2On, isFalse);
+  });
+
+  test('x2: 켜 둔 채 앱을 떠나 있던 시간도 준다. 저장했다 읽어도 이어지고, 시계를 뒤로 돌려도 늘지 않는다', () async {
+    final kv = MemoryStore();
+    final s = SaveStore(kv);
+    final t0 = DateTime(2026, 11, 22, 12);
+    await s.setX2(on: true, now: t0);
+    expect(s.data.x2Ms, x2InitialMs);
+    // 3분 뒤 다시 읽는다 (그동안 앱은 꺼져 있었다)
+    final s2 = SaveStore(kv);
+    await s2.load();
+    expect(s2.data.x2On, isTrue);
+    expect(s2.data.settleX2(t0.add(const Duration(minutes: 3))), isFalse);
+    expect(s2.data.x2Ms, x2InitialMs - 3 * 60 * 1000);
+    // 시계를 뒤로 돌려도 늘지 않고, 거기서부터 다시 센다
+    s2.data.settleX2(t0);
+    expect(s2.data.x2Ms, x2InitialMs - 3 * 60 * 1000);
+    s2.data.settleX2(t0.add(const Duration(minutes: 1)));
+    expect(s2.data.x2Ms, x2InitialMs - 4 * 60 * 1000);
+    // 남은 시간보다 오래 지나면 0 이 되고 꺼진다
+    expect(s2.data.settleX2(t0.add(const Duration(hours: 1))), isTrue);
+    expect((s2.data.x2Ms, s2.data.x2On, s2.data.x2At), (0, false, null));
+    // 끄면 흐르지 않는다
+    final s3 = SaveStore(MemoryStore());
+    await s3.setX2(on: true, now: t0);
+    await s3.setX2(on: false, now: t0.add(const Duration(seconds: 10)));
+    s3.data.settleX2(t0.add(const Duration(hours: 1)));
+    expect(s3.data.x2Ms, x2InitialMs - 10000);
   });
 
   testWidgets('8스테이지: 슬롯 추가 해금(3개) → 한 번 써야 진행 → 2개 남음', (tester) async {

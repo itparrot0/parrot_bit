@@ -95,18 +95,19 @@ void main() {
     await tester.tap(byKey('btn-lives-close'));
     await advance(tester, 400);
     expect(byKey('overlay-fail'), findsOneWidget);
-    // 광고 보고 채운 뒤 다시 하기
+    // 광고 보고 1개 받은 뒤 다시 하기
     await tester.tap(byKey('btn-retry'));
     await advance(tester, 400);
     await tester.tap(byKey('btn-lives-ad'));
     await advance(tester, 400);
     expect(h.ads.rewardedShown, 1);
-    expect(h.save.data.lives.count, maxLives);
+    expect(h.save.data.lives.count, adLifeGain);
+    expect(find.text('햇빛 1개를 받았어요!'), findsOneWidget);
     await tester.tap(byKey('btn-lives-close'));
     await advance(tester, 400);
     await tester.tap(byKey('btn-retry'));
     await advance(tester, 400);
-    expect(h.save.data.lives.count, maxLives - 1);
+    expect(h.save.data.lives.count, adLifeGain - 1);
     expect(game(tester).controller.status, Status.playing);
   });
 
@@ -159,16 +160,14 @@ void main() {
     h.ads.rewardOk = false;
     await tester.tap(byKey('btn-lives-ad'));
     await advance(tester, 400);
-    expect(find.text('광고를 끝까지 봐야 채워져요'), findsOneWidget);
+    expect(find.text('광고를 끝까지 봐야 받을 수 있어요'), findsOneWidget);
     expect(h.save.data.lives.count, 1);
     h.ads.rewardOk = true;
     await tester.tap(byKey('btn-lives-ad'));
     await advance(tester, 400);
-    expect(h.save.data.lives.count, maxLives);
-    // 다시 쓰고 나서: 오늘은 광고 충전 불가
-    for (var i = 0; i < 3; i++) {
-      h.save.spendLife(h.now);
-    }
+    // 광고는 1개만 준다
+    expect(h.save.data.lives.count, 1 + adLifeGain);
+    // 오늘은 광고 충전 불가
     await advance(tester, 1100);
     expect(enabled(tester, 'btn-lives-ad'), isFalse);
     expect(find.text('오늘 광고 충전을 썼어요 · 아침 6시에 다시'), findsOneWidget);

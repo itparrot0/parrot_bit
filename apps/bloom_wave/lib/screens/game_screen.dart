@@ -80,9 +80,6 @@ class GameScreenState extends State<GameScreen>
   /// 즉시 개화: 슬롯을 고르는 중
   bool picking = false;
 
-  /// x2 남은 시간을 몇 ms마다 저장하나
-  double _x2SaveAcc = 0;
-
   @override
   void initState() {
     super.initState();
@@ -101,6 +98,8 @@ class GameScreenState extends State<GameScreen>
     level = app.levels[widget.levelNo - 1];
     // 햇빛 1개를 내고 시작 (홈에서 0개면 들어오지 않는다. 혹시 없으면 내지 않고 그냥 한다)
     _paid = !widget.debug && app.save.spendLife(app.clock());
+    // x2 를 켜 둔 채 다른 화면에 있던 시간만큼 줄인 뒤 속도를 정한다
+    if (app.save.data.settleX2(app.clock())) app.save.save();
     // 칸 애니메이션 시트 (보통 앱 시작 때 이미 불러 둠). 준비 전에는 코드 그리기로 그린다
     CellSprites.instance.ensure(app.save.data.skin.id);
     controller = GameController(
@@ -213,7 +212,6 @@ class GameScreenState extends State<GameScreen>
 
   @override
   void dispose() {
-    app.save.setX2(ms: app.save.data.x2Ms); // x2 남은 시간 저장
     WidgetsBinding.instance.removeObserver(this);
     _ticker.dispose();
     if (_layout != null) fx.dispose();
@@ -234,31 +232,22 @@ class GameScreenState extends State<GameScreen>
     if (_layout == null) return;
     // 게임 진행(틱)을 연출보다 먼저
     controller.update(dt);
-    _spendX2(dt);
+    _spendX2();
     fx.update(dt);
   }
 
   // ---------- x2 ----------
 
-  /// x2 를 켜 둔 동안 웨이브가 실제로 진행될 때만 남은 시간을 쓴다
-  void _spendX2(double dt) {
+  /// x2 를 켜 둔 동안은 실제 시간이 흐르는 만큼 남은 시간이 준다 (2026-11-22: 웨이브 진행·일시정지와 관계없이).
+  /// 계산은 저장 쪽(SaveData.settleX2)이 시각으로 하므로 여기서는 다 썼을 때만 처리한다
+  void _spendX2() {
     final d = app.save.data;
-    if (!d.x2On ||
-        _ended ||
-        _panel != _Panel.none ||
-        controller.paused ||
-        !controller.active) {
-      return;
-    }
-    d.x2Ms -= dt.round();
-    _x2SaveAcc += dt;
-    if (d.x2Ms <= 0) {
-      d.x2Ms = 0;
-      setX2(false);
+    if (!d.x2On) return;
+    if (d.settleX2(app.clock())) {
+      app.save.save();
+      controller.tickMs = baseTickMs;
       fx.flash(app.t('x2Empty'), C.warn);
-    } else if (_x2SaveAcc >= 5000) {
-      _x2SaveAcc = 0;
-      app.save.setX2(ms: d.x2Ms);
+      if (mounted) setState(() {});
     }
   }
 
@@ -270,7 +259,7 @@ class GameScreenState extends State<GameScreen>
       fx.flash(app.t('x2Empty'), C.warn);
       return;
     }
-    app.save.setX2(ms: d.x2Ms, on: on);
+    app.save.setX2(on: on, now: app.clock());
     controller.tickMs = d.x2On ? x2TickMs : baseTickMs;
     if (mounted) setState(() {});
   }
@@ -483,7 +472,6 @@ class GameScreenState extends State<GameScreen>
     if (_ended) return;
     controller.pause();
     _cancelPress();
-    app.save.setX2(ms: app.save.data.x2Ms);
     setState(() => _panel = _Panel.pause);
   }
 

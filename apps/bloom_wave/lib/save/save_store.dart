@@ -6,6 +6,8 @@
 //  - schema 4 (2026-11-04): skins — 스킨별 모은 퍼즐 조각(pieces), 장착한 스킨(equipped).
 //    해금 여부는 따로 저장하지 않고 "조각을 모두 모았나"로 계산한다 (economy/skins.dart)
 //  - schema 5 (2026-11-04): items(아이템 개수·해금·튜토리얼 완료), x2(남은 시간·켜짐). 설정의 웨이브 속도는 x2 로 바뀌어 없앤다
+//  - schema 10 (2026-11-22): x2.at — x2 를 켠 뒤 남은 시간을 마지막으로 계산한 시각. 켜 둔 동안은 실제 시간이 흐르는 만큼 준다
+//  - schema 9 (2026-11-22): freePulls — 광고로 받아 둔 무료 뽑기 기회 (쓰지 않으면 남는다)
 //  - schema 8 (2026-11-05): adPullDay — 광고 무료 뽑기를 쓴 날 (lives.dart adDayKey, 아침 6시 기준)
 //  - schema 7 (2026-11-05): orders — 골드를 지급한 결제 주문 id (최근 [maxOrders]개, 같은 결제를 두 번 지급하지 않게)
 //  - schema 6 (2026-11-05): lives — 햇빛 개수·회복 기준 시각·광고 충전한 날 (economy/lives.dart). 옛 저장은 가득 찬 상태로 시작
@@ -20,7 +22,10 @@ import '../economy/lives.dart';
 import '../economy/skins.dart';
 
 const saveKey = 'bloomwave.save';
-const saveSchema = 8;
+const saveSchema = 10;
+
+/// 무료 뽑기 기회를 몇 개까지 쌓아 둘 수 있나
+const maxFreePulls = 9;
 
 /// 지급한 주문 id 를 몇 개까지 기억하나
 const maxOrders = 100;
@@ -63,6 +68,7 @@ class SaveData {
     Lives? lives,
     List<String>? orders,
     this.adPullDay = '',
+    this.freePulls = 0,
   }) : lives = lives ?? Lives(),
        orders = orders ?? <String>[],
        cleared = cleared ?? <String>{},
@@ -103,14 +109,39 @@ class SaveData {
   int x2Ms;
   bool x2On;
 
+  /// x2 를 켜 둔 동안: [x2Ms] 를 마지막으로 계산한 시각(epoch ms). 꺼져 있으면 null
+  int? x2At;
+
+  /// 켜 둔 x2 의 남은 시간을 지금 시각까지 줄인다 (2026-11-22: 플레이 여부와 관계없이 실제 시간으로 흐른다 —
+  /// 홈·다른 화면·앱이 꺼져 있는 동안도). 이번에 다 써서 꺼졌으면 true.
+  /// 기기 시계를 뒤로 돌리면 줄이지 않고 기준 시각만 지금으로 당긴다
+  bool settleX2(DateTime now) {
+    if (!x2On) {
+      x2At = null;
+      return false;
+    }
+    final t = now.millisecondsSinceEpoch;
+    final spent = t - (x2At ?? t);
+    if (spent > 0) x2Ms -= spent;
+    x2At = t;
+    if (x2Ms > 0) return false;
+    x2Ms = 0;
+    x2On = false;
+    x2At = null;
+    return true;
+  }
+
   /// 햇빛 (라이프)
   final Lives lives;
 
   /// 골드를 지급한 결제 주문 id (오래된 것부터, 최대 [maxOrders]개)
   final List<String> orders;
 
-  /// 광고 무료 뽑기를 쓴 날 ([adDayKey]). 오늘 키와 같으면 오늘은 이미 썼다
+  /// 광고로 무료 뽑기 기회를 받은 날 ([adDayKey]). 오늘 키와 같으면 오늘은 이미 받았다
   String adPullDay;
+
+  /// 받아 둔 무료 뽑기 기회 (광고를 보면 +1, 뽑으면 -1)
+  int freePulls;
 
   bool adPullAvailable(DateTime now) => adPullDay != adDayKey(now);
 
@@ -151,10 +182,11 @@ class SaveData {
           if (itemTutorialDone.contains(k)) k.name,
       ],
     },
-    'x2': {'ms': x2Ms, 'on': x2On},
+    'x2': {'ms': x2Ms, 'on': x2On, 'at': x2At},
     'lives': lives.toJson(),
     'orders': orders,
     'adPullDay': adPullDay,
+    'freePulls': freePulls,
   };
 }
 
@@ -245,6 +277,9 @@ SaveData migrate(Object? raw, {String lang = 'ko'}) {
     final ms = x2['ms'];
     if (ms is num && ms >= 0) d.x2Ms = ms.floor();
     d.x2On = x2['on'] == true && d.x2Ms > 0;
+    // schema 9 → 10: 기준 시각이 없으면 다음 계산 때 지금부터 센다
+    final at = x2['at'];
+    if (d.x2On && at is num) d.x2At = at.floor();
   }
   // schema 5 → 6: 햇빛 가득
   final lv = Lives.fromJson(raw['lives']);
@@ -255,6 +290,9 @@ SaveData migrate(Object? raw, {String lang = 'ko'}) {
   // schema 7 → 8: 무료 뽑기 안 씀
   final apd = raw['adPullDay'];
   if (apd is String) d.adPullDay = apd;
+  // schema 8 → 9: 받아 둔 무료 뽑기 없음
+  final fp = raw['freePulls'];
+  if (fp is num && fp > 0) d.freePulls = fp.floor().clamp(0, maxFreePulls);
   // schema 6 → 7: 지급한 주문 없음
   final orders = raw['orders'];
   if (orders is List) {
@@ -339,20 +377,23 @@ class SaveStore {
     return gold;
   }
 
-  /// 스킨 뽑기 한 번 (골드 차감·조각 추가·중복 반환을 한 번에 저장). 뽑을 수 없으면 StateError
+  /// 스킨 뽑기 한 번 (골드 차감·조각 추가·중복 반환을 한 번에 저장). 뽑을 수 없으면 StateError.
+  /// 받아 둔 무료 뽑기 기회가 있으면 그것부터 쓴다 (골드를 내지 않는다)
   Future<PullResult> pullSkin(math.Random rng) async {
-    final r = pull(data, rng);
+    final free = data.freePulls > 0;
+    final r = pull(data, rng, free: free);
+    if (free) data.freePulls--;
     await save();
     return r;
   }
 
-  /// 광고를 끝까지 본 뒤 무료 뽑기 (하루 1번). 오늘 이미 썼거나 뽑을 수 없으면 StateError
-  Future<PullResult> pullSkinWithAd(math.Random rng, DateTime now) async {
-    if (!data.adPullAvailable(now)) throw StateError('ad pull used today');
-    final r = pull(data, rng, free: true);
+  /// 광고를 끝까지 본 뒤: 무료 뽑기 기회 +1 (하루 1번). 오늘 이미 받았으면 false
+  Future<bool> grantAdPull(DateTime now) async {
+    if (!data.adPullAvailable(now)) return false;
+    if (data.freePulls < maxFreePulls) data.freePulls++;
     data.adPullDay = adDayKey(now);
     await save();
-    return r;
+    return true;
   }
 
   /// 해금 스테이지에 처음 들어왔을 때: 아이템 해금 + [itemStartCount]개 지급 (한 번만). 새로 해금했으면 true
@@ -372,11 +413,14 @@ class SaveStore {
     return true;
   }
 
-  /// x2 남은 시간·켜짐 저장
-  Future<void> setX2({int? ms, bool? on}) async {
+  /// x2 남은 시간·켜짐 저장. 켜면 [now] 부터 시간이 흐른다
+  Future<void> setX2({int? ms, bool? on, DateTime? now}) async {
+    final t = now ?? DateTime.now();
+    data.settleX2(t);
     if (ms != null) data.x2Ms = ms < 0 ? 0 : ms;
     if (on != null) data.x2On = on && data.x2Ms > 0;
     if (data.x2Ms <= 0) data.x2On = false;
+    data.x2At = data.x2On ? t.millisecondsSinceEpoch : null;
     await save();
   }
 
@@ -412,10 +456,11 @@ class SaveStore {
     return true;
   }
 
-  /// 광고를 끝까지 본 뒤: 햇빛 가득 + 오늘 광고 충전 사용. 오늘 이미 썼으면 false
-  Future<bool> refillLivesWithAd(DateTime now) async {
-    if (!data.lives.adAvailable(now)) return false;
-    data.lives.fill();
+  /// 광고를 끝까지 본 뒤: 햇빛 [adLifeGain]개 + 오늘 광고 충전 사용. 오늘 이미 썼거나 가득이면 false
+  Future<bool> gainLifeWithAd(DateTime now) async {
+    data.lives.settle(now);
+    if (!data.lives.adAvailable(now) || data.lives.full) return false;
+    data.lives.gain(now, adLifeGain);
     data.lives.adDay = adDayKey(now);
     await save();
     return true;

@@ -1,4 +1,4 @@
-// 햇빛 패널: 지금 개수(해 5개), 다음 회복까지 남은 시간, 가득 채우기(골드 / 광고 하루 1번).
+// 햇빛 패널: 지금 개수(해 5개), 다음 회복까지 남은 시간, 골드로 가득 채우기 / 광고 보고 1개 받기(하루 1번).
 // 홈에서 햇빛 배지를 누르거나 햇빛 없이 시작하려 할 때, 게임에서 햇빛 없이 다시 하려 할 때 뜬다.
 import 'package:flutter/material.dart';
 
@@ -53,16 +53,18 @@ class _LivesPanelState extends State<LivesPanel> {
   Future<void> _ad() async {
     if (_busy) return;
     setState(() => _busy = true);
+    // 광고를 보는 동안 아침 6시가 지나도 광고를 시작한 날로 친다
+    final started = app.clock();
     final ok = await app.ads.rewarded();
+    // 보상은 패널이 닫혔어도(광고에서 돌아오며 화면이 바뀌어도) 반드시 지급한다
+    final gained = ok && await app.save.gainLifeWithAd(started);
+    if (gained) app.changed();
     if (!mounted) return;
-    // 광고를 보는 동안 날짜가 바뀌어도 광고를 시작한 날로 친다
-    if (ok && await app.save.refillLivesWithAd(app.clock())) {
-      app.changed();
-      _say('livesFilled', C.accentDark);
-    } else if (!ok) {
-      _say('livesAdFailed', C.warn);
-    }
-    if (mounted) setState(() => _busy = false);
+    setState(() => _busy = false);
+    _say(
+      gained ? 'livesAdGained' : (ok ? 'livesAdUsed' : 'livesAdFailed'),
+      gained ? C.accentDark : C.warn,
+    );
   }
 
   @override
