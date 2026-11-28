@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """받아온 꽃 스프라이트 시트(10열 × 4행, 투명 배경)를 게임용 두 레이어로 나눈다.
 
-  python3 tool/sprite_import/split_sheet.py            # 세 스킨 모두
+  python3 tool/sprite_import/split_sheet.py            # 네 스킨 모두
   python3 tool/sprite_import/split_sheet.py tulip      # 하나만
   python3 tool/sprite_import/split_sheet.py --check    # 색을 입힌 확인용 그림도 만든다
 
@@ -31,6 +31,7 @@ SKINS = {
     'lily': dict(tint_from=8, sprout_end=9, petals='not_green'),
     'tulip': dict(tint_from=14, sprout_end=14, petals='yellow'),
     'forgetmenot': dict(tint_from=7, sprout_end=9, petals='blue'),
+    'camellia': dict(tint_from=7, sprout_end=9, petals='red'),
 }
 
 
@@ -70,6 +71,8 @@ def split(name, check=False):
         petal, gray, normalize = fg & ~green & ~yellow, np.clip(mx * (1 - .38 * sat), 0, 1), False
     elif cfg['petals'] == 'yellow':       # 노랑~주황 꽃잎
         petal, gray, normalize = fg & (hue >= 14) & (hue <= 62) & (sat > .28) & (mx > .35), lum, True
+    elif cfg['petals'] == 'red':          # 빨강 꽃잎 (주황·노랑 꽃술은 남긴다)
+        petal, gray, normalize = fg & ((hue <= 13) | (hue >= 330)) & (sat > .3), mx * (1 - .25 * sat), True
     else:                                 # 파랑~보라 꽃잎
         petal, gray, normalize = fg & (hue >= 180) & (hue <= 310) & (sat > .1), mx * (1 - .25 * sat), True
 
