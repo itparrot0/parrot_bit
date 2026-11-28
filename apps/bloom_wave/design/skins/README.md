@@ -1,8 +1,8 @@
 # 꽃 스킨 스프라이트 (새 비주얼 방향 — 제안)
 
-밖에서 받아온 꽃 스프라이트 시트 세 종과, 그것을 게임에서 칸 색을 입힐 수 있게 나눈 결과다.
-**2026-11-29 부터 앱의 스킨은 이 세 종뿐이다** (기본 = 튤립). 이 폴더는 빌드에 들어가지 않고,
-`python tool/sprite_import/to_anim.py` 가 여기 시트로 앱이 읽는 `assets/anim/` 을 다시 채운다
+밖에서 받아온 꽃 스프라이트 시트 네 종과, 그것을 게임에서 칸 색을 입힐 수 있게 나눈 결과다.
+**2026-11-29 부터 앱의 스킨은 튤립·은방울꽃·물망초 세 종이다** (기본 = 튤립). 동백은 아직 앱에 연결하지 않았다.
+이 폴더는 빌드에 들어가지 않고, `python tool/sprite_import/to_anim.py` 가 여기 시트로 앱이 읽는 `assets/anim/` 을 다시 채운다
 (씨앗 1번 · 발아 1~발아 끝 · 개화 발아 끝~35번(18장으로 솎음, 튤립은 20번 뺌) · 만개 35~40번, tint + `_under`).
 방향 전체는 [docs/09_새_비주얼_방향.md](../../docs/09_새_비주얼_방향.md).
 
@@ -11,6 +11,7 @@
 | 은방울꽃 `lily` | `source/lily.webp` | `lily_base.png` · `lily_tint.png` | 1~10 | 10~40 |
 | 튤립 `tulip` | `source/tulip.webp` | `tulip_base.png` · `tulip_tint.png` | 1~15 | 15~40 |
 | 물망초 `forgetmenot` | `source/forgetmenot.webp` | `forgetmenot_base.png` · `forgetmenot_tint.png` | 1~10 | 10~40 |
+| 동백 `camellia` | `source/camellia.webp` | `camellia_base.png` · `camellia_tint.png` | 1~10 | 10~40 |
 
 프레임 번호는 왼쪽 위부터 가로로 1~40. 발아의 마지막 프레임이 개화의 첫 프레임이다(칸 색 봉오리가 처음 나오는 장).
 
@@ -27,7 +28,7 @@
 
 ```sh
 cd apps/bloom_wave
-python3 tool/sprite_import/split_sheet.py            # 세 스킨 모두 (Pillow, numpy 필요)
+python3 tool/sprite_import/split_sheet.py            # 네 스킨 모두 (Pillow, numpy 필요)
 python3 tool/sprite_import/split_sheet.py tulip --check   # 하나만 + 빨강·파랑을 입힌 확인용 그림
 ```
 
@@ -38,17 +39,18 @@ python3 tool/sprite_import/split_sheet.py tulip --check   # 하나만 + 빨강·
 1. **실제 투명 배경**(RGBA). 투명처럼 보이는 체크무늬가 그려진 그림은 도구가 거절한다.
 2. 10열 × 4행 = 40프레임, 프레임끼리 닿지 않게. 씨앗 → 떡잎 → 봉오리 → 꽃 → 꽃송이 순서로 이어지는 한 동작.
 3. 식물 밑동이 프레임마다 같은 높이, 크기도 일정하게. 좌우 위치는 도구가 밑동을 찾아 맞춘다.
-4. **꽃잎을 한 가지 색상으로 고르게** 칠한다(튤립·물망초). 흰색에 가장자리만 물든 꽃잎(은방울꽃)은 봉오리 단계가 탁하게 바뀐다.
+4. **꽃잎을 한 가지 색상으로 고르게** 칠한다(튤립·물망초·동백). 흰색에 가장자리만 물든 꽃잎(은방울꽃)은 봉오리 단계가 탁하게 바뀐다.
 5. 꽃잎의 색상이 잎·줄기·꽃술과 겹치지 않게. 꽃잎 말고 다른 곳에 같은 색을 쓰지 않는다.
 6. 흙이나 바닥 그림자를 그리지 않는다.
 
 넣는 순서: 원본을 `source/<이름>.webp` 로 두고, `split_sheet.py` 의 `SKINS` 에 한 줄을 더한다 —
-`tint_from`(꽃잎을 찾기 시작하는 프레임), `sprout_end`(발아가 끝나는 프레임), `petals`(꽃잎 색 규칙: `yellow` · `blue` · `not_green`).
+`tint_from`(꽃잎을 찾기 시작하는 프레임), `sprout_end`(발아가 끝나는 프레임), `petals`(꽃잎 색 규칙: `yellow` · `blue` · `red` · `not_green`).
 `--check` 로 만든 그림에서 꽃잎만 빨강·파랑으로 바뀌는지 본다.
 
 ## 알려진 한계
 
 - 은방울꽃은 봉오리 단계(9~17번)가 탁하고, 38~40번에서 종 수가 갑자기 늘어난다.
 - 튤립은 20번(활짝 벌어져 꽃술이 보이는 장)에서 꽃이 한 번 크게 벌어졌다 오므라든다. 발아가 끝나는 15번 봉오리는 연두색이 섞여 칸 색이 덜 또렷하다.
-- 세 스킨 모두 초록 칸에서는 꽃이 잎과 비슷해진다.
+- 동백은 31~40번 사이에 꽃 수와 배치가 장마다 조금씩 달라, 다 핀 뒤에도 송이가 살짝 바뀐다.
+- 네 스킨 모두 초록 칸에서는 꽃이 잎과 비슷해진다.
 - 완성 만개(`full_`) 연출용 시트와 물조리개 그림은 없다.
