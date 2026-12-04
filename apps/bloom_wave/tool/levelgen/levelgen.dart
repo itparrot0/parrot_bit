@@ -16,7 +16,7 @@ import 'src/sheet.dart';
 import 'src/verify.dart';
 
 const _usage =
-    'usage: levelgen build <config.json> [--threads N] [--limit N] | levelgen verify <pack.json>\n'
+    'usage: levelgen build <config.json> [--threads N] [--limit N] [--reuse N] [--redo-from A --redo-to B] | levelgen verify <pack.json>\n'
     '       levelgen art [artDir] | levelgen config [config.json] | levelgen icons <outDir>';
 
 String get _here => File.fromUri(Platform.script).parent.path;
@@ -44,6 +44,8 @@ Future<void> main(List<String> argv) async {
         threads: flag('threads'),
         limit: flag('limit'),
         reuse: flag('reuse'),
+        redoFrom: flag('redo-from'),
+        redoTo: flag('redo-to'),
       );
       exit(0);
     case 'verify' when file != null:

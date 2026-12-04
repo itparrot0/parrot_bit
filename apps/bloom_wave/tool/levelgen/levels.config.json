@@ -33,7 +33,6 @@
         1
       ],
       "options": {
-        "realtime": false,
         "visible": 3
       }
     },
@@ -57,7 +56,6 @@
         1
       ],
       "options": {
-        "realtime": false,
         "visible": 3
       }
     },
@@ -134,8 +132,7 @@
       }
     },
     {
-      "art": "banana",
-      "scale": 3,
+      "art": "s_key",
       "band": "stage",
       "seeds": [
         1,
@@ -147,8 +144,8 @@
       ],
       "starts": 3,
       "lanes": 3,
-      "dropMin": 10,
-      "dropMax": 24,
+      "dropMin": 3,
+      "dropMax": 6,
       "displacements": 200,
       "targetWinRate": 0.6,
       "winRange": [
@@ -161,8 +158,7 @@
       "difficulty": "normal"
     },
     {
-      "art": "g_inst_trumpet",
-      "scale": 2,
+      "art": "s_leaf",
       "band": "stage",
       "seeds": [
         1,
@@ -174,8 +170,8 @@
       ],
       "starts": 3,
       "lanes": 3,
-      "dropMin": 10,
-      "dropMax": 24,
+      "dropMin": 3,
+      "dropMax": 7,
       "displacements": 200,
       "targetWinRate": 0.6,
       "winRange": [
@@ -188,8 +184,7 @@
       "difficulty": "normal"
     },
     {
-      "art": "lemon",
-      "scale": 3,
+      "art": "s_paper_plane",
       "band": "stage",
       "seeds": [
         1,
@@ -201,8 +196,8 @@
       ],
       "starts": 3,
       "lanes": 3,
-      "dropMin": 10,
-      "dropMax": 24,
+      "dropMin": 3,
+      "dropMax": 6,
       "displacements": 200,
       "targetWinRate": 0.6,
       "winRange": [
@@ -215,8 +210,7 @@
       "difficulty": "normal"
     },
     {
-      "art": "g_vase_3",
-      "scale": 2,
+      "art": "s_desk_lamp",
       "band": "stage",
       "seeds": [
         1,
@@ -228,8 +222,8 @@
       ],
       "starts": 2,
       "lanes": 3,
-      "dropMin": 8,
-      "dropMax": 20,
+      "dropMin": 3,
+      "dropMax": 5,
       "displacements": 600,
       "targetWinRate": 0.22,
       "winRange": [
@@ -242,8 +236,7 @@
       "difficulty": "hard"
     },
     {
-      "art": "penguin",
-      "scale": 3,
+      "art": "s_fried_egg",
       "band": "stage",
       "seeds": [
         1,
@@ -255,8 +248,8 @@
       ],
       "starts": 3,
       "lanes": 3,
-      "dropMin": 10,
-      "dropMax": 24,
+      "dropMin": 3,
+      "dropMax": 8,
       "displacements": 200,
       "targetWinRate": 0.6,
       "winRange": [
@@ -269,8 +262,7 @@
       "difficulty": "normal"
     },
     {
-      "art": "g_dragon_2",
-      "scale": 2,
+      "art": "s_candle",
       "band": "stage",
       "seeds": [
         1,
@@ -282,8 +274,8 @@
       ],
       "starts": 2,
       "lanes": 3,
-      "dropMin": 8,
-      "dropMax": 20,
+      "dropMin": 3,
+      "dropMax": 6,
       "displacements": 600,
       "targetWinRate": 0.22,
       "winRange": [
@@ -296,8 +288,7 @@
       "difficulty": "hard"
     },
     {
-      "art": "bee",
-      "scale": 2,
+      "art": "s_sock",
       "band": "stage",
       "seeds": [
         1,
@@ -309,8 +300,8 @@
       ],
       "starts": 3,
       "lanes": 3,
-      "dropMin": 10,
-      "dropMax": 24,
+      "dropMin": 4,
+      "dropMax": 9,
       "displacements": 200,
       "targetWinRate": 0.6,
       "winRange": [
@@ -323,8 +314,7 @@
       "difficulty": "normal"
     },
     {
-      "art": "strawberry",
-      "scale": 2,
+      "art": "s_crab",
       "band": "stage",
       "seeds": [
         1,
@@ -336,8 +326,8 @@
       ],
       "starts": 3,
       "lanes": 3,
-      "dropMin": 10,
-      "dropMax": 24,
+      "dropMin": 4,
+      "dropMax": 9,
       "displacements": 200,
       "targetWinRate": 0.6,
       "winRange": [
@@ -350,8 +340,7 @@
       "difficulty": "normal"
     },
     {
-      "art": "g_tile0_2",
-      "scale": 2,
+      "art": "s_cookie",
       "band": "stage",
       "seeds": [
         1,
@@ -363,8 +352,8 @@
       ],
       "starts": 2,
       "lanes": 3,
-      "dropMin": 8,
-      "dropMax": 20,
+      "dropMin": 3,
+      "dropMax": 7,
       "displacements": 600,
       "targetWinRate": 0.22,
       "winRange": [
@@ -377,8 +366,7 @@
       "difficulty": "hard"
     },
     {
-      "art": "mushroom",
-      "scale": 3,
+      "art": "s_balloon",
       "band": "stage",
       "seeds": [
         1,
@@ -390,8 +378,8 @@
       ],
       "starts": 3,
       "lanes": 3,
-      "dropMin": 10,
-      "dropMax": 24,
+      "dropMin": 4,
+      "dropMax": 9,
       "displacements": 200,
       "targetWinRate": 0.6,
       "winRange": [
@@ -404,8 +392,7 @@
       "difficulty": "normal"
     },
     {
-      "art": "christmas_tree",
-      "scale": 2,
+      "art": "s_sparrow",
       "band": "stage",
       "seeds": [
         1,
@@ -417,8 +404,8 @@
       ],
       "starts": 3,
       "lanes": 3,
-      "dropMin": 10,
-      "dropMax": 24,
+      "dropMin": 3,
+      "dropMax": 8,
       "displacements": 200,
       "targetWinRate": 0.6,
       "winRange": [
@@ -431,8 +418,7 @@
       "difficulty": "normal"
     },
     {
-      "art": "pumpkin",
-      "scale": 2,
+      "art": "s_avocado",
       "band": "stage",
       "seeds": [
         1,
@@ -444,8 +430,8 @@
       ],
       "starts": 3,
       "lanes": 3,
-      "dropMin": 10,
-      "dropMax": 24,
+      "dropMin": 4,
+      "dropMax": 11,
       "displacements": 200,
       "targetWinRate": 0.6,
       "winRange": [
@@ -458,8 +444,7 @@
       "difficulty": "normal"
     },
     {
-      "art": "g_friend_0",
-      "scale": 2,
+      "art": "s_sheep",
       "band": "stage",
       "seeds": [
         1,
@@ -471,8 +456,8 @@
       ],
       "starts": 2,
       "lanes": 3,
-      "dropMin": 8,
-      "dropMax": 20,
+      "dropMin": 4,
+      "dropMax": 9,
       "displacements": 600,
       "targetWinRate": 0.22,
       "winRange": [
@@ -485,8 +470,7 @@
       "difficulty": "hard"
     },
     {
-      "art": "chick",
-      "scale": 3,
+      "art": "s_mug",
       "band": "stage",
       "seeds": [
         1,
@@ -498,8 +482,8 @@
       ],
       "starts": 3,
       "lanes": 3,
-      "dropMin": 10,
-      "dropMax": 24,
+      "dropMin": 4,
+      "dropMax": 10,
       "displacements": 200,
       "targetWinRate": 0.6,
       "winRange": [
@@ -512,8 +496,7 @@
       "difficulty": "normal"
     },
     {
-      "art": "moon",
-      "scale": 3,
+      "art": "s_rain_boot",
       "band": "stage",
       "seeds": [
         1,
@@ -525,8 +508,8 @@
       ],
       "starts": 3,
       "lanes": 3,
-      "dropMin": 10,
-      "dropMax": 24,
+      "dropMin": 5,
+      "dropMax": 12,
       "displacements": 200,
       "targetWinRate": 0.6,
       "winRange": [
@@ -539,7 +522,7 @@
       "difficulty": "normal"
     },
     {
-      "art": "c_room_florist",
+      "art": "s_hedgehog",
       "band": "stage",
       "seeds": [
         1,
@@ -551,8 +534,8 @@
       ],
       "starts": 2,
       "lanes": 3,
-      "dropMin": 8,
-      "dropMax": 20,
+      "dropMin": 4,
+      "dropMax": 9,
       "displacements": 600,
       "targetWinRate": 0.22,
       "winRange": [
@@ -565,8 +548,7 @@
       "difficulty": "hard"
     },
     {
-      "art": "umbrella",
-      "scale": 2,
+      "art": "s_tent",
       "band": "stage",
       "seeds": [
         1,
@@ -578,8 +560,8 @@
       ],
       "starts": 3,
       "lanes": 3,
-      "dropMin": 10,
-      "dropMax": 24,
+      "dropMin": 5,
+      "dropMax": 11,
       "displacements": 200,
       "targetWinRate": 0.6,
       "winRange": [
@@ -592,8 +574,7 @@
       "difficulty": "normal"
     },
     {
-      "art": "g_dragon_0",
-      "scale": 2,
+      "art": "s_book",
       "band": "stage",
       "seeds": [
         1,
@@ -605,8 +586,8 @@
       ],
       "starts": 2,
       "lanes": 3,
-      "dropMin": 8,
-      "dropMax": 20,
+      "dropMin": 5,
+      "dropMax": 12,
       "displacements": 600,
       "targetWinRate": 0.22,
       "winRange": [
@@ -619,8 +600,7 @@
       "difficulty": "hard"
     },
     {
-      "art": "cat",
-      "scale": 3,
+      "art": "s_windmill",
       "band": "stage",
       "seeds": [
         1,
@@ -632,8 +612,8 @@
       ],
       "starts": 3,
       "lanes": 3,
-      "dropMin": 10,
-      "dropMax": 24,
+      "dropMin": 5,
+      "dropMax": 12,
       "displacements": 200,
       "targetWinRate": 0.6,
       "winRange": [
@@ -646,7 +626,7 @@
       "difficulty": "normal"
     },
     {
-      "art": "c_lake_camp_dusk",
+      "art": "s_bus",
       "band": "stage",
       "seeds": [
         1,
@@ -658,8 +638,8 @@
       ],
       "starts": 2,
       "lanes": 3,
-      "dropMin": 8,
-      "dropMax": 20,
+      "dropMin": 5,
+      "dropMax": 13,
       "displacements": 600,
       "targetWinRate": 0.22,
       "winRange": [
@@ -672,8 +652,7 @@
       "difficulty": "hard"
     },
     {
-      "art": "ladybug",
-      "scale": 3,
+      "art": "m_anchor",
       "band": "stage",
       "seeds": [
         1,
@@ -699,8 +678,7 @@
       "difficulty": "normal"
     },
     {
-      "art": "flowerpot",
-      "scale": 2,
+      "art": "m_clover",
       "band": "stage",
       "seeds": [
         1,
@@ -752,8 +730,7 @@
       "difficulty": "hard"
     },
     {
-      "art": "bicycle",
-      "scale": 2,
+      "art": "m_banana",
       "band": "stage",
       "seeds": [
         1,
@@ -805,8 +782,7 @@
       "difficulty": "hard"
     },
     {
-      "art": "peach",
-      "scale": 3,
+      "art": "m_guitar",
       "band": "stage",
       "seeds": [
         1,
@@ -832,8 +808,7 @@
       "difficulty": "normal"
     },
     {
-      "art": "g_village_night",
-      "scale": 2,
+      "art": "m_umbrella",
       "band": "stage",
       "seeds": [
         1,
@@ -859,8 +834,7 @@
       "difficulty": "hard"
     },
     {
-      "art": "train",
-      "scale": 2,
+      "art": "m_carrot",
       "band": "stage",
       "seeds": [
         1,
@@ -886,8 +860,7 @@
       "difficulty": "normal"
     },
     {
-      "art": "coral_reef",
-      "scale": 2,
+      "art": "m_fox",
       "band": "stage",
       "seeds": [
         1,
@@ -913,8 +886,7 @@
       "difficulty": "normal"
     },
     {
-      "art": "g_rocket_1",
-      "scale": 2,
+      "art": "m_cherry",
       "band": "stage",
       "seeds": [
         1,
@@ -940,8 +912,7 @@
       "difficulty": "normal"
     },
     {
-      "art": "g_detective_0",
-      "scale": 2,
+      "art": "m_trumpet",
       "band": "stage",
       "seeds": [
         1,
@@ -967,8 +938,7 @@
       "difficulty": "hard"
     },
     {
-      "art": "g_ghost_2",
-      "scale": 2,
+      "art": "m_bell",
       "band": "stage",
       "seeds": [
         1,
@@ -994,8 +964,7 @@
       "difficulty": "normal"
     },
     {
-      "art": "cupcake",
-      "scale": 3,
+      "art": "m_tulip",
       "band": "stage",
       "seeds": [
         1,
@@ -1021,8 +990,7 @@
       "difficulty": "normal"
     },
     {
-      "art": "g_tile1_1",
-      "scale": 2,
+      "art": "m_moon",
       "band": "stage",
       "seeds": [
         1,
@@ -1048,8 +1016,7 @@
       "difficulty": "hard"
     },
     {
-      "art": "g_pal_raccoon",
-      "scale": 2,
+      "art": "m_ice_cream",
       "band": "stage",
       "seeds": [
         1,
@@ -1075,8 +1042,7 @@
       "difficulty": "normal"
     },
     {
-      "art": "g_cyclops_1",
-      "scale": 2,
+      "art": "m_teapot",
       "band": "stage",
       "seeds": [
         1,
@@ -1102,8 +1068,7 @@
       "difficulty": "normal"
     },
     {
-      "art": "g_tile0_3",
-      "scale": 2,
+      "art": "m_lemon",
       "band": "stage",
       "seeds": [
         1,
@@ -1129,8 +1094,7 @@
       "difficulty": "normal"
     },
     {
-      "art": "g_robot_9",
-      "scale": 2,
+      "art": "m_wizard",
       "band": "stage",
       "seeds": [
         1,
@@ -1182,8 +1146,7 @@
       "difficulty": "normal"
     },
     {
-      "art": "g_friend_25",
-      "scale": 2,
+      "art": "m_kite",
       "band": "stage",
       "seeds": [
         1,
@@ -1235,8 +1198,7 @@
       "difficulty": "superHard"
     },
     {
-      "art": "apple",
-      "scale": 3,
+      "art": "m_bicycle",
       "band": "stage",
       "seeds": [
         1,
@@ -1262,8 +1224,7 @@
       "difficulty": "normal"
     },
     {
-      "art": "pineapple",
-      "scale": 2,
+      "art": "m_watermelon",
       "band": "stage",
       "seeds": [
         1,
@@ -1289,8 +1250,7 @@
       "difficulty": "normal"
     },
     {
-      "art": "g_tile2_3",
-      "scale": 2,
+      "art": "m_chick",
       "band": "stage",
       "seeds": [
         1,
@@ -1316,8 +1276,7 @@
       "difficulty": "normal"
     },
     {
-      "art": "rainbow_flower",
-      "scale": 2,
+      "art": "m_ladybug",
       "band": "stage",
       "seeds": [
         1,
@@ -1343,8 +1302,7 @@
       "difficulty": "megaHard"
     },
     {
-      "art": "g_car_2",
-      "scale": 2,
+      "art": "m_rabbit",
       "band": "stage",
       "seeds": [
         1,
@@ -1370,8 +1328,7 @@
       "difficulty": "normal"
     },
     {
-      "art": "g_balloon_2",
-      "scale": 2,
+      "art": "m_ghost",
       "band": "stage",
       "seeds": [
         1,
@@ -1397,8 +1354,7 @@
       "difficulty": "normal"
     },
     {
-      "art": "g_robot_6",
-      "scale": 2,
+      "art": "m_fish",
       "band": "stage",
       "seeds": [
         1,
@@ -1424,8 +1380,7 @@
       "difficulty": "megaHard"
     },
     {
-      "art": "dragonfly",
-      "scale": 2,
+      "art": "m_grapes",
       "band": "stage",
       "seeds": [
         1,
@@ -1451,8 +1406,7 @@
       "difficulty": "normal"
     },
     {
-      "art": "mitten",
-      "scale": 3,
+      "art": "m_flowerpot",
       "band": "stage",
       "seeds": [
         1,
@@ -1478,8 +1432,7 @@
       "difficulty": "normal"
     },
     {
-      "art": "cactus",
-      "scale": 2,
+      "art": "m_bee",
       "band": "stage",
       "seeds": [
         1,
@@ -1531,8 +1484,7 @@
       "difficulty": "megaHard"
     },
     {
-      "art": "g_ghost_0",
-      "scale": 2,
+      "art": "m_raccoon",
       "band": "stage",
       "seeds": [
         1,
@@ -1558,8 +1510,7 @@
       "difficulty": "normal"
     },
     {
-      "art": "g_submarine_1",
-      "scale": 2,
+      "art": "m_pineapple",
       "band": "stage",
       "seeds": [
         1,
@@ -1585,8 +1536,7 @@
       "difficulty": "normal"
     },
     {
-      "art": "g_yacht_0",
-      "scale": 2,
+      "art": "m_submarine",
       "band": "stage",
       "seeds": [
         1,
@@ -1612,8 +1562,7 @@
       "difficulty": "normal"
     },
     {
-      "art": "g_pirate_2",
-      "scale": 2,
+      "art": "m_pear",
       "band": "stage",
       "seeds": [
         1,
@@ -1639,8 +1588,7 @@
       "difficulty": "hard"
     },
     {
-      "art": "g_robot_3",
-      "scale": 2,
+      "art": "m_monkey",
       "band": "stage",
       "seeds": [
         1,
@@ -1666,8 +1614,7 @@
       "difficulty": "normal"
     },
     {
-      "art": "g_ninja_2",
-      "scale": 2,
+      "art": "m_christmas_tree",
       "band": "stage",
       "seeds": [
         1,
@@ -1693,8 +1640,7 @@
       "difficulty": "normal"
     },
     {
-      "art": "g_village_dawn",
-      "scale": 2,
+      "art": "m_pumpkin",
       "band": "stage",
       "seeds": [
         1,
@@ -1720,8 +1666,7 @@
       "difficulty": "megaHard"
     },
     {
-      "art": "g_wizard_0",
-      "scale": 2,
+      "art": "m_rocket",
       "band": "stage",
       "seeds": [
         1,
@@ -1747,8 +1692,7 @@
       "difficulty": "normal"
     },
     {
-      "art": "g_hills_mist",
-      "scale": 2,
+      "art": "m_whale",
       "band": "stage",
       "seeds": [
         1,
@@ -1774,8 +1718,7 @@
       "difficulty": "megaHard"
     },
     {
-      "art": "g_food_taco",
-      "scale": 2,
+      "art": "m_dragonfly",
       "band": "stage",
       "seeds": [
         1,
@@ -1801,8 +1744,7 @@
       "difficulty": "normal"
     },
     {
-      "art": "rocket",
-      "scale": 2,
+      "art": "m_snowman",
       "band": "stage",
       "seeds": [
         1,
@@ -1828,8 +1770,7 @@
       "difficulty": "normal"
     },
     {
-      "art": "acorn",
-      "scale": 3,
+      "art": "m_crown",
       "band": "stage",
       "seeds": [
         1,
@@ -1855,8 +1796,7 @@
       "difficulty": "normal"
     },
     {
-      "art": "g_friend_15",
-      "scale": 2,
+      "art": "m_sailboat",
       "band": "stage",
       "seeds": [
         1,
@@ -1882,8 +1822,7 @@
       "difficulty": "hard"
     },
     {
-      "art": "g_vase_2",
-      "scale": 2,
+      "art": "m_vase",
       "band": "stage",
       "seeds": [
         1,
@@ -1935,8 +1874,7 @@
       "difficulty": "superHard"
     },
     {
-      "art": "g_pal_monkey",
-      "scale": 2,
+      "art": "m_rose",
       "band": "stage",
       "seeds": [
         1,
@@ -1962,8 +1900,7 @@
       "difficulty": "normal"
     },
     {
-      "art": "g_slime_1",
-      "scale": 2,
+      "art": "m_turtle",
       "band": "stage",
       "seeds": [
         1,
@@ -1989,8 +1926,7 @@
       "difficulty": "normal"
     },
     {
-      "art": "g_wizard_1",
-      "scale": 2,
+      "art": "m_acorn",
       "band": "stage",
       "seeds": [
         1,
@@ -2016,8 +1952,7 @@
       "difficulty": "normal"
     },
     {
-      "art": "g_engine_1",
-      "scale": 2,
+      "art": "m_sunflower",
       "band": "stage",
       "seeds": [
         1,
@@ -2043,8 +1978,7 @@
       "difficulty": "megaHard"
     },
     {
-      "art": "g_car_0",
-      "scale": 2,
+      "art": "m_slime",
       "band": "stage",
       "seeds": [
         1,
@@ -2070,8 +2004,7 @@
       "difficulty": "normal"
     },
     {
-      "art": "g_food_popsicle",
-      "scale": 2,
+      "art": "m_koala",
       "band": "stage",
       "seeds": [
         1,
@@ -2123,8 +2056,7 @@
       "difficulty": "hard"
     },
     {
-      "art": "g_tractor",
-      "scale": 2,
+      "art": "m_xylophone",
       "band": "stage",
       "seeds": [
         1,
@@ -2150,8 +2082,7 @@
       "difficulty": "normal"
     },
     {
-      "art": "g_island_mist",
-      "scale": 2,
+      "art": "m_cat",
       "band": "stage",
       "seeds": [
         1,
@@ -2177,8 +2108,7 @@
       "difficulty": "megaHard"
     },
     {
-      "art": "g_royal_2",
-      "scale": 2,
+      "art": "m_bear",
       "band": "stage",
       "seeds": [
         1,
@@ -2230,8 +2160,7 @@
       "difficulty": "megaHard"
     },
     {
-      "art": "g_tile4_2",
-      "scale": 2,
+      "art": "m_lighthouse",
       "band": "stage",
       "seeds": [
         1,
@@ -2257,8 +2186,7 @@
       "difficulty": "normal"
     },
     {
-      "art": "g_tile0_0",
-      "scale": 2,
+      "art": "m_owl",
       "band": "stage",
       "seeds": [
         1,
@@ -2284,8 +2212,7 @@
       "difficulty": "superHard"
     },
     {
-      "art": "rose",
-      "scale": 2,
+      "art": "m_pig",
       "band": "stage",
       "seeds": [
         1,
@@ -2311,8 +2238,7 @@
       "difficulty": "normal"
     },
     {
-      "art": "g_balloon_0",
-      "scale": 2,
+      "art": "m_cactus",
       "band": "stage",
       "seeds": [
         1,
@@ -2338,8 +2264,7 @@
       "difficulty": "normal"
     },
     {
-      "art": "g_tile5_0",
-      "scale": 2,
+      "art": "m_cupcake",
       "band": "stage",
       "seeds": [
         1,
@@ -2365,8 +2290,7 @@
       "difficulty": "normal"
     },
     {
-      "art": "g_yacht_1",
-      "scale": 2,
+      "art": "m_apple",
       "band": "stage",
       "seeds": [
         1,
@@ -2392,8 +2316,7 @@
       "difficulty": "hard"
     },
     {
-      "art": "teapot",
-      "scale": 3,
+      "art": "m_dumpling",
       "band": "stage",
       "seeds": [
         1,
@@ -2419,8 +2342,7 @@
       "difficulty": "normal"
     },
     {
-      "art": "g_pal_bear",
-      "scale": 2,
+      "art": "m_mushroom",
       "band": "stage",
       "seeds": [
         1,
@@ -2446,8 +2368,7 @@
       "difficulty": "normal"
     },
     {
-      "art": "g_cyclops_0",
-      "scale": 2,
+      "art": "m_hot_air_balloon",
       "band": "stage",
       "seeds": [
         1,
@@ -2473,8 +2394,7 @@
       "difficulty": "normal"
     },
     {
-      "art": "g_astronaut_2",
-      "scale": 2,
+      "art": "m_penguin",
       "band": "stage",
       "seeds": [
         1,
@@ -2500,8 +2420,7 @@
       "difficulty": "megaHard"
     },
     {
-      "art": "beach_ball",
-      "scale": 3,
+      "art": "m_panda",
       "band": "stage",
       "seeds": [
         1,
@@ -2527,8 +2446,7 @@
       "difficulty": "normal"
     },
     {
-      "art": "g_tile3_3",
-      "scale": 2,
+      "art": "m_popsicle",
       "band": "stage",
       "seeds": [
         1,
@@ -2554,8 +2472,7 @@
       "difficulty": "normal"
     },
     {
-      "art": "g_friend_4",
-      "scale": 2,
+      "art": "m_strawberry",
       "band": "stage",
       "seeds": [
         1,
@@ -2581,8 +2498,7 @@
       "difficulty": "superHard"
     },
     {
-      "art": "g_food_dumpling",
-      "scale": 2,
+      "art": "m_frog",
       "band": "stage",
       "seeds": [
         1,
@@ -2608,8 +2524,7 @@
       "difficulty": "normal"
     },
     {
-      "art": "g_inst_xylophone",
-      "scale": 2,
+      "art": "m_peach",
       "band": "stage",
       "seeds": [
         1,
@@ -2635,8 +2550,7 @@
       "difficulty": "normal"
     },
     {
-      "art": "fox",
-      "scale": 2,
+      "art": "m_car",
       "band": "stage",
       "seeds": [
         1,

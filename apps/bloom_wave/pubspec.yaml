@@ -27,3 +27,5 @@ flutter:
   assets:
     - assets/levels/
     - assets/anim/
+    - assets/can/
+    - assets/bed/

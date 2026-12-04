@@ -89,15 +89,17 @@ List<JobResult> arrange(PackConfig config, List<JobResult> results) {
 
 String _pad(Object v, int w) => '$v'.padLeft(w);
 
-/// 이미 만든 팩(out/`<pack>.json` + report.csv)의 앞 [count]개를 다시 만들지 않고 그대로 가져온다.
+/// 이미 만든 팩(out/`<pack>.json` + report.csv)에서 [keep] 번째(0부터) 레벨들을 다시 만들지 않고 그대로 가져온다.
 /// 설정 앞부분이 그 팩을 만들 때와 같을 때만 쓴다 (생성은 결정적이라 다시 만들어도 바이트 단위로 같다).
 /// 표시 이름은 지금 names.json 으로 다시 붙인다 (그림 이름을 고쳐도 다시 만들 필요 없게).
 List<JobResult> _reuse(
   String out,
   PackConfig config,
   Map<String, dynamic> names,
-  int count,
+  List<int> keep,
 ) {
+  if (keep.isEmpty) return const [];
+  final count = keep.last + 1;
   final pack = config.pack;
   final levels = [
     for (final j
@@ -112,7 +114,7 @@ List<JobResult> _reuse(
     throw StateError('reuse $count: 기존 팩에 ${levels.length}개뿐');
   }
   return [
-    for (var i = 0; i < count; i++)
+    for (final i in keep)
       () {
         final old = levels[i], m0 = old.meta!;
         final spec = config.levels[i];
@@ -183,6 +185,8 @@ Future<List<Level>> build(
   int? threads,
   int? limit,
   int? reuse,
+  int? redoFrom,
+  int? redoTo,
 }) async {
   final cfgFile = File(configPath).absolute.path;
   final base = File(cfgFile).parent.path;
@@ -194,24 +198,31 @@ Future<List<Level>> build(
   final names =
       jsonDecode(File(_join(base, 'art', 'names.json')).readAsStringSync())
           as Map<String, dynamic>;
-  final reused = reuse == null || reuse == 0
-      ? const <JobResult>[]
-      : _reuse(_join(base, 'out'), config, names, reuse);
+  // --reuse N: 앞 N개를 그대로. --redo-from A --redo-to B (1부터, 양 끝 포함): 그 구간만 다시 만들고 나머지는 그대로
+  final redo = redoFrom != null || redoTo != null;
+  final lo = (redoFrom ?? 1) - 1, hi = (redoTo ?? config.levels.length) - 1;
+  final keep = [
+    for (var i = 0; i < config.levels.length; i++)
+      if (redo ? (i < lo || i > hi) : i < (reuse ?? 0)) i,
+  ];
+  final reused = _reuse(_join(base, 'out'), config, names, keep);
+  final kept = keep.toSet();
   final jobs = [
-    for (var index = reused.length; index < config.levels.length; index++)
-      () {
-        final spec = config.levels[index];
-        final n = names[spec.art] as Map<String, dynamic>?;
-        return Job(
-          index: index,
-          spec: spec,
-          defaults: config.defaults,
-          artPath: _join(base, 'art', '${spec.art}.png'),
-          names: n == null
-              ? LevelName(spec.art, spec.art)
-              : LevelName(n['ko'] as String, n['en'] as String),
-        );
-      }(),
+    for (var index = 0; index < config.levels.length; index++)
+      if (!kept.contains(index))
+        () {
+          final spec = config.levels[index];
+          final n = names[spec.art] as Map<String, dynamic>?;
+          return Job(
+            index: index,
+            spec: spec,
+            defaults: config.defaults,
+            artPath: _join(base, 'art', '${spec.art}.png'),
+            names: n == null
+                ? LevelName(spec.art, spec.art)
+                : LevelName(n['ko'] as String, n['en'] as String),
+          );
+        }(),
   ];
   final nThreads =
       threads ?? (Platform.numberOfProcessors - 1).clamp(1, 1 << 20);
@@ -264,6 +275,7 @@ Future<List<Level>> build(
         r.seed,
       ].join(','),
     );
+    if (kept.contains(r.index)) continue; // 그대로 가져온 레벨의 미리보기는 이미 있다
     writePreview(
       _join(out, 'previews', '${'${i + 1}'.padLeft(3, '0')}-${r.level.id}.png'),
       r.level,

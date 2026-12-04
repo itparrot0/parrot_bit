@@ -51,9 +51,9 @@ GameController playSolution(Level level) {
 
 void main() {
   group('GameController', () {
-    test('고정 간격 타이머: x2 속도 300ms마다 한 틱, 일시정지 중에는 멈춤 (기본은 450ms)', () {
+    test('고정 간격 타이머: x2 속도 333ms마다 한 틱, 일시정지 중에는 멈춤 (기본은 500ms)', () {
       expect(GameController(line([d(0, 2)])).tickMs, baseTickMs);
-      expect((baseTickMs, x2TickMs), (450, 300));
+      expect((baseTickMs, x2TickMs), (500, 333));
       final c = GameController(
         line([d(0, 2), d(1, 1), d(0, 2)]),
         tickMs: x2TickMs,
@@ -61,16 +61,28 @@ void main() {
       final ticks = <int>[];
       c.listen(ControllerEvents(onTick: (ev) => ticks.add(ev.tick)));
       c.tap(0);
-      c.update(250);
+      c.update(300);
       expect(ticks, isEmpty);
-      c.update(60);
+      c.update(40);
       expect(ticks, [0]);
       c.pause();
       c.update(1000);
       expect(ticks, [0]);
       c.resume();
-      c.update(300);
+      c.update(333);
       expect(ticks, [0, 1]);
+    });
+
+    test('대기열을 다 넣으면 남은 개화는 빠른 틱(125ms)으로', () {
+      final c = GameController(line([d(0, 2)]));
+      final ticks = <int>[];
+      c.listen(ControllerEvents(onTick: (ev) => ticks.add(ev.tick)));
+      expect(c.currentTickMs, baseTickMs);
+      c.tap(0); // 마지막 물방울
+      expect(c.queueLeft, 0);
+      expect(c.currentTickMs, finishTickMs);
+      c.update(130);
+      expect(ticks, [0]);
     });
 
     test('아무 줄이나 맨 앞을 탭, 빈 줄은 empty, 쓸 수 없는 물방울로 슬롯이 꽉 차면 실패', () {

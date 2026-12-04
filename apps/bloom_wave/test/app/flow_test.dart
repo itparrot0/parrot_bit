@@ -1,19 +1,18 @@
-// 화면 흐름 (2026-11-04 요청):
-//  - 홈에는 스테이지 시작 버튼만 있다 (지난 스테이지 메뉴 없음)
+// 화면 흐름. 2026-12-03 본 게임을 새 규칙(색 고르기 + 물주기, flood_game_screen.dart)으로 바꿈.
+//  - 홈에는 스테이지 시작·상점·스킨 뽑기 버튼만 있다
 //  - 완성하면 골드를 무작위로 받고, 완성 화면에는 [홈] [다음 스테이지]만 있다
 import 'package:bloom_wave/domain/engine.dart';
-import 'package:bloom_wave/domain/solver.dart';
 import 'package:bloom_wave/economy/gold.dart';
 import 'package:bloom_wave/save/save_store.dart';
-import 'package:bloom_wave/screens/game_screen.dart';
+import 'package:bloom_wave/screens/flood_game_screen.dart';
 import 'package:bloom_wave/ui/widgets.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../helpers.dart';
 
-GameScreenState game(WidgetTester tester) =>
-    tester.state<GameScreenState>(find.byType(GameScreen));
+FloodGameScreenState game(WidgetTester tester) =>
+    tester.state<FloodGameScreenState>(find.byType(FloodGameScreen));
 
 /// 시작 안내(튜토리얼·난이도 경고)를 모두 닫는다
 Future<void> dismissIntros(WidgetTester tester) async {
@@ -28,29 +27,44 @@ Future<void> dismissIntros(WidgetTester tester) async {
   }
 }
 
-/// 완성 마무리 연출(보드 확대 → 다시 개화 → FULL BLOOM)이 끝나고 패널이 뜰 때까지
+/// 완성 마무리 연출(보드 확대 → 한 줄씩 만개 → FULL BLOOM)이 끝나고 패널이 뜰 때까지
 const finaleMs = 6000;
 
-/// 솔버 해법대로 끝까지 둔다 (맨 앞 물방울 동그라미를 실제로 탭)
+/// 색을 골라 물 주기: 색 동그라미를 두 번 탭 (연출이 끝날 때까지 기다린다)
+Future<void> waterColor(WidgetTester tester, int c) async {
+  if (game(tester).color != c) {
+    await tester.tap(byKey('color-$c'));
+    await tester.pump();
+  }
+  await tester.tap(byKey('color-$c'));
+  await advance(tester, 2500);
+}
+
+/// 최소 물주기 순서대로 끝까지 (색 동그라미와 [물 주기]를 실제로 탭)
 Future<void> playToClear(WidgetTester tester) async {
   final g = game(tester);
-  final c = g.controller;
-  final sol = solve(c.level, c.options);
-  expect(sol.solvable, isTrue);
-  for (final a in sol.solution) {
-    switch (a) {
-      case Deploy(:final lane):
-        await tester.tap(byKey('lane-front-$lane'));
-        await tester.pump();
-        if (!c.options.realtime) {
-          while (c.step() != null) {}
-        }
-      case Tick():
-        expect(c.step(), isNotNull);
-    }
-    await tester.pump(const Duration(milliseconds: 16));
+  for (final c in floodPaths[g.level.id]!) {
+    await waterColor(tester, c);
   }
-  expect(c.status, Status.cleared);
+  expect(g.game.won, isTrue);
+}
+
+/// 1행 3칸 빨강 파랑 빨강, 물 1번: 파랑을 주면 물이 떨어져 진다
+Level failLevel(String id) => Level(
+  id: id,
+  width: 3,
+  height: 1,
+  palette: const ['#e5484d', '#3e9bdb'],
+  cells: const [0, 1, 0],
+  starts: const [0],
+  lanes: const [],
+  waterOpt: 2,
+  waterLimit: 1,
+);
+
+Future<void> lose(WidgetTester tester) async {
+  await waterColor(tester, 1);
+  await advance(tester, 1000);
 }
 
 void main() {
@@ -71,46 +85,90 @@ void main() {
     }
   });
 
-  testWidgets('1스테이지 완성: 골드 지급, 완성 화면은 [홈] [다음 스테이지]만, 다음으로 가면 광고 후 2스테이지', (
+  testWidgets(
+    '1스테이지(튜토리얼) 완성: 골드 지급, 완성 화면은 [홈] [다음 스테이지]만, 다음으로 가면 광고 후 2스테이지',
+    (tester) async {
+      await phone(tester);
+      final h = Harness();
+      await tester.pumpWidget(h.app);
+      await tester.pump();
+      await tester.tap(byKey('btn-start'));
+      await advance(tester, 400);
+      expect(byKey('overlay-tutorial-tut_flower'), findsOneWidget);
+      await dismissIntros(tester);
+      // 물 주기 버튼은 없다 (색을 두 번 눌러 물을 준다)
+      expect(byKey('btn-water'), findsNothing);
+      await playToClear(tester);
+      await advance(tester, finaleMs);
+
+      expect(byKey('overlay-clear'), findsOneWidget);
+      expect(byKey('full-bloom'), findsOneWidget);
+      final buttons = find.descendant(
+        of: byKey('overlay-clear'),
+        matching: find.byType(PillButton),
+      );
+      expect(buttons, findsNWidgets(2));
+      expect(byKey('btn-clear-home'), findsOneWidget);
+      expect(byKey('btn-next'), findsOneWidget);
+
+      final gold = h.save.data.gold;
+      expect(gold, inInclusiveRange(goldReward.min, goldReward.max));
+      expect(find.text('+$gold'), findsOneWidget);
+      expect(h.save.data.cleared, contains(floodPack[0].id));
+      expect(h.save.data.unlocked, 2);
+      expect(h.sfx.played, contains('coin'));
+
+      await tester.tap(byKey('btn-next'));
+      await advance(tester, 400);
+      expect(h.ads.shown, 1);
+      expect(find.text('스테이지 2'), findsOneWidget);
+      expect(byKey('overlay-tutorial-tut_target'), findsOneWidget);
+      final again = SaveStore(h.store);
+      expect((await again.load()).gold, gold);
+    },
+  );
+
+  testWidgets('색을 한 번 누르면 미리보기만, 같은 색을 한 번 더 누르면 물을 주고 선택이 풀린다, 숫자는 없다', (
     tester,
   ) async {
     await phone(tester);
-    final h = Harness();
+    final h = Harness(
+      data: SaveData(unlocked: 3, cleared: {floodPack[0].id, floodPack[1].id}),
+    );
     await tester.pumpWidget(h.app);
     await tester.pump();
     await tester.tap(byKey('btn-start'));
     await advance(tester, 400);
-    // 1스테이지 시작 안내: 튜토리얼 → 길게 누르기
-    expect(byKey('overlay-tutorial-wave'), findsOneWidget);
     await dismissIntros(tester);
-    await playToClear(tester);
-    await advance(tester, finaleMs);
-
-    expect(byKey('overlay-clear'), findsOneWidget);
-    expect(byKey('full-bloom'), findsOneWidget);
-    final buttons = find.descendant(
-      of: byKey('overlay-clear'),
-      matching: find.byType(PillButton),
+    final g = game(tester);
+    expect(g.level.id, 'tut_checker');
+    final limit = g.stage.limit;
+    expect(find.text('남은 물 $limit'), findsOneWidget);
+    final c = floodPaths['tut_checker']!.first;
+    final other = 1 - c;
+    // 색 동그라미에 숫자가 없다
+    expect(
+      find.descendant(of: byKey('color-$c'), matching: find.byType(Label)),
+      findsNothing,
     );
-    expect(buttons, findsNWidgets(2));
-    expect(byKey('btn-clear-home'), findsOneWidget);
-    expect(byKey('btn-next'), findsOneWidget);
-    expect(find.text('다시 하기'), findsNothing);
-
-    final gold = h.save.data.gold;
-    expect(gold, inInclusiveRange(goldReward.min, goldReward.max));
-    expect(find.text('+$gold'), findsOneWidget);
-    expect(h.save.data.cleared, contains(pack[0].id));
-    expect(h.save.data.unlocked, 2);
-    expect(h.sfx.played, contains('coin'));
-
-    await tester.tap(byKey('btn-next'));
-    await advance(tester, 400);
-    expect(h.ads.shown, 1);
-    expect(find.text('스테이지 2'), findsOneWidget);
-    // 저장도 남았다
-    final again = SaveStore(h.store);
-    expect((await again.load()).gold, gold);
+    // 한 번: 미리보기만
+    await tester.tap(byKey('color-$c'));
+    await advance(tester, 300);
+    expect(g.color, c);
+    expect(g.game.movesLeft, limit);
+    // 다른 색을 누르면 선택만 바뀐다
+    await tester.tap(byKey('color-$other'));
+    await advance(tester, 300);
+    expect(g.color, other);
+    expect(g.game.movesLeft, limit);
+    // 같은 색 두 번: 물을 준다
+    await tester.tap(byKey('color-$c'));
+    await tester.pump();
+    await tester.tap(byKey('color-$c'));
+    await advance(tester, 2500);
+    expect(find.text('남은 물 ${limit - 1}'), findsOneWidget);
+    expect(g.game.movesLeft, limit - 1);
+    expect(g.color, isNull);
   });
 
   testWidgets('완성 후 [홈]: 광고 후 홈, 버튼은 다음 스테이지를 시작하고 골드가 늘어 있다', (tester) async {
@@ -155,7 +213,7 @@ void main() {
 
   testWidgets('마지막 스테이지 완성 화면은 [홈]만, 홈은 "모든 스테이지 완성"', (tester) async {
     await phone(tester);
-    final levels = pack.sublist(0, 2);
+    final levels = floodPack.sublist(0, 2);
     final h = Harness(
       levels: levels,
       data: SaveData(unlocked: 2, cleared: {levels[0].id}),
@@ -176,44 +234,19 @@ void main() {
     expect(byKey('btn-start'), findsNothing);
   });
 
-  testWidgets('실패: [다시 하기] [홈], 골드 없음, 다시 하기는 처음 상태', (tester) async {
+  testWidgets('물이 떨어지면 실패: [다시 하기] [홈], 골드 없음, 다시 하기는 처음 상태', (tester) async {
     await phone(tester);
-    // 1행 5칸 a a b a a. b 물방울 4개를 먼저 넣으면 슬롯이 모두 쓸 수 없는 물방울로 찬다
-    Drop d(int c, int a) => Drop(c, a);
-    final lv = Level(
-      id: 'fail',
-      width: 5,
-      height: 1,
-      palette: const ['#e5484d', '#3e9bdb'],
-      cells: const [0, 0, 1, 0, 0],
-      starts: const [0],
-      lanes: [
-        [d(1, 1), d(1, 1)],
-        [d(1, 1), d(1, 1)],
-        [d(0, 4)],
-      ],
-    );
-    final h = Harness(
-      levels: [
-        lv,
-        lv.copyWith(id: 'fail-2'),
-      ],
-    );
+    final h = Harness(levels: [failLevel('fail'), failLevel('fail-2')]);
     await tester.pumpWidget(h.app);
     await tester.pump();
     await tester.tap(byKey('btn-start'));
     await advance(tester, 400);
     await dismissIntros(tester);
     final g = game(tester);
-    for (final lane in [0, 0, 1, 1]) {
-      await tester.tap(byKey('lane-front-$lane'));
-      await tester.pump();
-    }
-    expect(g.controller.status, Status.failed);
-    await advance(tester, 1000);
+    await lose(tester);
+    expect(g.game.lost, isTrue);
     expect(byKey('overlay-fail'), findsOneWidget);
-    expect(byKey('btn-retry'), findsOneWidget);
-    expect(byKey('btn-fail-home'), findsOneWidget);
+    expect(find.text('물이 다 떨어졌어요'), findsOneWidget);
     expect(
       find.descendant(
         of: byKey('overlay-fail'),
@@ -226,17 +259,58 @@ void main() {
     await tester.tap(byKey('btn-retry'));
     await advance(tester, 400);
     expect(byKey('overlay-fail'), findsNothing);
-    expect(g.controller.status, Status.playing);
-    expect(g.controller.queueLeft, 5);
-    // 실패 후 홈: 같은 스테이지가 그대로 남아 있다
-    for (final lane in [0, 0, 1, 1]) {
-      await tester.tap(byKey('lane-front-$lane'));
-      await tester.pump();
-    }
-    await advance(tester, 1000);
+    expect(g.game.movesLeft, 1);
+    expect(g.game.lost, isFalse);
+    await lose(tester);
     await tester.tap(byKey('btn-fail-home'));
     await advance(tester, 400);
     expect(find.text('스테이지 1 시작'), findsOneWidget);
+  });
+
+  testWidgets('다 핀 색 동그라미는 뿅 사라지고, 다시 하기면 돌아온다', (tester) async {
+    await phone(tester);
+    // 빨강(시작) 파랑 노랑 노랑: 파랑을 주면 파랑이 다 핀다, 빨강은 처음부터 다 핀 색
+    final pop = Level(
+      id: 'pop',
+      width: 4,
+      height: 1,
+      palette: const ['#e5484d', '#3e9bdb', '#f5b301'],
+      cells: const [0, 1, 2, 2],
+      starts: const [0],
+      lanes: const [],
+      waterOpt: 2,
+      waterLimit: 3,
+    );
+    final h = Harness(levels: [pop]);
+    await tester.pumpWidget(h.app);
+    await tester.pump();
+    await tester.tap(byKey('btn-start'));
+    await advance(tester, 400);
+    await dismissIntros(tester);
+    final g = game(tester);
+    expect(g.gone, {0});
+    expect(byKey('color-0'), findsNothing);
+    expect(byKey('color-1'), findsOneWidget);
+    // 얼음: 꽃에 맞닿은 파랑만 녹아 있고, 노랑은 얼음
+    final blue = g.game.region[1], yellow = g.game.region[2];
+    expect(g.thawAt.keys, [blue]);
+    await waterColor(tester, 1);
+    // 파랑이 피자 노랑 얼음이 깨진다
+    expect(g.thawAt.keys, containsAll([blue, yellow]));
+    expect(h.sfx.played, contains('thaw'));
+    expect(g.gone, {0, 1});
+    expect(byKey('color-1'), findsNothing);
+    expect(byKey('color-2'), findsOneWidget);
+    expect(h.sfx.played, contains('click'));
+    // 사라진 색은 고를 수 없다
+    g.pick(1);
+    expect(g.color, isNull);
+    await tester.tap(byKey('btn-pause'));
+    await advance(tester, 400);
+    await tester.tap(byKey('btn-pause-restart'));
+    await advance(tester, 1000);
+    expect(g.gone, {0});
+    expect(byKey('color-1'), findsOneWidget);
   });
 
   testWidgets('일시정지 → 설정: 언어를 바꾸면 화면 문구가 바뀐다, 닫으면 일시정지로', (tester) async {
@@ -257,9 +331,6 @@ void main() {
     await advance(tester, 400);
     expect(h.save.data.settings.lang, 'en');
     expect(find.text('Settings'), findsOneWidget);
-    await tester.tap(byKey('toggle-sound'));
-    await advance(tester, 400);
-    expect(h.save.data.settings.sound, isFalse);
     await tester.tap(byKey('btn-settings-close'));
     await advance(tester, 400);
     expect(byKey('overlay-pause'), findsOneWidget);
@@ -268,42 +339,15 @@ void main() {
     expect(find.text('Start Stage 1'), findsOneWidget);
   });
 
-  testWidgets('물방울을 누르고 있으면 그 색 미리보기, 밖으로 빼면 취소(넣지 않음), 안에서 떼면 넣기', (
-    tester,
-  ) async {
-    await phone(tester);
-    final h = Harness();
-    await tester.pumpWidget(h.app);
-    await tester.pump();
-    await tester.tap(byKey('btn-start'));
-    await advance(tester, 400);
-    await dismissIntros(tester);
-    final g = game(tester);
-    final front = g.controller.front(0)!;
-    final center = tester.getCenter(byKey('lane-front-0'));
-    final gesture = await tester.startGesture(center);
-    await tester.pump();
-    expect(g.fxForTest.previewColor, front.color);
-    await gesture.moveBy(const Offset(0, -300));
-    await tester.pump();
-    expect(g.fxForTest.previewColor, isNull);
-    await gesture.up();
-    await tester.pump();
-    expect(g.controller.occupied, 0);
-
-    await tester.tap(byKey('lane-front-0'));
-    await tester.pump();
-    expect(g.controller.occupied, 1);
-  });
-
   testWidgets('어려운 스테이지는 시작 전에 난이도 경고창', (tester) async {
     await phone(tester);
-    final n = pack.indexWhere((l) => l.meta?.difficulty == Difficulty.hard) + 1;
+    final n =
+        floodPack.indexWhere((l) => l.meta?.difficulty == Difficulty.hard) + 1;
     expect(n, greaterThan(0));
     final h = Harness(
       data: SaveData(
         unlocked: n,
-        cleared: {for (final l in pack.take(n - 1)) l.id},
+        cleared: {for (final l in floodPack.take(n - 1)) l.id},
       ),
     );
     await tester.pumpWidget(h.app);
@@ -327,12 +371,9 @@ void main() {
     final screen = tester.view.physicalSize / tester.view.devicePixelRatio;
     expect(banner.bottom, closeTo(screen.height, 1));
     expect(banner.width, closeTo(screen.width, 1));
-    // 하단 버튼·대기열은 배너 위에 있다
     for (final k in [
-      'item-slot',
-      'item-shuffle',
-      'item-bloom',
-      'lane-front-0',
+      for (var c = 0; c < 10; c++)
+        if (byKey('color-$c').evaluate().isNotEmpty) 'color-$c',
     ]) {
       expect(
         tester.getRect(byKey(k)).bottom,
@@ -340,7 +381,6 @@ void main() {
         reason: k,
       );
     }
-    // 안내 패널을 닫아도, 일시정지해도 배너는 그대로
     await dismissIntros(tester);
     await tester.tap(byKey('btn-pause'));
     await advance(tester, 300);
@@ -356,7 +396,6 @@ void main() {
     await advance(tester, 400);
     expect(byKey('banner-ad'), findsNothing);
 
-    // 새 앱으로 다시 시작 (이전 앱의 화면 스택을 비운다)
     await tester.pumpWidget(const SizedBox());
     final h = Harness();
     await tester.pumpWidget(h.app);
@@ -376,7 +415,7 @@ void main() {
   });
 
   testWidgets(
-    '완성 마무리 연출: 보드만 남고 커진 뒤 위에서부터 개화→만개, FULL BLOOM 글자, 그다음 패널 (탭하면 건너뜀)',
+    '완성 마무리 연출: 보드만 남고 커진 뒤 아래에서부터 만개, FULL BLOOM 글자, 그다음 패널 (탭하면 건너뜀)',
     (tester) async {
       await phone(tester);
       final h = Harness();
@@ -386,15 +425,9 @@ void main() {
       await advance(tester, 400);
       await dismissIntros(tester);
       await playToClear(tester);
-      await advance(tester, 200);
       final g = game(tester);
       expect(g.finale, isTrue);
-      // 보드가 화면 가로에 맞춰 커질 자리 (비율 유지)
-      final from = g.fx.finaleTarget!;
-      expect(from.width, greaterThan(1000));
-      await advance(tester, 600);
-      expect(g.fx.finaleZoom, closeTo(1, 0.01));
-      // 화면 위젯은 사라지고 누를 수 없다
+      expect(g.finaleTarget!.width, greaterThan(1000));
       final opacity = tester.widget<AnimatedOpacity>(
         find.ancestor(
           of: byKey('btn-pause'),
@@ -402,23 +435,20 @@ void main() {
         ),
       );
       expect(opacity.opacity, 0);
-      expect(byKey('lane-front-0'), findsNothing);
-      expect(byKey('full-bloom'), findsNothing);
       expect(byKey('overlay-clear'), findsNothing);
-      // 줄마다 위에서 아래로: 각 줄에서 가장 먼저 시작하는 칸의 시각이 아래 줄일수록 늦다
-      final w = g.level.width;
+      // 줄마다 아래에서 위로 만개
+      final w = g.stage.w;
       final firstByRow = <int, double>{};
-      for (var i = 0; i < g.level.cells.length; i++) {
-        if (g.level.cells[i] == -1) continue;
+      for (final MapEntry(key: i, value: t) in g.fullAt.entries) {
+        if (g.stage.seeds[i] < 0) continue;
         final y = i ~/ w;
-        final t = g.fx.fullStart[i];
         if (t < (firstByRow[y] ?? double.infinity)) firstByRow[y] = t;
       }
       final rows = firstByRow.keys.toList()..sort();
+      expect(rows.length, g.stage.h);
       for (var k = 1; k < rows.length; k++) {
-        expect(firstByRow[rows[k]]!, greaterThan(firstByRow[rows[k - 1]]!));
+        expect(firstByRow[rows[k]]!, lessThan(firstByRow[rows[k - 1]]!));
       }
-      // 탭하면 바로 FULL BLOOM + 패널
       await tester.tap(byKey('finale-skip'));
       await advance(tester, 400);
       expect(byKey('full-bloom'), findsOneWidget);

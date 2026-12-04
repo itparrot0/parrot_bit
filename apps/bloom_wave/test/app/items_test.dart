@@ -1,4 +1,7 @@
 // 플레이 화면 UI 개편 (2026-11-04): 힌트·하단 재시작·뒤로 버튼 없음, x2(남은 시간), 아이템 칸 3종, 아이템 튜토리얼
+@Skip('옛 슬롯·대기열 게임 전용 (2026-12-03 본 게임을 새 규칙으로 바꿈)')
+library;
+
 import 'dart:typed_data';
 
 import 'package:bloom_wave/domain/engine.dart';

@@ -179,6 +179,7 @@ class GamePainter extends CustomPainter {
         canvas.saveLayer(null, Paint()..color = Color.fromRGBO(0, 0, 0, ui));
       }
       _streams(canvas);
+      _cans(canvas);
       _slots(canvas);
       _selectRings(canvas);
       _lanes(canvas);
@@ -389,14 +390,71 @@ class GamePainter extends CustomPainter {
     }
   }
 
+  /// 물뿌리개 (2026-11-29): 꼭지가 [CanTrack.spoutAt] 에 오도록, 몸통 가운데를 축으로 기울여 그린다.
+  /// under → tint(슬롯 물 색을 곱함) → light. 그림이 없으면(불러오기 전·테스트) 그리지 않는다
+  void _cans(Canvas canvas) {
+    final can = sprites.can;
+    if (can == null || fx.cans.isEmpty) return;
+    final w = canWidth(L.cellSize);
+    final h = w * can.aspect;
+    final src = Rect.fromLTWH(
+      0,
+      0,
+      can.tint.width.toDouble(),
+      can.tint.height.toDouble(),
+    );
+    final dst = Rect.fromLTWH(
+      -CanSprite.pivot.dx * w,
+      -CanSprite.pivot.dy * h,
+      w,
+      h,
+    ); // 축(몸통 가운데)이 원점
+    final spoutLocal = Offset(
+      (CanSprite.spout.dx - CanSprite.pivot.dx) * w,
+      (CanSprite.spout.dy - CanSprite.pivot.dy) * h,
+    );
+    for (final t in fx.cans.values) {
+      final a = t.alphaAt(fx.now);
+      if (a <= 0 || t.keys.isEmpty) continue;
+      // 나타나며 기울고, 사라지며 바로 선다
+      final angle = CanSprite.tilt * a;
+      final c = math.cos(angle), s = math.sin(angle);
+      final spoutRot = Offset(
+        spoutLocal.dx * c - spoutLocal.dy * s,
+        spoutLocal.dx * s + spoutLocal.dy * c,
+      );
+      final pivot = t.spoutAt(fx.now) - spoutRot;
+      canvas.save();
+      canvas.translate(pivot.dx, pivot.dy);
+      canvas.rotate(angle);
+      final white = Paint()
+        ..filterQuality = FilterQuality.medium
+        ..color = Color.fromRGBO(255, 255, 255, a);
+      canvas.drawImageRect(can.under, src, dst, white);
+      canvas.drawImageRect(
+        can.tint,
+        src,
+        dst,
+        Paint()
+          ..filterQuality = FilterQuality.medium
+          ..colorFilter = ColorFilter.mode(
+            t.color.withValues(alpha: a),
+            BlendMode.modulate,
+          ),
+      );
+      canvas.drawImageRect(can.light, src, dst, white);
+      canvas.restore();
+    }
+  }
+
   void _streams(Canvas canvas) {
     for (final st in fx.streams) {
-      final k = (fx.now - st.start) / 320;
+      final k = (fx.now - st.start) / st.ms;
       if (k < 0 || k >= 1) continue;
       final head = math.min(1.0, k * 1.6), tail = math.max(0.0, k * 1.6 - 0.6);
       Offset p(double u) => Offset(
         st.from.dx + (st.to.dx - st.from.dx) * u,
-        st.from.dy + (st.to.dy - st.from.dy) * u - math.sin(u * math.pi) * 60,
+        st.from.dy + (st.to.dy - st.from.dy) * u - math.sin(u * math.pi) * st.arc,
       );
       final a = p(tail), b = p(head), m = p((tail + head) / 2);
       final path = Path()

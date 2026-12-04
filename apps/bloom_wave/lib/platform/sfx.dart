@@ -19,6 +19,9 @@ abstract class Sfx {
 
   /// 골드 받는 소리
   void coin();
+
+  /// 얼음이 깨지며 녹는 소리 (2026-12-03)
+  void thaw();
 }
 
 /// 테스트·무음용
@@ -40,6 +43,8 @@ class SilentSfx extends Sfx {
   void click() => played.add('click');
   @override
   void coin() => played.add('coin');
+  @override
+  void thaw() => played.add('thaw');
 }
 
 enum Wave { sine, triangle, square, sawtooth }
@@ -169,6 +174,17 @@ class SynthSfx extends Sfx {
     () => const [
       Note(987.77, 0.08, Wave.square, 0.04),
       Note(1318.51, 0.22, Wave.square, 0.04, 0.07),
+    ],
+  );
+
+  /// 높은 유리 소리 세 개가 빠르게: 얼음이 쨍 갈라진다
+  @override
+  void thaw() => _play(
+    'thaw',
+    () => const [
+      Note(2093.0, 0.05, Wave.triangle, 0.05),
+      Note(2637.0, 0.06, Wave.triangle, 0.04, 0.035),
+      Note(1760.0, 0.12, Wave.sine, 0.05, 0.07),
     ],
   );
 }

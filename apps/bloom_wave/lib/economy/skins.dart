@@ -29,7 +29,7 @@ class SkinDef {
   String name(String lang) => lang == 'ko' ? ko : en;
 }
 
-/// 2026-11-29: 예전 일곱 스킨(기본·데이지·튤립·벚꽃·해바라기·네잎클로버·장미)을 옆에서 본 꽃 세 종으로 바꿨다.
+/// 2026-11-29: 예전 일곱 스킨(기본·데이지·튤립·벚꽃·해바라기·네잎클로버·장미)을 옆에서 본 꽃 세 종으로 바꿨다. 같은 날 동백을 더해 네 종.
 /// 그림은 design/skins/ → tool/sprite_import/to_anim.py → assets/anim/.
 /// 예전 스킨을 장착했거나 조각을 모은 저장은 읽을 때 버려지고 기본 스킨(튤립)으로 그린다
 const defaultSkinId = 'tulip';
@@ -44,6 +44,7 @@ const List<SkinDef> skins = [
   ),
   SkinDef(id: 'lily', ko: '은방울꽃', en: 'Lily of the Valley', color: 0x46A758),
   SkinDef(id: 'forgetmenot', ko: '물망초', en: 'Forget-me-not', color: 0x3E63DD),
+  SkinDef(id: 'camellia', ko: '동백', en: 'Camellia', color: 0xD6409F), // 2026-11-29
 ];
 
 SkinDef? skinById(String id) {

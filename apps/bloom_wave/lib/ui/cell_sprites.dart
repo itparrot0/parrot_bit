@@ -73,8 +73,101 @@ double frameMsFor(Map<String, dynamic> manifest, String sheet) {
       defaultFrameMs;
 }
 
+/// 물뿌리개 그림 세 레이어 (2026-11-29, assets/can/ — 원본은 design/can/). under → tint(물 색을 곱함) → light 순서로 그린다
+class CanSprite {
+  CanSprite(this.under, this.tint, this.light);
+  final ui.Image under, tint, light;
+
+  /// 그림 크기에 대한 비율: 꼭지(물이 나오는 곳), 몸통 가운데(기울이는 축)
+  static const spout = ui.Offset(0.151, 0.329);
+  static const pivot = ui.Offset(0.528, 0.521);
+
+  /// 물을 줄 때 기울이는 각도 (반시계 35°)
+  static const tilt = -35 * 3.141592653589793 / 180;
+
+  double get aspect => tint.height / tint.width;
+}
+
+/// 화단 그림 (2026-12-03, assets/bed/ — 원본 시트는 design/bed/bed_sheet.png).
+/// soil 은 이음매 없이 반복되는 흙 질감, detail 은 그 무늬만 뽑은 회색 (색 흙 위에 overlay),
+/// 나머지는 울타리 조각 (가로·세로·네 모서리)
+class BedArt {
+  BedArt(
+    this.soil,
+    this.detail,
+    this.h,
+    this.v,
+    this.tl,
+    this.tr,
+    this.bl,
+    this.br,
+    this.ice,
+    this.glass,
+    this.post,
+    this.seed,
+  );
+
+  /// 칸 색 씨앗 (seed_tulip_under 를 밝은 회색으로): 그 칸 색을 곱해 흙 가운데에 찍는다
+  final ui.Image seed;
+  final ui.Image soil, detail, h, v, tl, tr, bl, br;
+
+  /// 울타리 기둥 하나 (fence_h 에서 잘라 냄): 그림 모양 둘레가 꺾이는 곳에 세운다
+  final ui.Image post;
+
+  /// 반투명 얼음 덮개 (원본 design/bed/bed_sheet2.png): ice = 서리 테 포함 한 장, glass = 그 가운데 유리
+  final ui.Image ice, glass;
+
+  /// ice 그림의 서리 테 두께 (원본 픽셀)
+  static const double iceRim = 58;
+}
+
 class CellSprites {
   CellSprites({this.bundle});
+
+  /// 화단 흙·울타리 (없으면 null — 그때 게임은 나무 테를 코드로 그린다)
+  BedArt? bed;
+  Future<void>? _bedLoading;
+
+  Future<void> ensureBed() => _bedLoading ??= () async {
+    await _prepare();
+    final names = ['soil', 'soil_detail', 'fence_h', 'fence_v'];
+    names.addAll(['corner_tl', 'corner_tr', 'corner_bl', 'corner_br']);
+    names.addAll(['ice', 'ice_glass', 'fence_post', 'seed_mark']);
+    final imgs = [
+      for (final n in names) await _png('assets/bed/$n.png', quiet: true),
+    ];
+    if (imgs.every((i) => i != null)) {
+      final a = imgs.cast<ui.Image>();
+      bed = BedArt(
+        a[0],
+        a[1],
+        a[2],
+        a[3],
+        a[4],
+        a[5],
+        a[6],
+        a[7],
+        a[8],
+        a[9],
+        a[10],
+        a[11],
+      );
+    }
+  }();
+
+  /// 물뿌리개 (없으면 null — 그때 게임은 물줄기만 그린다)
+  CanSprite? can;
+  Future<void>? _canLoading;
+
+  Future<void> ensureCan() => _canLoading ??= () async {
+    await _prepare();
+    final under = await _png('assets/can/can_under.png', quiet: true);
+    final tint = await _png('assets/can/can.png', quiet: true);
+    final light = await _png('assets/can/can_light.png', quiet: true);
+    if (under != null && tint != null && light != null) {
+      can = CanSprite(under, tint, light);
+    }
+  }();
   static final CellSprites instance = CellSprites();
 
   /// 테스트용 (없으면 rootBundle)
@@ -114,6 +207,8 @@ class CellSprites {
     _skinned('sprout', skinId),
     _get('bloom_$skinId'),
     _get('full_$skinId'),
+    ensureCan(),
+    ensureBed(),
   ]);
 
   Future<void> _get(String sheet) =>

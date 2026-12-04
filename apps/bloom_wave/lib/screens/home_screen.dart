@@ -13,7 +13,7 @@ import '../ui/theme.dart';
 import '../ui/widgets.dart';
 import 'gacha_screen.dart';
 import 'lives_panel.dart';
-import 'game_screen.dart';
+import 'flood_game_screen.dart';
 import 'shop_screen.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -46,7 +46,7 @@ class _HomeScreenState extends State<HomeScreen> {
     }
     Navigator.of(context).push(
       PageRouteBuilder<void>(
-        pageBuilder: (_, _, _) => GameScreen(levelNo: n),
+        pageBuilder: (_, _, _) => FloodGameScreen(levelNo: n),
         transitionDuration: const Duration(milliseconds: 180),
         transitionsBuilder: (_, a, _, child) =>
             FadeTransition(opacity: a, child: child),
@@ -59,7 +59,7 @@ class _HomeScreenState extends State<HomeScreen> {
     setState(() => _debugPick = false);
     Navigator.of(context).push(
       PageRouteBuilder<void>(
-        pageBuilder: (_, _, _) => GameScreen(levelNo: n, debug: true),
+        pageBuilder: (_, _, _) => FloodGameScreen(levelNo: n, debug: true),
         transitionDuration: const Duration(milliseconds: 180),
         transitionsBuilder: (_, a, _, child) =>
             FadeTransition(opacity: a, child: child),
@@ -387,6 +387,10 @@ class _DebugStagePanel extends StatelessWidget {
                 BloomOrder.sprouted => '개화 순서: 먼저 발아한 칸부터 (지금 규칙)',
                 BloomOrder.surrounded => '개화 순서: 주변 꽃 많은 칸부터 (시험)',
                 BloomOrder.topDown => '개화 순서: 윗줄부터 아래로 (시험)',
+                BloomOrder.rowByRow => '개화 순서: 한 틱에 한 줄씩 (시험)',
+                BloomOrder.cellByCell => '개화 순서: 한 틱에 한 칸씩 (시험)',
+                BloomOrder.nearest => '개화 순서: 가장 가까운 새싹부터 (시험)',
+                BloomOrder.blend => '개화 순서: 안쪽에서 둥글게 (무게중심 + 이어 피우기)',
               },
               key: const ValueKey('btn-debug-bloom-order'),
               w: 860,

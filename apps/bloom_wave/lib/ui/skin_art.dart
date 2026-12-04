@@ -78,6 +78,31 @@ Path _build(String id) {
         ),
         _circles([(_c, 6)]),
       ]);
+    case 'camellia':
+      // 동백: 둥근 꽃잎 여섯 장이 겹친 꽃송이 + 안쪽 꽃잎 테두리 + 가운데 꽃술
+      final outer = _circles([
+        for (var i = 0; i < 6; i++)
+          (
+            Offset(
+              64 + math.cos(-math.pi / 2 + i * math.pi / 3) * 32,
+              64 + math.sin(-math.pi / 2 + i * math.pi / 3) * 32,
+            ),
+            22,
+          ),
+        (_c, 34),
+      ]);
+      return _union([
+        Path.combine(
+          PathOperation.difference,
+          outer,
+          Path.combine(
+            PathOperation.difference,
+            _circles([(_c, 24)]),
+            _circles([(_c, 20)]),
+          ),
+        ),
+        _circles([(_c, 9)]),
+      ]);
     case 'tulip':
       return _union([
         Path()

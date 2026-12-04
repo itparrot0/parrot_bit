@@ -10,6 +10,8 @@ import 'package:bloom_wave/domain/generator.dart';
 import 'art_complex.dart';
 import 'art_flags.dart';
 import 'art_hires.dart';
+import 'art_mid.dart';
+import 'art_small.dart';
 import 'art_source.dart';
 import 'art_toys.dart';
 
@@ -2170,4 +2172,6 @@ List<ArtSource> generatedArts() => [
   ...hiresArts(),
   ...flagArts(),
   ...toyArts(),
+  ...midArts(),
+  ...smallArts(),
 ];

@@ -48,6 +48,16 @@ const mysteryFrom = 100, mysteryEvery = 18;
 /// "?" 스테이지와는 겹치지 않게)
 const setsFrom = 150, setsEvery = 12;
 
+/// 중간 해상도 구간 (2026-11-22): 6 ~ [midTo] 스테이지에서 배율로 키우던 그림(scale 2~3)을
+/// 처음부터 한 변 20~24칸으로 그린 m_ 그림(art_mid.dart)으로 바꾼다. 원본 그대로 쓰던 그림(c_)은 그대로 둔다.
+/// 고르는 과정(난수·사용 횟수)은 예전 그대로 돌리고 결과만 바꿔 끼우므로 [midTo] 뒤 스테이지는 달라지지 않는다
+const midTo = 100;
+
+/// 입문 해상도 구간 (2026-12-01): 6 ~ [smallTo] 스테이지는 한 변 11~17칸 s_ 그림(art_small.dart)을 단순한 것부터 차례로.
+/// 튜토리얼(7~9칸)에서 m_(20~24칸)로 바로 뛰지 않게 잇는다. m_ 그림은 그만큼 뒤로 밀려 [smallTo]+1 부터 쓰인다.
+/// 물방울은 판이 작은 만큼 [smallRefCells] 대비 칸 수 비율로 줄인다. 고르는 과정(난수)은 그대로라 [midTo] 뒤는 달라지지 않는다
+const smallTo = 25, smallRefCells = 250;
+
 /// 한 그림을 쓰는 최대 횟수 / 같은 그림 사이 최소 간격 / 같은 유형 사이 최소 간격
 const maxUses = 3, minGap = 100, familyGap = 8;
 
@@ -155,8 +165,9 @@ PackConfig makeConfig() {
     options: turn ? const PartialOptions(realtime: false, visible: 3) : _v3,
   );
   final tutorial = [
-    tut('dewdrop', 'wave', [1], 1, 6, 9, 1, 0.9, true),
-    tut('sprout', 'lanes', [1, 2, 3], 1, 5, 8, 1, 0.8, true),
+    // 2026-12-01: 한 칸씩 피는 규칙에선 웨이브가 길어 1·2도 웨이브 중 넣기 허용 (전엔 turn = true)
+    tut('dewdrop', 'wave', [1], 1, 6, 9, 1, 0.9, false),
+    tut('sprout', 'lanes', [1, 2, 3], 1, 5, 8, 1, 0.8, false),
     tut('heart', 'realtime', [1, 2, 3, 4], 2, 4, 8, 1, 0.7, false),
     tut('sun', 'waiting', [1, 2, 3, 4], 1, 3, 6, 0.9, 0.6, false),
     tut('snowflake', 'slots', [1, 2, 3, 4], 2, 3, 6, 0.9, 0.6, false),
@@ -165,6 +176,8 @@ PackConfig makeConfig() {
   final names = [
     for (final a in _allArts)
       if (!used.contains(a.name) &&
+          !a.name.startsWith('m_') &&
+          !a.name.startsWith('s_') &&
           !a.name.startsWith('h_') &&
           !a.name.startsWith('f_') &&
           !a.name.startsWith('t_'))
@@ -285,6 +298,16 @@ PackConfig makeConfig() {
     }),
   );
 
+  // 중간 해상도 그림: 단순한 것부터 차례로 한 번씩
+  final midPool = [
+    for (final a in _allArts)
+      if (a.name.startsWith('m_')) a.name,
+  ]..sort((a, b) => _complexity(a).compareTo(_complexity(b)));
+  var midNext = 0;
+  final smallPool = [
+    for (final a in _allArts)
+      if (a.name.startsWith('s_')) a.name,
+  ]..sort((a, b) => _complexity(a).compareTo(_complexity(b)));
   final uses = <String, int>{}; // 그림별 사용 횟수 → variant 번호 (id: <그림>-<n>)
   final lastUse = <String, int>{};
   final lastFamily = <String, int>{};
@@ -362,17 +385,32 @@ PackConfig makeConfig() {
     final k = n > firstPart
         ? (_cells(art) * sc * sc / dropRefCells).clamp(1.0, 2.2)
         : 1.0;
+    // 입문 구간 → s_ 그림 (판이 작아 물방울도 줄인다)
+    final small = n - tutorial.length - 1 < smallPool.length && n <= smallTo
+        ? smallPool[n - tutorial.length - 1]
+        : null;
+    // 배율로 키우던 자리 → 중간 해상도 그림 (모자라면 예전 그림 그대로)
+    final mid = small == null && n <= midTo && sc > 1 && midNext < midPool.length
+        ? midPool[midNext++]
+        : null;
+    final ks = small != null
+        ? (_cells(small) / smallRefCells).clamp(0.25, 1.0)
+        : k;
+    // 작은 판은 물방울이 1~2 까지 작아져 탭 수가 너무 많아지지 않게 최소 3 (s_ 구간만)
+    final dMin = math.max(small != null ? 3 : 1, (p.dropMin * ks).round());
+    final dMax = math.max(small != null ? dMin + 2 : dMin, (p.dropMax * ks).round());
+    final pic = small ?? mid;
     levels.add(
       LevelSpec(
-        art: art,
-        variant: variant > 1 ? variant : null,
-        scale: scale,
+        art: pic ?? art,
+        variant: pic != null || variant <= 1 ? null : variant,
+        scale: pic != null ? null : scale,
         band: 'stage',
         seeds: const [1, 2, 3, 4, 5, 6],
         starts: p.starts,
         lanes: p.lanes,
-        dropMin: (p.dropMin * k).round(),
-        dropMax: (p.dropMax * k).round(),
+        dropMin: dMin,
+        dropMax: dMax,
         displacements: p.displacements,
         targetWinRate: p.target,
         winRange: p.range,
@@ -389,6 +427,7 @@ PackConfig makeConfig() {
     count[tiers[n] ?? Difficulty.normal] =
         count[tiers[n] ?? Difficulty.normal]! + 1;
   }
+  stdout.writeln('mid-res arts used: $midNext / ${midPool.length}, small arts ${smallPool.length}');
   stdout.writeln(
     'levels: ${levels.length} (tutorial ${tutorial.length}, '
     '${[for (final t in Difficulty.values) '${t.name} ${count[t]}'].join(', ')})',

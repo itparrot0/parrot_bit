@@ -21,6 +21,21 @@ List<Level> loadPackFile() => [
 
 final List<Level> pack = loadPackFile();
 
+/// 새 규칙 팩 (2026-12-03): 앱이 쓰는 assets/levels/flood-01.json. Harness 의 기본 레벨
+final List<Map<String, dynamic>> floodJson = [
+  for (final j
+      in jsonDecode(File('assets/levels/flood-01.json').readAsStringSync())
+          as List)
+    j as Map<String, dynamic>,
+];
+final List<Level> floodPack = [for (final j in floodJson) Level.fromJson(j)];
+
+/// 레벨 id → 최소 물주기 순서 (색 번호)
+final Map<String, List<int>> floodPaths = {
+  for (final j in floodJson)
+    j['id'] as String: ((j['water'] as Map)['path'] as List).cast<int>(),
+};
+
 class FakeAds implements AdProvider {
   int shown = 0;
   int rewardedShown = 0;
@@ -59,7 +74,7 @@ class Harness {
     save = SaveStore(store);
     if (data != null) save.data = data;
     services = AppServices(
-      levels: levels ?? pack,
+      levels: levels ?? floodPack,
       save: save,
       ads: Ads(ads),
       billing: billing,

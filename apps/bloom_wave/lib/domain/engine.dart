@@ -8,7 +8,8 @@
 //  - 웨이브가 진행 중일 때도 탭할 수 있다(realtime). 틱 사이 "어느 줄을, 언제" 넣느냐가 플레이어의 선택이다.
 //  - 활성 슬롯의 물방울은 자동으로 동작한다. 한 틱에 "한 링"씩 퍼진다.
 //    링 = 그 물방울과 같은 색인 발아 칸 전체 (발아한 순서대로). 남은 양만큼만 개화.
-//    (시험 중: [bloomOrder] 가 surrounded 면 주변에 핀 꽃이 많은 칸부터, topDown 이면 윗줄부터)
+//    (시험 중: [bloomOrder] 가 surrounded 면 주변에 핀 꽃이 많은 칸부터, topDown 이면 윗줄부터,
+//     rowByRow 면 한 틱에 가장 윗줄 하나만 왼쪽부터)
 //  - 개화한 칸은 8방향(남동>남>남서>서>북서>북>북동>동)의 씨앗을 색과 상관없이 발아시킨다.
 //  - 물방울은 발아 칸에만 소모된다. 양이 남으면 슬롯에 남아 다음 틱에 다음 링을 다시 계산한다.
 //  - 슬롯의 어떤 물방울도 더 퍼질 수 없으면 "안정" 상태. 이때 슬롯이 모두 차 있으면 실패.
@@ -16,6 +17,7 @@
 //    탭하면 set 전체가 빈 슬롯으로 한꺼번에 들어간다(줄 번호 순). 빈 슬롯이 set 크기보다 적으면 넣을 수 없다.
 //    그래서 안정 상태의 실패 조건은 "넣을 수 있는 물방울이 하나도 없음"이다 (set 이 없으면 예전과 같다).
 
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 const int empty = -1; // 투명 픽셀 (칸 없음)
@@ -160,7 +162,13 @@ class Level {
     this.realtime,
     this.visible,
     this.meta,
+    this.waterOpt,
+    this.waterLimit,
   });
+
+  /// 새 규칙 (2026-12-03, 색 고르기 + 물주기): 최소 물주기 횟수와 물 한도. 옛 팩에는 없다
+  final int? waterOpt;
+  final int? waterLimit;
 
   final String id;
   final int width;
@@ -204,6 +212,8 @@ class Level {
         realtime: realtime,
         visible: visible,
         meta: meta,
+        waterOpt: waterOpt,
+        waterLimit: waterLimit,
       );
 
   factory Level.fromJson(Map<String, dynamic> j) {
@@ -225,6 +235,8 @@ class Level {
       meta: j['meta'] == null
           ? null
           : LevelMeta.fromJson(j['meta'] as Map<String, dynamic>),
+      waterOpt: (j['water'] as Map?)?['opt'] as int?,
+      waterLimit: (j['water'] as Map?)?['limit'] as int?,
     );
   }
 
@@ -243,6 +255,7 @@ class Level {
     if (visible != null || realtime != null)
       'options': {'visible': ?visible, 'realtime': ?realtime},
     if (meta != null) 'meta': meta!.toJson(),
+    if (waterLimit != null) 'water': {'opt': waterOpt, 'limit': waterLimit},
   };
 }
 
@@ -285,7 +298,12 @@ class State {
     required this.lanes,
     required this.slots,
     required this.status,
-  });
+    Int32List? sweep,
+  }) : sweep = sweep ?? Int32List(sproutCount.length);
+
+  /// 색상별로 다음 틱에 찾기 시작할 줄 ([BloomOrder.rowByRow] 전용, 2026-11-29).
+  /// 위에서 아래로 내려가는 중에는 그 위 줄에 새로 발아한 칸을 건너뛰고, 아래에 더 없을 때 맨 위로 돌아간다
+  final Int32List sweep;
 
   /// 칸별 상태 (empty/seed/sprout/bloom)
   final Int8List cell;
@@ -322,6 +340,7 @@ class State {
     ],
     slots: [for (final d in slots) d?.copy()],
     status: status,
+    sweep: Int32List.fromList(sweep),
   );
 
   int get occupied => slots.where((d) => d != null).length;
@@ -511,9 +530,175 @@ enum BloomOrder {
 
   /// 보드 전체에서 맨 윗줄의 발아 칸부터 한 줄씩 아래로, 같은 줄은 왼쪽부터 (2026-11-28)
   topDown,
+
+  /// 한 틱에 한 줄만 (2026-11-29): 그 색 발아 칸이 있는 가장 윗줄을 왼쪽부터 오른쪽까지 피운다.
+  /// 링(그 색 발아 칸 전체)을 한꺼번에 피우지 않으므로 물뿌리개가 줄 하나씩 내려가는 것으로 보인다.
+  /// 내려가는 동안 위쪽에 새로 발아한 칸은 아래까지 다 내려간 뒤 맨 위로 돌아가서 피운다 ([State.sweep])
+  rowByRow,
+
+  /// 한 틱에 한 칸만 (2026-11-29): 활성 슬롯마다 한 틱에 한 칸, 여러 슬롯은 같은 틱에 함께.
+  /// 읽는 순서(윗줄부터, 같은 줄은 왼쪽부터)로
+  /// 앞 칸 다음의 첫 발아 칸을 피우고, 판 끝까지 가면 맨 앞으로 돌아간다 ([State.sweep] = 다음에 찾기 시작할 칸)
+  cellByCell,
+
+  /// 가장 가까운 새싹부터 (2026-12-01): 활성 슬롯마다 한 틱에 한 칸, 여러 슬롯은 같은 틱에 함께.
+  /// 같은 색 슬롯이 여럿이면 슬롯 번호 순으로 앞 슬롯이 피운 칸에 이어 붙인다.
+  /// 그 색이 마지막에 피운 칸에서 가장 가까운(직선 거리) 발아 칸을 피운다. 상하좌우가 대각선보다 가깝고,
+  /// 거리가 같으면 오른쪽 → 아래 → 왼쪽 → 위 방향(시계 방향) 순. 그 색이 처음 피울 때는 읽는 순서로 첫 칸
+  /// ([State.sweep] = 마지막에 피운 칸 + 1, 0 이면 아직 없음)
+  nearest,
+
+  /// 무게중심 + 이어 피우기 (2026-12-02): 활성 슬롯마다 한 틱에 한 칸, 여러 슬롯은 같은 틱에 함께.
+  /// 판 전체에서 지금까지 핀 칸들의 무게중심(아직 없으면 시작 칸들의 중심)까지 거리
+  /// + 그 색이 마지막에 피운 칸까지 거리 × [blendLastW] − 주변에 핀 꽃 수 × [blendNbW]
+  /// + 시작 칸들의 중심까지 거리 × [blendStartW] 가 가장 작은 발아 칸을 피운다.
+  /// 핀 영역이 안쪽에서 바깥으로 둥글게 번지면서도 물뿌리개가 멀리 튀지 않는다 (시뮬레이션 비교로 고름).
+  /// 같으면 핀 이웃이 많은 칸, 그다음 무게중심 기준 오른쪽부터 시계 방향
+  /// ([State.sweep] = 마지막에 피운 칸 + 1, 0 이면 아직 없음)
+  blend,
 }
 
-/// 시험용 전역 설정. 기본값은 빌드 옵션 `--dart-define=BLOOM_ORDER=surrounded|topDown` 으로 바꿀 수 있고,
+/// [BloomOrder.blend] 가중치 (2026-12-02 실제 스테이지 9개 + 빈 판 시뮬레이션으로 조정):
+/// - blendLastW: 마지막에 피운 칸까지 거리에 곱하는 값 (클수록 덜 튀지만 한쪽으로 끌려간다)
+/// - blendNbW: 주변에 핀 꽃 하나당 빼는 값 (빈틈을 먼저 메워 둥글게)
+/// - blendStartW: 시작 칸들의 중심까지 거리에 곱하는 값 (무게중심이 핀 쪽으로 계속 끌려가는 쏠림을 잡는다)
+const double blendLastW = 0.4, blendNbW = 0.3, blendStartW = 0.5;
+
+/// [BloomOrder.blend] 에서 color 슬롯이 이번 틱에 피울 칸
+int blendPick(Level level, State s, List<int> ring, int color) {
+  final w = level.width;
+  if (blendMode != 0) return _blendPickAlt(level, s, ring, color);
+  var rx = 0.0, ry = 0.0;
+  var n = 0;
+  for (var i = 0; i < s.cell.length; i++) {
+    if (s.cell[i] == bloom) {
+      rx += i % w;
+      ry += i ~/ w;
+      n++;
+    }
+  }
+  if (n == 0) {
+    for (final i in level.starts) {
+      rx += i % w;
+      ry += i ~/ w;
+    }
+    n = level.starts.length;
+  }
+  rx /= n;
+  ry /= n;
+  var sx = 0.0, sy = 0.0;
+  for (final i in level.starts) {
+    sx += i % w;
+    sy += i ~/ w;
+  }
+  sx /= level.starts.length;
+  sy /= level.starts.length;
+  final last = s.sweep[color] - 1;
+  var best = ring.first;
+  var bKey = (double.infinity, 0, 10.0);
+  for (final i in ring) {
+    final x = i % w, y = i ~/ w;
+    final dx = x - rx, dy = y - ry;
+    final lx = last < 0 ? x : last % w, ly = last < 0 ? y : last ~/ w;
+    final nb = bloomedNeighbors(level, s, i);
+    final dist =
+        math.sqrt(dx * dx + dy * dy) +
+        blendLastW * math.sqrt(((x - lx) * (x - lx) + (y - ly) * (y - ly)).toDouble()) -
+        blendNbW * nb +
+        blendStartW * math.sqrt((x - sx) * (x - sx) + (y - sy) * (y - sy));
+    var ang = math.atan2(dy, dx);
+    if (ang < -1e-9) ang += 2 * math.pi;
+    final better =
+        dist < bKey.$1 - 1e-9 ||
+        (dist < bKey.$1 + 1e-9 &&
+            (-nb < bKey.$2 || (-nb == bKey.$2 && ang < bKey.$3 - 1e-9)));
+    if (better) {
+      best = i;
+      bKey = (dist, -nb, ang);
+    }
+  }
+  return best;
+}
+
+/// 시험 (2026-12-02): 0 지금, 1 그림 가운데 타원, 2 시작 칸 물결
+int blendMode = 0;
+
+int _blendPickAlt(Level level, State s, List<int> ring, int color) {
+  final w = level.width;
+  var x0 = w, x1 = 0, y0 = level.height, y1 = 0;
+  for (var i = 0; i < level.cells.length; i++) {
+    if (level.cells[i] == empty) continue;
+    x0 = math.min(x0, i % w);
+    x1 = math.max(x1, i % w);
+    y0 = math.min(y0, i ~/ w);
+    y1 = math.max(y1, i ~/ w);
+  }
+  final cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+  final hw = math.max(1.0, (x1 - x0) / 2), hh = math.max(1.0, (y1 - y0) / 2);
+  final r = (hw + hh) / 2;
+  final last = s.sweep[color] - 1;
+  var best = ring.first;
+  var bKey = (double.infinity, 0, 10.0);
+  for (final i in ring) {
+    final x = i % w, y = i ~/ w;
+    double d;
+    double ang;
+    if (blendMode == 1) {
+      final ex = (x - cx) / hw, ey = (y - cy) / hh;
+      d = math.sqrt(ex * ex + ey * ey) * r;
+      ang = math.atan2(ey, ex);
+    } else {
+      d = double.infinity;
+      ang = 0;
+      for (final st in level.starts) {
+        final ex = (x - st % w).toDouble(), ey = (y - st ~/ w).toDouble();
+        final dd = math.sqrt(ex * ex + ey * ey);
+        if (dd < d) {
+          d = dd;
+          ang = math.atan2(ey, ex);
+        }
+      }
+    }
+    if (ang < -1e-9) ang += 2 * math.pi;
+    final lx = last < 0 ? x : last % w, ly = last < 0 ? y : last ~/ w;
+    final nb = bloomedNeighbors(level, s, i);
+    final score =
+        d +
+        0.25 * math.sqrt(((x - lx) * (x - lx) + (y - ly) * (y - ly)).toDouble()) -
+        0.3 * nb;
+    final better =
+        score < bKey.$1 - 1e-9 ||
+        (score < bKey.$1 + 1e-9 &&
+            (-nb < bKey.$2 || (-nb == bKey.$2 && ang < bKey.$3 - 1e-9)));
+    if (better) {
+      best = i;
+      bKey = (score, -nb, ang);
+    }
+  }
+  return best;
+}
+
+/// [BloomOrder.nearest]: from 칸에서 가까운 순, 같으면 오른쪽부터 시계 방향, 그래도 같으면 칸 번호
+int nearestTo(int from, List<int> ring, int w) {
+  final fx = from % w, fy = from ~/ w;
+  var best = ring.first;
+  var bd = 1 << 30;
+  var ba = 10.0;
+  for (final i in ring) {
+    final dx = i % w - fx, dy = i ~/ w - fy;
+    final d = dx * dx + dy * dy;
+    var a = math.atan2(dy.toDouble(), dx.toDouble()); // 화면 좌표: 오른쪽 0, 아래 π/2
+    if (a < -1e-9) a += 2 * math.pi;
+    if (d < bd || (d == bd && a < ba - 1e-9)) {
+      best = i;
+      bd = d;
+      ba = a;
+    }
+  }
+  return best;
+}
+
+/// 시험용 전역 설정. 기본값은 빌드 옵션 `--dart-define=BLOOM_ORDER=surrounded|topDown|rowByRow` 로 바꿀 수 있고,
 /// 디버그 빌드에서는 홈 화면의 DEBUG 패널에서 바꾼다. 솔버·힌트도 같은 값을 쓴다
 BloomOrder bloomOrder = BloomOrder.values.firstWhere(
   (o) => o.name == const String.fromEnvironment('BLOOM_ORDER'),
@@ -538,6 +723,9 @@ TickEvent tick(Level level, State s) {
   final w = level.width, h = level.height, cells = level.cells;
   final t = s.tick;
   final ev = TickEvent(t);
+  // 한 칸씩 규칙(cellByCell·nearest)도 활성 슬롯은 모두 같은 틱에 한 칸씩 (2026-12-01 다시 동시 재생으로).
+  // 계산은 슬롯 번호 순: 앞 슬롯이 피운 칸은 더 이상 발아 칸이 아니고, 이번 틱에 막 발아한 칸은 다음 틱부터라
+  // 같은 칸을 두 슬롯이 피우는 일은 없다
   for (var si = 0; si < s.slots.length; si++) {
     final d = s.slots[si];
     if (d == null || d.amount <= 0 || s.sproutCount[d.color] == 0) continue;
@@ -550,6 +738,44 @@ TickEvent tick(Level level, State s) {
     }
     if (bloomOrder == BloomOrder.topDown) {
       ring.sort(); // 칸 번호 = 줄 × 폭 + 열 이라 번호 순이 곧 위→아래, 왼→오른
+    } else if (bloomOrder == BloomOrder.rowByRow) {
+      ring.sort();
+      if (ring.isNotEmpty) {
+        // 내려가던 줄(sweep) 이상에서 가장 윗줄, 아래에 없으면 맨 위로 돌아가서 가장 윗줄 (왼→오른)
+        final from = s.sweep[d.color];
+        final top = ring.firstWhere((i) => i ~/ w >= from, orElse: () => ring.first) ~/ w;
+        ring.removeWhere((i) => i ~/ w != top);
+        // 양이 모자라 줄이 남으면 다음에 그 줄부터 이어서, 다 피우면 그 아랫줄부터
+        s.sweep[d.color] = ring.length > d.amount ? top : top + 1;
+      }
+    } else if (bloomOrder == BloomOrder.cellByCell) {
+      ring.sort();
+      if (ring.isNotEmpty) {
+        final from = s.sweep[d.color];
+        final pick = ring.firstWhere((i) => i >= from, orElse: () => ring.first);
+        ring
+          ..clear()
+          ..add(pick);
+        s.sweep[d.color] = pick + 1;
+      }
+    } else if (bloomOrder == BloomOrder.nearest) {
+      ring.sort();
+      if (ring.isNotEmpty) {
+        final last = s.sweep[d.color] - 1;
+        final pick = last < 0 ? ring.first : nearestTo(last, ring, w);
+        ring
+          ..clear()
+          ..add(pick);
+        s.sweep[d.color] = pick + 1;
+      }
+    } else if (bloomOrder == BloomOrder.blend) {
+      if (ring.isNotEmpty) {
+        final pick = blendPick(level, s, ring, d.color);
+        ring
+          ..clear()
+          ..add(pick);
+        s.sweep[d.color] = pick + 1;
+      }
     } else if (bloomOrder == BloomOrder.surrounded && ring.length > d.amount) {
       // 이 슬롯이 피우기 직전의 보드로 센다 (앞 슬롯이 이번 틱에 피운 칸은 포함)
       final nb = {for (final i in ring) i: bloomedNeighbors(level, s, i)};
@@ -744,6 +970,13 @@ String stateKey(State s) {
     if (k > 0) b.write(',');
     final d = s.slots[k];
     b.write(d == null ? '_' : '${d.color}:${d.amount}');
+  }
+  // 줄·칸 단위 규칙은 색별 진행 위치가 이후 순서를 바꾸므로 키에 포함
+  if (bloomOrder == BloomOrder.rowByRow ||
+      bloomOrder == BloomOrder.cellByCell ||
+      bloomOrder == BloomOrder.nearest ||
+      bloomOrder == BloomOrder.blend) {
+    b.write('|${s.sweep.join(',')}');
   }
   return b.toString();
 }

@@ -13,7 +13,14 @@ void writeSheet(String out, {String prefix = ''}) {
     for (final a in [...artSources, ...generatedArts()])
       if (a.name.startsWith(prefix)) a,
   ];
-  const cell = 7, tile = 23 * cell, label = 18, cols = 8;
+  // 가장 큰 그림에 맞춘 칸 수 (작은 그림만 있으면 23)
+  final side = arts.fold(
+    23,
+    (m, a) =>
+        [m, a.rows.length, ...a.rows.map((r) => r.length)].reduce(math.max),
+  );
+  const cell = 7, label = 18, cols = 8;
+  final tile = side * cell;
   final rows = (arts.length / cols).ceil();
   final sheet = img.Image(
     width: cols * (tile + 10),
@@ -29,7 +36,7 @@ void writeSheet(String out, {String prefix = ''}) {
         p.split('=')[0]: int.parse(p.split('=')[1].substring(1), radix: 16),
     };
     final w = a.rows.map((r) => r.length).reduce(math.max);
-    final dx = (23 - w) * cell ~/ 2, dy = (23 - a.rows.length) * cell ~/ 2;
+    final dx = (side - w) * cell ~/ 2, dy = (side - a.rows.length) * cell ~/ 2;
     for (var y = 0; y < a.rows.length; y++) {
       for (var x = 0; x < a.rows[y].length; x++) {
         final c = pal[a.rows[y][x]];
@@ -47,10 +54,10 @@ void writeSheet(String out, {String prefix = ''}) {
     img.drawString(
       sheet,
       a.name
-          .replaceFirst('g_', '')
+          .replaceFirst(RegExp('^[gcm]_'), '')
           .substring(
             0,
-            math.min(18, a.name.replaceFirst(RegExp('^[gc]_'), '').length),
+            math.min(18, a.name.replaceFirst(RegExp('^[gcm]_'), '').length),
           ),
       font: img.arial14,
       x: ox,

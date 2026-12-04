@@ -1,29 +1,38 @@
 {
   "sprout_tulip": {
-    "frameMs": 24
+    "frameMs": 26
   },
   "bloom_tulip": {
-    "frameMs": 20
+    "frameMs": 22
   },
   "full_tulip": {
     "frameMs": 60
   },
   "sprout_lily": {
-    "frameMs": 36
+    "frameMs": 40
   },
   "bloom_lily": {
-    "frameMs": 20
+    "frameMs": 22
   },
   "full_lily": {
     "frameMs": 60
   },
   "sprout_forgetmenot": {
-    "frameMs": 36
+    "frameMs": 40
   },
   "bloom_forgetmenot": {
-    "frameMs": 20
+    "frameMs": 22
   },
   "full_forgetmenot": {
+    "frameMs": 60
+  },
+  "sprout_camellia": {
+    "frameMs": 40
+  },
+  "bloom_camellia": {
+    "frameMs": 22
+  },
+  "full_camellia": {
     "frameMs": 60
   }
 }

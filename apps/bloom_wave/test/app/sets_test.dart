@@ -1,4 +1,7 @@
 // set 화면 흐름 (2026-11-05): 처음 나오는 스테이지에서 안내, 짝이 맨 앞이 아니면 안내만, 준비되면 한꺼번에 슬롯으로
+@Skip('옛 슬롯·대기열 게임 전용 (2026-12-03 본 게임을 새 규칙으로 바꿈)')
+library;
+
 import 'package:bloom_wave/domain/engine.dart';
 import 'package:bloom_wave/screens/game_screen.dart';
 import 'package:flutter_test/flutter_test.dart';

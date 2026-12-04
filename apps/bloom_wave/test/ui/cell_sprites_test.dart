@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:bloom_wave/economy/items.dart';
 import 'package:bloom_wave/economy/skins.dart';
 import 'package:bloom_wave/ui/cell_sprites.dart';
 import 'package:bloom_wave/ui/cell_sprites_gen.dart';
@@ -61,16 +62,22 @@ void main() {
     expect(frameMsFor(m, 'sprout_tulip'), 40);
   });
 
-  test('애니메이션 길이가 기본 속도의 틱 예산(360ms) 안에 든다', () {
+  test('애니메이션 길이가 기본 속도의 틱 예산(기본 틱의 80%) 안에 든다', () {
     final m = {
       'sprout': {'frameMs': defaultFrameMs},
       'bloom': {'frameMs': defaultFrameMs},
     };
-    expect(sproutFrames * frameMsFor(m, 'sprout'), lessThanOrEqualTo(360));
-    expect(bloomFrames * frameMsFor(m, 'bloom'), lessThanOrEqualTo(360));
+    expect(
+      sproutFrames * frameMsFor(m, 'sprout'),
+      lessThanOrEqualTo(baseTickMs * 0.8),
+    );
+    expect(
+      bloomFrames * frameMsFor(m, 'bloom'),
+      lessThanOrEqualTo(baseTickMs * 0.8),
+    );
   });
 
-  test('에셋의 발아·개화 시트도 실제 anim.json 값으로 360ms 안에 든다', () {
+  test('에셋의 발아·개화 시트도 실제 anim.json 값으로 기본 틱의 80% 안에 든다', () {
     final m =
         jsonDecode(File('assets/anim/anim.json').readAsStringSync())
             as Map<String, dynamic>;
@@ -86,7 +93,7 @@ void main() {
         final name = '${base}_${s.id}';
         expect(
           frames(name) * frameMsFor(m, name),
-          lessThanOrEqualTo(360),
+          lessThanOrEqualTo(baseTickMs * 0.8),
           reason: name,
         );
       }
@@ -111,8 +118,13 @@ void main() {
 
   testWidgets('세 스킨의 에셋 PNG 를 읽는다: tint + under, 160px 프레임', (tester) async {
     final sp = CellSprites();
-    // 발아 프레임 수: 튤립 1~15번, 은방울꽃·물망초 1~10번 (design/skins/README.md)
-    const sproutN = {'tulip': 15, 'lily': 10, 'forgetmenot': 10};
+    // 발아 프레임 수: 튤립 1~15번, 나머지 1~10번 (design/skins/README.md)
+    const sproutN = {
+      'tulip': 15,
+      'lily': 10,
+      'forgetmenot': 10,
+      'camellia': 10,
+    };
     for (final s in skins) {
       await tester.runAsync(() => sp.ensure(s.id));
       expect(sp.ready(s.id), isTrue, reason: s.id);

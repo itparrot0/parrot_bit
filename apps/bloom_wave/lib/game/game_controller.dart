@@ -1,5 +1,7 @@
 // 게임 한 판의 진행: 엔진 호출, 고정 간격 틱 타이머, 일시정지. (되돌리기는 2026-11-04 2차 피드백으로 삭제)
 // 규칙은 전부 domain/engine.dart 가 정한다. 여기서는 "언제 tick/deploy 를 부르는가"만 다룬다.
+import 'dart:math' as math;
+
 import '../domain/engine.dart';
 import '../domain/solver.dart';
 import '../economy/items.dart';
@@ -70,6 +72,10 @@ class GameController {
   int get occupied => state.occupied;
   int get queueLeft => queueLength(state.lanes);
 
+  /// 지금 쓰는 틱 간격. 대기열을 다 넣어 더 할 일이 없으면 남은 개화를 빠르게 ([finishTickMs], 2026-12-01)
+  int get currentTickMs =>
+      queueLeft == 0 ? math.min(tickMs, finishTickMs) : tickMs;
+
   /// lane 줄의 맨 앞 물방울
   Drop? front(int lane) =>
       lane >= 0 && lane < state.lanes.length && state.lanes[lane].isNotEmpty
@@ -137,8 +143,8 @@ class GameController {
     }
     _acc += dtMs;
     var guard = 0;
-    while (_acc >= tickMs && guard++ < 4) {
-      _acc -= tickMs;
+    while (_acc >= currentTickMs && guard++ < 4) {
+      _acc -= currentTickMs;
       if (step() == null) {
         _acc = 0;
         break;

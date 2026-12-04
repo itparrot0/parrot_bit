@@ -1,6 +1,6 @@
 // 디버그 도구 (2026-11-22): 홈에서 스테이지를 골라 바로 한다. 햇빛·진행·골드에 영향을 주지 않는다
 import 'package:bloom_wave/economy/lives.dart';
-import 'package:bloom_wave/screens/game_screen.dart';
+import 'package:bloom_wave/screens/flood_game_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../helpers.dart';
@@ -29,7 +29,7 @@ void main() {
     await advance(tester, 100);
     await tester.tap(byKey('btn-debug-play'));
     await advance(tester, 400);
-    final game = tester.widget<GameScreen>(find.byType(GameScreen));
+    final game = tester.widget<FloodGameScreen>(find.byType(FloodGameScreen));
     expect(game.levelNo, 11);
     expect(game.debug, isTrue);
     expect(h.save.data.lives.count, maxLives);

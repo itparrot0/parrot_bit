@@ -1,39 +1,13 @@
 // 햇빛(라이프) 화면 흐름 (2026-11-05)
-import 'package:bloom_wave/domain/engine.dart';
 import 'package:bloom_wave/economy/lives.dart';
 import 'package:bloom_wave/save/save_store.dart';
-import 'package:bloom_wave/screens/game_screen.dart';
+import 'package:bloom_wave/screens/flood_game_screen.dart';
 import 'package:bloom_wave/ui/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../helpers.dart';
-import 'flow_test.dart' show dismissIntros, finaleMs, playToClear;
-
-GameScreenState game(WidgetTester tester) =>
-    tester.state<GameScreenState>(find.byType(GameScreen));
-
-/// 1행 5칸 a a b a a. b 물방울 4개를 먼저 넣으면 진다 (flow_test 와 같은 판)
-Level failLevel(String id) => Level(
-  id: id,
-  width: 5,
-  height: 1,
-  palette: const ['#e5484d', '#3e9bdb'],
-  cells: const [0, 0, 1, 0, 0],
-  starts: const [0],
-  lanes: [
-    [Drop(1, 1), Drop(1, 1)],
-    [Drop(1, 1), Drop(1, 1)],
-    [Drop(0, 4)],
-  ],
-);
-
-Future<void> lose(WidgetTester tester) async {
-  for (final lane in [0, 0, 1, 1]) {
-    await tester.tap(byKey('lane-front-$lane'));
-    await tester.pump();
-  }
-  await advance(tester, 1000);
-}
+import 'flow_test.dart'
+    show dismissIntros, failLevel, finaleMs, game, lose, playToClear;
 
 /// 햇빛 n개 저장
 SaveData withLives(int n, DateTime now, {int gold = 0}) {
@@ -84,14 +58,14 @@ void main() {
     await tester.tap(byKey('btn-retry'));
     await advance(tester, 400);
     expect(h.save.data.lives.count, 0);
-    expect(game(tester).controller.status, Status.playing);
+    expect(game(tester).game.lost, isFalse);
     await lose(tester);
     await tester.tap(byKey('btn-retry'));
     await advance(tester, 400);
     // 햇빛이 없어 다시 하지 못한다 → 햇빛 패널, 닫으면 실패 화면으로
     expect(byKey('overlay-lives'), findsOneWidget);
     expect(find.text('햇빛이 없어요'), findsOneWidget);
-    expect(game(tester).controller.status, Status.failed);
+    expect(game(tester).game.lost, isTrue);
     await tester.tap(byKey('btn-lives-close'));
     await advance(tester, 400);
     expect(byKey('overlay-fail'), findsOneWidget);
@@ -108,7 +82,7 @@ void main() {
     await tester.tap(byKey('btn-retry'));
     await advance(tester, 400);
     expect(h.save.data.lives.count, adLifeGain - 1);
-    expect(game(tester).controller.status, Status.playing);
+    expect(game(tester).game.lost, isFalse);
   });
 
   testWidgets('햇빛 0개면 시작하지 않고 패널: 20분 남은 시간, 골드로 채우면 시작할 수 있다', (tester) async {
@@ -120,7 +94,7 @@ void main() {
     expect(find.text('20:00 뒤 +1'), findsOneWidget);
     await tester.tap(byKey('btn-start'));
     await advance(tester, 400);
-    expect(find.byType(GameScreen), findsNothing);
+    expect(find.byType(FloodGameScreen), findsNothing);
     expect(byKey('overlay-lives'), findsOneWidget);
     expect(find.text('햇빛이 없어요'), findsOneWidget);
     // 시간이 지나면 남은 시간이 줄어든다
@@ -139,7 +113,7 @@ void main() {
     await advance(tester, 400);
     await tester.tap(byKey('btn-start'));
     await advance(tester, 400);
-    expect(find.byType(GameScreen), findsOneWidget);
+    expect(find.byType(FloodGameScreen), findsOneWidget);
   });
 
   testWidgets('골드가 모자라면 안내만, 광고는 하루 1번이고 아침 6시에 다시', (tester) async {

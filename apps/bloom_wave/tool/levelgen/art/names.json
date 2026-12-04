@@ -4114,5 +4114,421 @@
   "t_castle_4": {
     "ko": "초록 장난감 성",
     "en": "Green Toy Castle"
+  },
+  "m_chick": {
+    "ko": "병아리",
+    "en": "Chick"
+  },
+  "m_banana": {
+    "ko": "바나나",
+    "en": "Banana"
+  },
+  "m_mushroom": {
+    "ko": "버섯",
+    "en": "Mushroom"
+  },
+  "m_lemon": {
+    "ko": "레몬",
+    "en": "Lemon"
+  },
+  "m_strawberry": {
+    "ko": "딸기",
+    "en": "Strawberry"
+  },
+  "m_apple": {
+    "ko": "사과",
+    "en": "Apple"
+  },
+  "m_peach": {
+    "ko": "복숭아",
+    "en": "Peach"
+  },
+  "m_pineapple": {
+    "ko": "파인애플",
+    "en": "Pineapple"
+  },
+  "m_cherry": {
+    "ko": "체리",
+    "en": "Cherries"
+  },
+  "m_watermelon": {
+    "ko": "수박",
+    "en": "Watermelon"
+  },
+  "m_grapes": {
+    "ko": "포도",
+    "en": "Grapes"
+  },
+  "m_carrot": {
+    "ko": "당근",
+    "en": "Carrot"
+  },
+  "m_cupcake": {
+    "ko": "컵케이크",
+    "en": "Cupcake"
+  },
+  "m_donut": {
+    "ko": "도넛",
+    "en": "Donut"
+  },
+  "m_ice_cream": {
+    "ko": "아이스크림",
+    "en": "Ice Cream"
+  },
+  "m_popsicle": {
+    "ko": "아이스바",
+    "en": "Popsicle"
+  },
+  "m_taco": {
+    "ko": "타코",
+    "en": "Taco"
+  },
+  "m_dumpling": {
+    "ko": "만두",
+    "en": "Dumpling"
+  },
+  "m_pumpkin": {
+    "ko": "호박",
+    "en": "Pumpkin"
+  },
+  "m_acorn": {
+    "ko": "도토리",
+    "en": "Acorn"
+  },
+  "m_cactus": {
+    "ko": "선인장",
+    "en": "Cactus"
+  },
+  "m_flowerpot": {
+    "ko": "꽃 화분",
+    "en": "Flowerpot"
+  },
+  "m_rose": {
+    "ko": "장미",
+    "en": "Rose"
+  },
+  "m_tulip": {
+    "ko": "튤립",
+    "en": "Tulip"
+  },
+  "m_sunflower": {
+    "ko": "해바라기",
+    "en": "Sunflower"
+  },
+  "m_christmas_tree": {
+    "ko": "크리스마스트리",
+    "en": "Christmas Tree"
+  },
+  "m_clover": {
+    "ko": "네잎클로버",
+    "en": "Four-Leaf Clover"
+  },
+  "m_pear": {
+    "ko": "배",
+    "en": "Pear"
+  },
+  "m_penguin": {
+    "ko": "펭귄",
+    "en": "Penguin"
+  },
+  "m_cat": {
+    "ko": "고양이",
+    "en": "Cat"
+  },
+  "m_bee": {
+    "ko": "꿀벌",
+    "en": "Bee"
+  },
+  "m_ladybug": {
+    "ko": "무당벌레",
+    "en": "Ladybug"
+  },
+  "m_fox": {
+    "ko": "여우",
+    "en": "Fox"
+  },
+  "m_bear": {
+    "ko": "곰",
+    "en": "Bear"
+  },
+  "m_raccoon": {
+    "ko": "너구리",
+    "en": "Raccoon"
+  },
+  "m_monkey": {
+    "ko": "원숭이",
+    "en": "Monkey"
+  },
+  "m_frog": {
+    "ko": "개구리",
+    "en": "Frog"
+  },
+  "m_owl": {
+    "ko": "부엉이",
+    "en": "Owl"
+  },
+  "m_whale": {
+    "ko": "고래",
+    "en": "Whale"
+  },
+  "m_turtle": {
+    "ko": "거북이",
+    "en": "Turtle"
+  },
+  "m_snail": {
+    "ko": "달팽이",
+    "en": "Snail"
+  },
+  "m_butterfly": {
+    "ko": "나비",
+    "en": "Butterfly"
+  },
+  "m_dragonfly": {
+    "ko": "잠자리",
+    "en": "Dragonfly"
+  },
+  "m_fish": {
+    "ko": "물고기",
+    "en": "Fish"
+  },
+  "m_rabbit": {
+    "ko": "토끼",
+    "en": "Rabbit"
+  },
+  "m_pig": {
+    "ko": "돼지",
+    "en": "Pig"
+  },
+  "m_panda": {
+    "ko": "판다",
+    "en": "Panda"
+  },
+  "m_koala": {
+    "ko": "코알라",
+    "en": "Koala"
+  },
+  "m_ghost": {
+    "ko": "유령",
+    "en": "Ghost"
+  },
+  "m_robot": {
+    "ko": "로봇",
+    "en": "Robot"
+  },
+  "m_slime": {
+    "ko": "슬라임",
+    "en": "Slime"
+  },
+  "m_astronaut": {
+    "ko": "우주비행사",
+    "en": "Astronaut"
+  },
+  "m_wizard": {
+    "ko": "마법사",
+    "en": "Wizard"
+  },
+  "m_ninja": {
+    "ko": "닌자",
+    "en": "Ninja"
+  },
+  "m_baby_dragon": {
+    "ko": "아기 용",
+    "en": "Baby Dragon"
+  },
+  "m_octopus": {
+    "ko": "문어",
+    "en": "Octopus"
+  },
+  "m_trumpet": {
+    "ko": "트럼펫",
+    "en": "Trumpet"
+  },
+  "m_vase": {
+    "ko": "꽃병",
+    "en": "Flower Vase"
+  },
+  "m_moon": {
+    "ko": "초승달",
+    "en": "Crescent Moon"
+  },
+  "m_umbrella": {
+    "ko": "우산",
+    "en": "Umbrella"
+  },
+  "m_bicycle": {
+    "ko": "자전거",
+    "en": "Bicycle"
+  },
+  "m_train": {
+    "ko": "기관차",
+    "en": "Train Engine"
+  },
+  "m_rocket": {
+    "ko": "로켓",
+    "en": "Rocket"
+  },
+  "m_car": {
+    "ko": "자동차",
+    "en": "Car"
+  },
+  "m_hot_air_balloon": {
+    "ko": "열기구",
+    "en": "Hot Air Balloon"
+  },
+  "m_submarine": {
+    "ko": "잠수함",
+    "en": "Submarine"
+  },
+  "m_sailboat": {
+    "ko": "돛단배",
+    "en": "Sailboat"
+  },
+  "m_tractor": {
+    "ko": "트랙터",
+    "en": "Tractor"
+  },
+  "m_teapot": {
+    "ko": "찻주전자",
+    "en": "Teapot"
+  },
+  "m_beach_ball": {
+    "ko": "비치볼",
+    "en": "Beach Ball"
+  },
+  "m_mitten": {
+    "ko": "벙어리장갑",
+    "en": "Mitten"
+  },
+  "m_xylophone": {
+    "ko": "실로폰",
+    "en": "Xylophone"
+  },
+  "m_guitar": {
+    "ko": "기타",
+    "en": "Guitar"
+  },
+  "m_lighthouse": {
+    "ko": "등대",
+    "en": "Lighthouse"
+  },
+  "m_house": {
+    "ko": "집",
+    "en": "House"
+  },
+  "m_gift_box": {
+    "ko": "선물 상자",
+    "en": "Gift Box"
+  },
+  "m_crown": {
+    "ko": "왕관",
+    "en": "Crown"
+  },
+  "m_rainbow": {
+    "ko": "무지개",
+    "en": "Rainbow"
+  },
+  "m_snowman": {
+    "ko": "눈사람",
+    "en": "Snowman"
+  },
+  "m_lantern": {
+    "ko": "랜턴",
+    "en": "Lantern"
+  },
+  "m_bell": {
+    "ko": "종",
+    "en": "Bell"
+  },
+  "m_anchor": {
+    "ko": "닻",
+    "en": "Anchor"
+  },
+  "m_kite": {
+    "ko": "연",
+    "en": "Kite"
+  },
+  "m_drum": {
+    "ko": "북",
+    "en": "Drum"
+  },
+  "s_cookie": {
+    "ko": "쿠키",
+    "en": "Cookie"
+  },
+  "s_leaf": {
+    "ko": "나뭇잎",
+    "en": "Leaf"
+  },
+  "s_fried_egg": {
+    "ko": "달걀프라이",
+    "en": "Fried Egg"
+  },
+  "s_balloon": {
+    "ko": "풍선",
+    "en": "Balloon"
+  },
+  "s_key": {
+    "ko": "열쇠",
+    "en": "Key"
+  },
+  "s_mug": {
+    "ko": "머그컵",
+    "en": "Mug"
+  },
+  "s_sock": {
+    "ko": "양말",
+    "en": "Sock"
+  },
+  "s_avocado": {
+    "ko": "아보카도",
+    "en": "Avocado"
+  },
+  "s_candle": {
+    "ko": "양초",
+    "en": "Candle"
+  },
+  "s_crab": {
+    "ko": "게",
+    "en": "Crab"
+  },
+  "s_paper_plane": {
+    "ko": "종이비행기",
+    "en": "Paper Plane"
+  },
+  "s_book": {
+    "ko": "책",
+    "en": "Book"
+  },
+  "s_rain_boot": {
+    "ko": "장화",
+    "en": "Rain Boot"
+  },
+  "s_sheep": {
+    "ko": "양",
+    "en": "Sheep"
+  },
+  "s_sparrow": {
+    "ko": "참새",
+    "en": "Sparrow"
+  },
+  "s_bus": {
+    "ko": "버스",
+    "en": "Bus"
+  },
+  "s_desk_lamp": {
+    "ko": "스탠드",
+    "en": "Desk Lamp"
+  },
+  "s_tent": {
+    "ko": "텐트",
+    "en": "Tent"
+  },
+  "s_hedgehog": {
+    "ko": "고슴도치",
+    "en": "Hedgehog"
+  },
+  "s_windmill": {
+    "ko": "네덜란드 풍차",
+    "en": "Dutch Windmill"
   }
 }

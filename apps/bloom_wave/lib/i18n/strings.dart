@@ -113,6 +113,18 @@ const Map<String, String> ko = {
   'adClose': '닫기',
   'failed': '슬롯이 막혔어요',
   'failedSub': '4칸이 모두 쓸 수 없는 물방울로 찼습니다',
+  // 새 규칙 (2026-12-03, 색 고르기 + 물주기)
+  'waterOut': '물이 다 떨어졌어요',
+  'waterOutSub': '피지 않은 칸이 남았어요',
+  'waterLeft': '남은 물 {n}',
+  'tutorial_tut_flower':
+      '아래 색을 한 번 누르고, 한 번 더 누르면 물을 줘요.\n이미 핀 꽃에 맞닿은 그 색 칸이\n한꺼번에 피어납니다.',
+  'tutorial_tut_target':
+      '색을 한 번 누르면 피어날 자리가 반짝이고,\n한 번 더 누르면 물을 줍니다.\n반짝이는 곳이 없으면 아직 핀 꽃과 맞닿지 않은 색이에요.',
+  'tutorial_tut_checker':
+      '꽃은 위·아래·왼쪽·오른쪽으로만 번져요.\n대각선으로만 닿은 칸은\n다른 색이 먼저 피어 이어 줘야 합니다.',
+  'tutorial_tut_ladybug':
+      '물은 위에 보이는 횟수만큼만 줄 수 있어요.\n같은 색이 여기저기 흩어져 있을 때는\n한 번에 많이 피는 순서를 찾아보세요.',
   'sound': '사운드',
   'vibration': '진동',
   'language': '언어',
@@ -127,7 +139,6 @@ const Map<String, String> ko = {
       '아래 물방울을 탭하세요.\n같은 색 싹(밝은 칸)에서 꽃이 한 바퀴씩 퍼지고,\n숫자만큼 피우면 물방울이 사라집니다.\n핀 꽃은 주변 8칸의 씨앗을 깨워요.',
   'tutorial_lanes':
       '물방울 줄이 여러 개예요.\n아무 줄이나 맨 위 물방울을 탭할 수 있어요.\n어느 줄을 먼저 쓸지가 승부를 가릅니다.',
-  'tutorial_realtime': '꽃이 퍼지는 도중에도 다음 물방울을 넣을 수 있어요.\n지금 넣을지, 기다릴지 골라 보세요.',
   'tutorial_waiting': '아직 같은 색 싹이 없는 물방울을 넣으면\n싹이 생길 때까지 슬롯 한 칸을 차지한 채 기다립니다.',
   'tutorial_hold':
       '물방울을 꾹 누르고 있으면\n보드에서 그 색 칸만 또렷하게 보여 줘요.\n동그라미 안에서 손을 떼면 넣고,\n누른 채 동그라미 밖으로 빼면 취소돼요.',
@@ -256,6 +267,17 @@ const Map<String, String> en = {
   'adClose': 'Close',
   'failed': 'Slots are jammed',
   'failedSub': "All 4 slots hold drops that can't spread",
+  'waterOut': 'Out of water',
+  'waterOutSub': 'Some seeds are still sleeping',
+  'waterLeft': 'Water {n}',
+  'tutorial_tut_flower':
+      'Tap a color below, then tap it once more to water.\nEvery patch of that color touching\nthe blooming flowers opens at once.',
+  'tutorial_tut_target':
+      'One tap on a color shows where it will bloom.\nA second tap waters it.\nIf nothing glows, it does not touch the flowers yet.',
+  'tutorial_tut_checker':
+      'Flowers spread only up, down, left and right.\nCells touching only diagonally\nneed another color to bloom first.',
+  'tutorial_tut_ladybug':
+      'You can water only as many times as shown above.\nWhen a color is scattered around,\nfind the order that blooms the most at once.',
   'sound': 'Sound',
   'vibration': 'Vibration',
   'language': 'Language',
@@ -270,8 +292,6 @@ const Map<String, String> en = {
       'Tap a drop below.\nFlowers bloom ring by ring from sprouts of the same color,\nand the drop is used up after its number of blooms.\nEach bloom wakes the 8 seeds around it.',
   'tutorial_lanes':
       'There are several lanes of drops.\nYou can tap the top drop of any lane.\nWhich lane you use first decides the game.',
-  'tutorial_realtime':
-      'You can drop the next one while the wave is still spreading.\nDrop now, or wait?',
   'tutorial_waiting':
       'A drop with no sprouts of its color yet\nsits in a slot until that color wakes up.',
   'tutorial_hold':

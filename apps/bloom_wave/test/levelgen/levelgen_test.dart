@@ -197,20 +197,24 @@ void main() {
     ]);
   });
 
-  test('출시 팩: 2000 스테이지, 모두 3줄 이상, 튜토리얼 1~2는 realtime false, id 중복 없음', () {
-    final pack = jsonDecode(packText) as List;
-    Map<String, dynamic>? opt(int i) =>
-        (pack[i] as Map<String, dynamic>)['options'] as Map<String, dynamic>?;
-    expect(pack.length, 2000);
-    expect(opt(0)?['realtime'], false);
-    expect(opt(1)?['realtime'], false);
-    expect(opt(2)?['realtime'], isNull);
-    expect(
-      pack.every((l) => ((l as Map)['lanes'] as List).length >= 3),
-      isTrue,
-    );
-    expect(pack.map((l) => (l as Map)['id']).toSet().length, 2000);
-  });
+  test(
+    '출시 팩: 2000 스테이지, 모두 3줄 이상, 모든 스테이지 웨이브 중 넣기 허용(2026-12-01 튜토리얼 1~2 포함), id 중복 없음',
+    () {
+      final pack = jsonDecode(packText) as List;
+      Map<String, dynamic>? opt(int i) =>
+          (pack[i] as Map<String, dynamic>)['options'] as Map<String, dynamic>?;
+      expect(pack.length, 2000);
+      expect([
+        for (var i = 0; i < pack.length; i++)
+          if (opt(i)?['realtime'] == false) i,
+      ], isEmpty);
+      expect(
+        pack.every((l) => ((l as Map)['lanes'] as List).length >= 3),
+        isTrue,
+      );
+      expect(pack.map((l) => (l as Map)['id']).toSet().length, 2000);
+    },
+  );
 
   test('출시 팩 난이도 배치: 6스테이지부터 2~4스테이지마다 어려움(Hard·Super·Mega), 사이는 노말', () {
     final pack = jsonDecode(packText) as List;
@@ -295,11 +299,44 @@ void main() {
     final gen = generatedArts();
     final all = [...artSources, ...gen];
     expect(all.map((a) => a.name).toSet().length, all.length);
+    // 중간 해상도 그림(m_, 2026-11-22)은 같은 소재의 작은 그림과 이름이 같아도 된다 (바나나 ↔ 바나나). 그 안에서는 겹치지 않는다
+    final mid = all.where((a) => a.name.startsWith('m_')).toList();
+    final rest = all.where((a) => !a.name.startsWith('m_')).toList();
     expect(
-      all.map((a) => a.ko).toSet().length,
-      all.length,
+      rest.map((a) => a.ko).toSet().length,
+      rest.length,
       reason: '한국어 이름 중복',
     );
+    expect(
+      mid.map((a) => a.ko).toSet().length,
+      mid.length,
+      reason: '한국어 이름 중복 (m_)',
+    );
+    expect(mid.length, 84);
+    // 입문 해상도 그림(s_, 2026-12-01): 20장, 한 변 11~17칸, 칠한 칸 50~200, 색 6개 이하
+    final small = all.where((a) => a.name.startsWith('s_')).toList();
+    expect(small.length, 20);
+    for (final a in small) {
+      final side = [
+        a.rows.length,
+        ...a.rows.map((r) => r.length),
+      ].reduce(math.max);
+      expect(side, inInclusiveRange(11, 17), reason: a.name);
+      expect(
+        a.rows.join().replaceAll('.', '').length,
+        inInclusiveRange(50, 200),
+        reason: a.name,
+      );
+      expect(a.palette.length, lessThanOrEqualTo(6), reason: a.name);
+    }
+    for (final a in mid) {
+      expect(
+        a.rows.join().replaceAll('.', '').length,
+        inInclusiveRange(220, 420),
+        reason: a.name,
+      );
+      expect(a.rows.length, inInclusiveRange(20, 24), reason: a.name);
+    }
     expect(gen.length, greaterThanOrEqualTo(370));
     expect(gen.where((a) => a.name.startsWith('c_')).length, 100);
     expect(gen.where((a) => a.name.startsWith('h_')).length, 304);
@@ -313,8 +350,12 @@ void main() {
           a.name.startsWith('t_');
       final max = big
           ? 32
+          : a.name.startsWith('m_')
+          ? 24
           : a.name.startsWith('c_')
           ? 22
+          : a.name.startsWith('s_')
+          ? 17
           : 16;
       if (big) {
         expect(

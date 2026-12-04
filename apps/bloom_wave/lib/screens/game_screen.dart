@@ -26,7 +26,9 @@ import '../ui/widgets.dart';
 import 'lives_panel.dart';
 import 'settings_panel.dart';
 
-const _tutorial = ['wave', 'lanes', 'realtime', 'waiting', 'slots'];
+// 스테이지 n 의 안내 = [n-1]. 빈 문자열은 안내 없음
+// (2026-12-01: 1·2 스테이지도 웨이브 중 넣을 수 있게 되어 3 스테이지의 "웨이브 중 넣기" 안내를 뺌)
+const _tutorial = ['wave', 'lanes', '', 'waiting', 'slots'];
 
 /// 시작 전에 경고창을 띄우는 난이도
 const Map<e.Difficulty, (String, Color)> difficultyAlert = {
@@ -72,7 +74,9 @@ class GameScreenState extends State<GameScreen>
 
   /// 이번 완성으로 받은 골드
   int earned = 0;
-  int? _pressPointer;
+
+  /// 누르고 있는 손가락 → 줄
+  final Map<int, int> _presses = {};
 
   /// 튜토리얼에서 꼭 한 번 써야 하는 아이템 (쓰기 전까지 대기열 입력을 막는다)
   ItemKind? forced;
@@ -110,7 +114,7 @@ class GameScreenState extends State<GameScreen>
     controller.listen(
       ControllerEvents(
         onTick: (ev) {
-          fx.onTick(ev, controller.tickMs);
+          fx.onTick(ev, controller.currentTickMs);
           if (ev.blooms.isNotEmpty) {
             app.sfx.bloom();
             app.haptics.light();
@@ -347,7 +351,7 @@ class GameScreenState extends State<GameScreen>
       picking = false;
       fx.selectable = const [];
     });
-    fx.onTick(ev, controller.tickMs);
+    fx.onTick(ev, controller.currentTickMs);
     app.sfx.bloom();
     app.haptics.light();
     await _consume(ItemKind.bloom);
@@ -408,23 +412,37 @@ class GameScreenState extends State<GameScreen>
     }
   }
 
+  /// 손가락마다 따로: 여러 줄을 동시에 눌러 함께 넣을 수 있다 (2026-12-01, 전에는 두 번째 손가락이 첫 누름을 취소했다)
   void _pressStart(int lane, int pointer) {
-    if (_pressPointer != null) _cancelPress();
+    _presses.remove(pointer);
     if (_panel != _Panel.none ||
         lanesLocked ||
         controller.front(lane) == null) {
+      _showPress();
       return;
     }
-    _pressPointer = pointer;
-    fx.pressedLane = lane;
-    fx.previewColor = controller.front(lane)!.color;
+    _presses[pointer] = lane;
+    _showPress();
   }
 
+  /// 한 손가락의 누름만 취소
+  void _releasePress(int pointer) {
+    _presses.remove(pointer);
+    _showPress();
+  }
+
+  /// 모든 누름 취소 (패널이 뜰 때 등)
   void _cancelPress() {
-    _pressPointer = null;
+    _presses.clear();
+    _showPress();
+  }
+
+  /// 미리보기는 가장 나중에 누른 줄
+  void _showPress() {
     if (_layout == null) return;
-    fx.pressedLane = null;
-    fx.previewColor = null;
+    final lane = _presses.isEmpty ? null : _presses.values.last;
+    fx.pressedLane = lane;
+    fx.previewColor = lane == null ? null : controller.front(lane)?.color;
   }
 
   /// 다시 하기 = 새 도전: 햇빛 1개를 낸다. 없으면 햇빛 패널을 띄우고 false
@@ -707,16 +725,16 @@ class GameScreenState extends State<GameScreen>
                         behavior: HitTestBehavior.opaque,
                         onPointerDown: (ev) => _pressStart(li, ev.pointer),
                         onPointerMove: (ev) {
-                          if (_pressPointer != ev.pointer) return;
+                          if (_presses[ev.pointer] != li) return;
                           final d = ev.localPosition - Offset(L.hitR, L.hitR);
-                          if (d.distance > L.hitR) _cancelPress();
+                          if (d.distance > L.hitR) _releasePress(ev.pointer);
                         },
                         onPointerUp: (ev) {
-                          if (_pressPointer != ev.pointer) return;
-                          _cancelPress();
+                          if (_presses[ev.pointer] != li) return;
+                          _releasePress(ev.pointer);
                           tap(li);
                         },
-                        onPointerCancel: (_) => _cancelPress(),
+                        onPointerCancel: (ev) => _releasePress(ev.pointer),
                         child: const SizedBox.expand(),
                       ),
                     ),

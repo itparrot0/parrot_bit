@@ -15,10 +15,11 @@ import 'ui/cell_sprites.dart';
 import 'ui/theme.dart';
 import 'ui/widgets.dart';
 
-/// 출시 레벨 팩 (tool/levelgen 이 만든 assets/levels/pack-01.json)
+/// 출시 레벨 팩. 2026-12-03 새 규칙(색 고르기 + 물주기)으로 바꿈:
+/// tool/flood/flood_levels.dart 가 옛 팩(pack-01.json) 그림 + 튜토리얼로 만든 flood-01.json
 Future<List<Level>> loadPack() async {
   final raw =
-      jsonDecode(await rootBundle.loadString('assets/levels/pack-01.json'))
+      jsonDecode(await rootBundle.loadString('assets/levels/flood-01.json'))
           as List;
   return [for (final j in raw) Level.fromJson(j as Map<String, dynamic>)];
 }

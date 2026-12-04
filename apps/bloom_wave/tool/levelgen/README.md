@@ -20,6 +20,7 @@ flutter test test/levelgen
 - 종료 코드: 성공 0, `verify` 실패 1, 잘못된 사용법 2.
 
 ## 그림(art)
+- 중간 해상도 그림 84장(`src/art_mid*.dart`, 이름 `m_`, 2026-11-22): 한 변 20~24칸으로 그린 그림. 6~100 스테이지에서 배율로 키우던 자리에 쓴다. 미리보기: `levelgen sheet <out.png> m_`. 그 구간만 다시 만들기: `levelgen build <config> --redo-from 6 --redo-to 100`.
 - 463장 = 손그림 90장(`src/art_source.dart`) + 코드 그림 273장(`src/art_gen.dart`: 풍경화·캐릭터·일러스트) + 복잡한 그림 100장(`src/art_complex.dart`: 최대 22칸 파노라마·전신 캐릭터·큰 동물·실내·스테인드글라스). 시드 고정이라 언제나 같은 그림.
 - 판 크기·물방울(`src/make_config.dart`): 본편은 그림을 한 변 `boardMaxSide`(32)·전체 `boardMaxCells`(800)칸 안에서 가장 큰 배율(1~3)로 키우고, 물방울은 등급별 `_preset` 범위(노말 12~30 … Mega Hard 5~14)로 나눈다.
 - 스테이지 배정(`src/make_config.dart`): 한 그림 최대 `maxUses`(3)번, 같은 그림 사이 `minGap`(100)스테이지 이상, 같은 유형(`familyOf`) 사이 `familyGap`(8)스테이지 이상.
