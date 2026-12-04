@@ -156,8 +156,39 @@ class ForestGame {
   int coins = 0;
   int mergeCount = 0;
 
-  /// 지금까지 받은 주문 수 ([startOrders] 순서를 따라가는 데 쓴다).
-  int ordersIssued = 0;
+  /// 마친 스토리 주문 수 (0~9). 다음 스토리 주문은 [storyOrders]의 이 번호.
+  int storyDone = 0;
+
+  /// 다음 스토리 주문까지 남은 일상 주문 수.
+  int dailyLeft = 0;
+
+  /// 아직 보여 주지 않은 대사. 말풍선을 탭하면 하나씩 넘어간다.
+  final List<Line> scene = [];
+
+  /// 묶였다가 풀린 칸 (끊어진 연결이 다시 이어진 곳). 이음돌로 빛줄기가 뻗는다.
+  final Set<Pos> freed = {};
+
+  /// 지금 막 (1~3). 막의 끝은 생성기 해금이다.
+  int get act =>
+      1 +
+      (unlockedGenerators.contains(Chain.flower) ? 1 : 0) +
+      (unlockedGenerators.contains(Chain.stone) ? 1 : 0);
+
+  /// 이번 막에서 마친 스토리 주문 수 (0~3).
+  int get actProgress =>
+      (storyDone - (act - 1) * storiesPerAct).clamp(0, storiesPerAct);
+
+  /// 이 막의 스토리 주문을 다 마쳐서 막을 닫는 해금을 할 차례인가.
+  bool get actComplete => storyDone >= act * storiesPerAct;
+
+  /// 요정 곁 꽃 핀 흙(머지 보너스)은 1막 끝, 꽃밭이 열리면서 켜진다.
+  bool get auraActive => unlockedGenerators.contains(Chain.flower);
+
+  /// 목표 "첫 융합"은 마지막 스토리 주문(드워프의 시험)을 마치면 공개된다.
+  bool get goalRevealed => storyDone >= storyOrders.length;
+
+  OrderTemplate? get nextStory =>
+      storyDone < storyOrders.length ? storyOrders[storyDone] : null;
 
   final Set<Chain> unlockedGenerators = {};
   final List<ActiveOrder> orders = [];
@@ -183,6 +214,7 @@ class ForestGame {
 
   /// 요정 주변 8칸 (보드 안).
   Set<Pos> get fairyAura {
+    if (!auraActive) return {};
     final f = fairyPos;
     return {
       for (var dc = -1; dc <= 1; dc++)
@@ -296,6 +328,7 @@ class ForestGame {
     _cells.remove(from);
     _cells[to] = result;
     mergeCount++;
+    if (unlocked) freed.add(to);
     return Merged(result, fairyBonus: bonus, unlocked: unlocked);
   }
 
@@ -311,9 +344,12 @@ class ForestGame {
 
   DropResult _deliver(Pos from, ItemPiece item) {
     final part = (item.chain, item.level);
-    if (goalParts.contains(part) && !goalDelivered.contains(part)) {
+    if (goalRevealed &&
+        goalParts.contains(part) &&
+        !goalDelivered.contains(part)) {
       goalDelivered.add(part);
       _cells.remove(from);
+      if (won) scene.addAll(finaleScene);
       return Delivered(item, toGoal: true);
     }
     for (final order in orders) {
@@ -327,6 +363,11 @@ class ForestGame {
         stone += t.stone;
         energy += t.energy; // 주문 보상은 최대치를 넘을 수 있다
         orders.remove(order);
+        if (t.isStory) {
+          storyDone++;
+          dailyLeft = dailiesBetweenStories;
+          scene.addAll(t.done);
+        }
         _refillOrders();
         return Delivered(item, completed: t);
       }
@@ -335,23 +376,28 @@ class ForestGame {
     return const Rejected('요정이 지금은 필요 없대요');
   }
 
-  void _refillOrders({String? exclude}) {
-    while (orders.length < activeOrderSlots) {
-      final taken = {for (final o in orders) o.template.id, ?exclude};
-      final pool = orderTemplates
-          .where(
-            (t) =>
-                !taken.contains(t.id) &&
-                t.chains.every(unlockedGenerators.contains),
-          )
-          .toList();
-      if (pool.isEmpty) return;
-      final scripted = ordersIssued < startOrders.length
-          ? pool.where((t) => t.id == startOrders[ordersIssued]).firstOrNull
-          : null;
-      orders.add(ActiveOrder(scripted ?? pool[_random.nextInt(pool.length)]));
-      ordersIssued++;
+  /// 비어 있으면 다음 주문을 받는다: 스토리 주문 1개 → 일상 주문 [dailiesBetweenStories]개 → 다음 스토리.
+  /// 막을 닫는 해금 전에는 다음 막 스토리가 나오지 않아 일상 주문이 이어진다.
+  void _refillOrders() {
+    if (orders.isNotEmpty) return;
+    final story = nextStory;
+    if (story != null && dailyLeft == 0 && story.act <= act) {
+      orders.add(ActiveOrder(story));
+      return;
     }
+    final daily = _pickDaily();
+    if (daily == null) return;
+    orders.add(ActiveOrder(daily));
+    if (dailyLeft > 0) dailyLeft--;
+  }
+
+  OrderTemplate? _pickDaily({String? exclude}) {
+    final pool = dailyOrders
+        .where(
+          (t) => t.id != exclude && t.chains.every(unlockedGenerators.contains),
+        )
+        .toList();
+    return pool.isEmpty ? null : pool[_random.nextInt(pool.length)];
   }
 
   // ── 판매 · 장애물 · 해금 ───────────────────────────────
@@ -373,6 +419,10 @@ class ForestGame {
   String? unlockBlocker(Chain chain) {
     final spec = generators[chain]!;
     if (unlockedGenerators.contains(chain)) return '이미 열렸어요';
+    if (generators[chain]!.leafCost > 0 &&
+        storyDone < (chain == Chain.flower ? 1 : 2) * storiesPerAct) {
+      return '아직 이야기가 거기까지 오지 않았어요';
+    }
     if (leaves < spec.leafCost) return '나뭇잎이 ${spec.leafCost}개 필요해요';
     if (_logsOnBoard() < spec.logCost) {
       return '보드에 통나무가 ${spec.logCost}개 필요해요';
@@ -398,21 +448,38 @@ class ForestGame {
     final pos = _nearestEmpty(fairyPos)!;
     _cells[pos] = GeneratorPiece(chain);
     unlockedGenerators.add(chain);
+    scene.addAll(unlockScenes[chain] ?? const []);
+    // 손대지 않은 일상 주문이 걸려 있고 다음 막 스토리가 기다리면 바로 바꿔 준다.
+    final current = orders.firstOrNull;
+    if (current != null &&
+        !current.template.isStory &&
+        current.delivered.every((d) => d == 0) &&
+        dailyLeft == 0) {
+      orders.clear();
+    }
     _refillOrders();
     return pos;
   }
 
-  /// 주문 하나를 버리고 다른 주문을 받는다 (막혔을 때용). 대신할 주문이 없으면 그대로.
-  void skipOrder(int index) {
-    if (index < 0 || index >= orders.length) return;
-    final old = orders.removeAt(index);
-    _refillOrders(exclude: old.template.id);
-    if (orders.length < activeOrderSlots) orders.insert(index, old);
+  /// 일상 주문을 다른 일상 주문으로 바꾼다. 스토리 주문은 바꿀 수 없다.
+  void skipOrder() {
+    final current = orders.firstOrNull;
+    if (current == null || current.template.isStory) return;
+    final next = _pickDaily(exclude: current.template.id);
+    if (next == null) return;
+    orders
+      ..clear()
+      ..add(ActiveOrder(next));
+  }
+
+  /// 말풍선을 탭해 대사 하나를 넘긴다.
+  void advanceScene() {
+    if (scene.isNotEmpty) scene.removeAt(0);
   }
 
   // ── 저장 ──────────────────────────────────────────────
 
-  static const int schema = 3;
+  static const int schema = 4;
 
   Map<String, Object?> toJson() => {
     'schema': schema,
@@ -422,7 +489,14 @@ class ForestGame {
     'stone': stone,
     'coins': coins,
     'mergeCount': mergeCount,
-    'ordersIssued': ordersIssued,
+    'storyDone': storyDone,
+    'dailyLeft': dailyLeft,
+    'scene': [
+      for (final l in scene) [l.speaker.name, l.text],
+    ],
+    'freed': [
+      for (final p in freed) [p.col, p.row],
+    ],
     'generators': [for (final c in unlockedGenerators) c.name],
     'goal': [for (final (c, l) in goalDelivered) '${c.name}:$l'],
     'orders': [
@@ -466,7 +540,16 @@ class ForestGame {
             ..stone = json['stone']! as int
             ..coins = json['coins']! as int
             ..mergeCount = json['mergeCount']! as int
-            ..ordersIssued = json['ordersIssued']! as int;
+            ..storyDone = json['storyDone']! as int
+            ..dailyLeft = json['dailyLeft']! as int;
+      for (final l in json['scene']! as List) {
+        final [sp, text] = l as List;
+        g.scene.add(Line(Speaker.values.byName(sp as String), text as String));
+      }
+      for (final f in json['freed']! as List) {
+        final [col, row] = f as List;
+        g.freed.add((col: col as int, row: row as int));
+      }
       for (final c in json['generators']! as List) {
         g.unlockedGenerators.add(Chain.values.byName(c as String));
       }

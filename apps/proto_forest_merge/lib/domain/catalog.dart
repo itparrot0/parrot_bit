@@ -4,6 +4,10 @@
 /// 플레이해 보고 여기서만 고친다.
 library;
 
+import 'story.dart';
+
+export 'story.dart';
+
 /// 머지 체인 (생성기 하나당 체인 하나).
 enum Chain { wood, flower, stone }
 
@@ -94,6 +98,10 @@ class OrderTemplate {
     this.leaves = 0,
     this.stone = 0,
     this.energy = 0,
+    this.act = 0,
+    this.speaker = Speaker.fairy,
+    this.request,
+    this.done = const [],
   });
 
   final String id;
@@ -103,45 +111,30 @@ class OrderTemplate {
   final int stone;
   final int energy;
 
+  /// 스토리 주문이면 몇 막인가 (일상 주문은 0).
+  final int act;
+
+  /// 요청하는 인물과 요청 대사 (스토리 주문).
+  final Speaker speaker;
+  final String? request;
+
+  /// 납품을 마치면 나오는 대사.
+  final List<Line> done;
+
+  bool get isStory => act > 0;
+
   Set<Chain> get chains => {for (final n in needs) n.chain};
 }
 
-/// 주문 목록. 앞 다섯 개는 기획 문서 예시, 나머지는 초반이 막히지 않게 더한 것.
-/// 필요한 생성기가 모두 열려 있는 주문만 나온다.
-const List<OrderTemplate> orderTemplates = [
+/// 일상 주문: 스토리 주문 사이사이에 무작위로 나와 자원을 모으게 한다 (↻로 바꿀 수 있다).
+/// 필요한 생성기가 모두 열려 있는 주문만 나온다. 스토리 주문은 `story.dart`.
+const List<OrderTemplate> dailyOrders = [
   OrderTemplate(
     id: 'firewood',
     title: '장작이 필요해',
     needs: [OrderNeed(Chain.wood, 2, 2)],
     leaves: 5,
   ),
-  OrderTemplate(
-    id: 'flower_deco',
-    title: '꽃 장식',
-    needs: [OrderNeed(Chain.flower, 4, 1)],
-    leaves: 10,
-  ),
-  OrderTemplate(
-    id: 'bridge',
-    title: '다리 수리',
-    needs: [OrderNeed(Chain.wood, 4, 1), OrderNeed(Chain.stone, 3, 1)],
-    leaves: 15,
-    stone: 5,
-  ),
-  OrderTemplate(
-    id: 'fairy_garden',
-    title: '요정의 정원',
-    needs: [OrderNeed(Chain.flower, 5, 1), OrderNeed(Chain.wood, 3, 2)],
-    leaves: 25,
-    energy: 10,
-  ),
-  OrderTemplate(
-    id: 'shrine',
-    title: '성소 기초',
-    needs: [OrderNeed(Chain.stone, 5, 2)],
-    stone: 20,
-  ),
-  // ── 초반 보조 주문 ──
   OrderTemplate(
     id: 'twigs',
     title: '불쏘시개',
@@ -189,13 +182,7 @@ const List<OrderTemplate> orderTemplates = [
   ),
 ];
 
-/// 처음 요청하는 주문 순서 (쉬운 것부터). 다 끝나면 열린 체인에서 무작위.
-const List<String> startOrders = ['twigs', 'firewood', 'one_log'];
-
-OrderTemplate orderById(String id) =>
-    orderTemplates.firstWhere((t) => t.id == id);
-
-/// 목표 아이템 "축복받은 광석" 재료: 요정에게 둘 다 바치면 완성.
+/// 목표 아이템 "축복받은 광석"(첫 융합) 재료: 3막 끝에 공개, 요정에게 둘 다 바치면 완성.
 const List<(Chain, int)> goalParts = [
   (Chain.stone, maxLevel),
   (Chain.flower, maxLevel),

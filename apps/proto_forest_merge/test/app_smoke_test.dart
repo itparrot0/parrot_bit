@@ -21,7 +21,7 @@ void main() {
       ),
     );
     await tester.pump();
-    expect(find.text('“불쏘시개”'), findsOneWidget);
+    expect(find.text('📜 1-1 불씨를 살려줘'), findsOneWidget);
 
     final before = game.cells.values.whereType<ItemPiece>().length;
     await tester.tap(find.text('탭'));

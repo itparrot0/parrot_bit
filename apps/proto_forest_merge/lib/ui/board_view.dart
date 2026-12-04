@@ -16,6 +16,9 @@ abstract final class BoardArt {
 
   /// 보드 위 동굴 그림 영역 (요정의 요청·용광로 예고를 띄우는 자리).
   static const Rect cave = Rect.fromLTRB(0, 0, 937, 548);
+
+  /// 이음돌 자리 (동굴 입구 아래쪽 가운데). 풀린 칸의 빛줄기가 여기로 모인다.
+  static const Offset ieumdol = Offset(468, 414);
 }
 
 /// 화면 크기에 맞춘 보드 좌표 계산.
@@ -77,7 +80,8 @@ class BoardView extends StatelessWidget {
   final ForestGame game;
 
   /// 꽃 핀 흙을 깔 중심 (요정 위치, 요정을 끌고 있으면 손가락 아래 칸).
-  final Pos auraCenter;
+  /// 요정의 힘이 돌아오기 전(꽃밭 해금 전)에는 null.
+  final Pos? auraCenter;
   final Pos? dragFrom;
 
   /// 조각이 날아오는 중이라 비워 둘 칸.
@@ -98,13 +102,20 @@ class BoardView extends StatelessWidget {
       child: LayoutBuilder(
         builder: (context, c) {
           final geo = BoardGeometry(c.biggest);
-          final aura = {
-            for (var dc = -1; dc <= 1; dc++)
-              for (var dr = -1; dr <= 1; dr++)
-                if (dc != 0 || dr != 0)
-                  (col: auraCenter.col + dc, row: auraCenter.row + dr),
-          };
+          final center = auraCenter;
+          final aura = center == null
+              ? const <Pos>{}
+              : {
+                  for (var dc = -1; dc <= 1; dc++)
+                    for (var dr = -1; dr <= 1; dr++)
+                      if (dc != 0 || dr != 0)
+                        (col: center.col + dc, row: center.row + dr),
+                };
           final inset = geo.cellW * 0.035;
+          final cells = [
+            for (var row = 0; row < boardRows; row++)
+              for (var col = 0; col < boardColumns; col++) (col: col, row: row),
+          ];
           return Stack(
             clipBehavior: Clip.none,
             children: [
@@ -117,9 +128,19 @@ class BoardView extends StatelessWidget {
               ),
               if (cave != null)
                 Positioned.fromRect(rect: geo.cave, child: cave!),
-              for (var row = 0; row < boardRows; row++)
-                for (var col = 0; col < boardColumns; col++)
-                  _cell(geo, (col: col, row: row), aura, inset),
+              for (final p in cells) _soil(geo, p, aura, inset),
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: CustomPaint(
+                    painter: _LightLines(
+                      geo: geo,
+                      freed: game.freed,
+                      lit: game.won,
+                    ),
+                  ),
+                ),
+              ),
+              for (final p in cells) _cell(geo, p, inset),
             ],
           );
         },
@@ -127,25 +148,31 @@ class BoardView extends StatelessWidget {
     );
   }
 
-  Widget _cell(BoardGeometry geo, Pos p, Set<Pos> aura, double inset) {
+  Widget _soil(BoardGeometry geo, Pos p, Set<Pos> aura, double inset) {
+    final flowered = aura.contains(p);
+    return Positioned.fromRect(
+      rect: geo.cellRect(p).deflate(inset),
+      child: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 220),
+        child: Image.asset(
+          flowered ? BoardArt.soilFlower : BoardArt.soilPlain,
+          key: ValueKey(flowered),
+          fit: BoxFit.fill,
+          filterQuality: FilterQuality.medium,
+        ),
+      ),
+    );
+  }
+
+  Widget _cell(BoardGeometry geo, Pos p, double inset) {
     final rect = geo.cellRect(p).deflate(inset);
     final piece = game.at(p);
-    final flowered = aura.contains(p);
     final isHover = hover == p && dragFrom != p;
     return Positioned.fromRect(
       rect: rect,
       child: Stack(
         fit: StackFit.expand,
         children: [
-          AnimatedSwitcher(
-            duration: const Duration(milliseconds: 220),
-            child: Image.asset(
-              flowered ? BoardArt.soilFlower : BoardArt.soilPlain,
-              key: ValueKey(flowered),
-              fit: BoxFit.fill,
-              filterQuality: FilterQuality.medium,
-            ),
-          ),
           if (piece != null)
             Opacity(
               opacity: hidden.contains(p)
@@ -162,6 +189,8 @@ class BoardView extends StatelessWidget {
                 ),
               ),
             ),
+          if (popPos == p)
+            _Sparkle(key: ValueKey('spark$popTick'), size: rect.width),
           if (isHover || selected == p)
             DecoratedBox(
               decoration: BoxDecoration(
@@ -197,4 +226,89 @@ class _Pop extends StatelessWidget {
       child: child,
     );
   }
+}
+
+/// 여행자 곁의 빛 정령이 머지한 자리를 감싸는 연출 (연결의 힘).
+class _Sparkle extends StatelessWidget {
+  const _Sparkle({super.key, required this.size});
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return IgnorePointer(
+      child: TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0, end: 1),
+        duration: const Duration(milliseconds: 650),
+        builder: (context, t, _) => Opacity(
+          opacity: (1 - t).clamp(0, 1),
+          child: Container(
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              boxShadow: [
+                BoxShadow(
+                  color: const Color(0xFFFFF1A8).withValues(alpha: 0.8),
+                  blurRadius: size * (0.2 + 0.5 * t),
+                  spreadRadius: size * 0.15 * t,
+                ),
+              ],
+            ),
+            alignment: Alignment.topRight,
+            child: Transform.translate(
+              offset: Offset(0, -size * 0.25 * t),
+              child: Text('✨', style: TextStyle(fontSize: size * 0.3)),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 풀린 칸(다시 이어진 연결)에서 이음돌로 뻗는 희미한 빛줄기.
+/// 각 칸은 자기보다 이음돌에 가까운 풀린 칸(없으면 이음돌) 중 가장 가까운 곳과 이어져,
+/// 칸이 늘수록 이음돌로 모이는 나무 모양이 된다.
+class _LightLines extends CustomPainter {
+  _LightLines({required this.geo, required this.freed, required this.lit});
+
+  final BoardGeometry geo;
+  final Set<Pos> freed;
+  final bool lit;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (freed.isEmpty) return;
+    final stone = BoardArt.ieumdol * geo.scale;
+    final points = {for (final p in freed) p: geo.cellRect(p).center};
+    final glow = Paint()
+      ..color = const Color(0xFFFFF1A8).withValues(alpha: lit ? 0.55 : 0.3)
+      ..strokeWidth = geo.cellW * 0.16
+      ..strokeCap = StrokeCap.round
+      ..maskFilter = MaskFilter.blur(BlurStyle.normal, geo.cellW * 0.08);
+    final core = Paint()
+      ..color = const Color(0xFFFFF8D0).withValues(alpha: lit ? 0.95 : 0.6)
+      ..strokeWidth = geo.cellW * 0.035
+      ..strokeCap = StrokeCap.round;
+    for (final a in points.values) {
+      final da = (a - stone).distance;
+      var target = stone;
+      var best = da;
+      for (final b in points.values) {
+        if ((b - stone).distance >= da) continue;
+        final d = (a - b).distance;
+        if (d < best) {
+          best = d;
+          target = b;
+        }
+      }
+      canvas.drawLine(a, target, glow);
+      canvas.drawLine(a, target, core);
+      canvas.drawCircle(a, geo.cellW * 0.06, core);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_LightLines old) =>
+      old.freed.length != freed.length ||
+      old.lit != lit ||
+      old.geo.size != geo.size;
 }

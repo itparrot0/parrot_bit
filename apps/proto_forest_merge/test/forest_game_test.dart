@@ -40,16 +40,13 @@ void main() {
       expect(g.energy, maxEnergy);
     });
 
-    test('요정은 주문을 하나씩 요청하고, 처음 세 개는 정해진 순서', () {
+    test('첫 부탁은 1막 첫 스토리 주문, 꽃 핀 흙은 아직 꺼져 있다', () {
       final g = newGame();
-      expect(g.orders, hasLength(1));
-      final seen = <String>[];
-      for (var i = 0; i < startOrders.length; i++) {
-        seen.add(g.orders.single.template.id);
-        g.skipOrder(0);
-      }
-      expect(seen, startOrders);
-      expect(g.orders.single.template.chains, {Chain.wood});
+      expect(g.orders.single.template.id, 's1_1');
+      expect(g.act, 1);
+      expect(g.auraActive, isFalse);
+      expect(g.fairyAura, isEmpty);
+      expect(g.goalRevealed, isFalse);
     });
   });
 
@@ -128,6 +125,7 @@ void main() {
     test('요정 주변 8칸에서 합치면 확률적으로 한 단계 더 올라간다', () {
       // 생성 2번 (0.99 → 1단계), 머지 1번 (0.01 → 보너스)
       final g = newGame(rolls: [0.99, 0.99, 0.01]);
+      g.unlockedGenerators.add(Chain.flower); // 꽃밭이 깨어나면 요정의 힘이 돌아온다
       clearItems(g);
       final f = g.fairyPos;
       final near = (col: f.col - 1, row: f.row - 1);
@@ -142,6 +140,7 @@ void main() {
 
     test('요정 주변이 아니면 보너스 없음', () {
       final g = newGame(rolls: [0.99, 0.99, 0.01]);
+      g.unlockedGenerators.add(Chain.flower);
       clearItems(g);
       const far = (col: 0, row: 6);
       expect(g.fairyAura, isNot(contains(far)));
@@ -184,6 +183,7 @@ void main() {
       expect(g.drop((col: 2, row: 3), (col: 1, row: 5)), isA<Swapped>());
       expect(g.fairyPos, (col: 1, row: 5));
       // 주변 8칸도 따라 움직인다 (보드 가장자리에서는 줄어든다)
+      g.unlockedGenerators.add(Chain.flower);
       g.drop((col: 1, row: 5), (col: 0, row: 6));
       expect(g.fairyAura, hasLength(5));
     });
@@ -220,8 +220,15 @@ void main() {
       expect(g.at(branch), const ItemPiece(Chain.wood, 1));
     });
 
-    test('순수한 원석 + 요정의 화관을 바치면 축복받은 광석 완성', () {
+    test('첫 융합은 3막 끝에 공개되기 전엔 받지 않는다', () {
       final json = newGame().toJson();
+      (json['cells']! as List).add(<Object>[1, 4, 'i:stone:7']);
+      final g = ForestGame.fromJson(json)!;
+      expect(g.drop((col: 1, row: 4), g.fairyPos), isA<Rejected>());
+    });
+
+    test('순수한 원석 + 요정의 화관을 바치면 첫 융합(축복받은 광석) 완성', () {
+      final json = newGame().toJson()..['storyDone'] = storyOrders.length;
       (json['cells']! as List).addAll(<List<Object>>[
         [1, 4, 'i:stone:7'],
         [1, 3, 'i:flower:7'],
@@ -235,22 +242,29 @@ void main() {
       expect(g.won, isFalse);
       g.drop((col: 1, row: 3), g.fairyPos);
       expect(g.won, isTrue);
+      expect(g.scene.map((l) => l.speaker), contains(Speaker.dwarf));
     });
   });
 
   group('해금', () {
     test('꽃밭은 나뭇잎 20, 열리면 요정 근처에 놓이고 꽃 주문이 섞일 수 있다', () {
-      final g = newGame();
-      expect(g.unlockBlocker(Chain.flower), isNotNull);
-      g.leaves = 20;
+      final g = newGame()..leaves = 20;
+      expect(g.unlockBlocker(Chain.flower), contains('이야기'));
+      g.storyDone = storiesPerAct; // 1막 스토리 3개를 마쳤다
       final pos = g.unlockGenerator(Chain.flower)!;
       expect(g.at(pos), isA<GeneratorPiece>());
       expect(g.leaves, 0);
       expect(g.unlockedGenerators, contains(Chain.flower));
+      expect(g.act, 2);
+      expect(g.auraActive, isTrue);
+      expect(g.scene, isNotEmpty);
     });
 
     test('이끼 낀 바위는 나뭇잎 60 + 보드의 통나무 1개, 열리면 용광로 예고', () {
-      final json = newGame().toJson()..['leaves'] = 60;
+      final json = newGame().toJson()
+        ..['leaves'] = 60
+        ..['storyDone'] = 2 * storiesPerAct
+        ..['generators'] = ['wood', 'flower'];
       final g = ForestGame.fromJson(json)!;
       expect(g.unlockBlocker(Chain.stone), contains('통나무'));
       final json2 = g.toJson();
@@ -260,6 +274,7 @@ void main() {
       expect(h.furnaceTeased, isFalse);
       h.unlockGenerator(Chain.stone);
       expect(h.furnaceTeased, isTrue);
+      expect(h.act, 3);
       expect(h.leaves, 0);
       expect(h.cells.values, isNot(contains(const ItemPiece(Chain.wood, 3))));
     });
@@ -284,6 +299,85 @@ void main() {
       );
       g.tick(t0.add(const Duration(hours: 3)));
       expect(g.energy, maxEnergy);
+    });
+  });
+
+  group('이야기 흐름', () {
+    ItemPiece need(ForestGame g, int i) {
+      final n = g.orders.single.template.needs[i];
+      return ItemPiece(n.chain, n.level);
+    }
+
+    /// 지금 주문을 아이템을 직접 놓아 채운다.
+    void fulfil(ForestGame g) {
+      final t = g.orders.single.template;
+      for (var i = 0; i < t.needs.length; i++) {
+        for (var k = 0; k < t.needs[i].count; k++) {
+          final json = g.toJson();
+          final item = need(g, i);
+          (json['cells']! as List).add(<Object>[
+            2,
+            4,
+            'i:${item.chain.name}:${item.level}',
+          ]);
+          final h = ForestGame.fromJson(json, random: FixedRandom([0.99]))!;
+          h.drop((col: 2, row: 4), h.fairyPos);
+          g
+            ..orders.clear()
+            ..orders.addAll(h.orders)
+            ..scene.addAll(h.scene.skip(g.scene.length))
+            ..leaves = h.leaves
+            ..stone = h.stone
+            ..energy = h.energy
+            ..storyDone = h.storyDone
+            ..dailyLeft = h.dailyLeft;
+        }
+      }
+    }
+
+    test('스토리 주문 1개 → 일상 주문 2개 → 다음 스토리, 일상만 ↻ 가능', () {
+      final g = newGame();
+      expect(g.orders.single.template.id, 's1_1');
+      g.skipOrder();
+      expect(g.orders.single.template.id, 's1_1'); // 스토리는 바꿀 수 없다
+      fulfil(g);
+      expect(g.storyDone, 1);
+      expect(g.scene.first.text, contains('따뜻해'));
+      expect(g.orders.single.template.isStory, isFalse);
+      fulfil(g);
+      expect(g.orders.single.template.isStory, isFalse);
+      fulfil(g);
+      expect(g.orders.single.template.id, 's1_2');
+    });
+
+    test('막의 스토리를 다 마치면 해금 전까지 일상 주문만 나온다', () {
+      final json = newGame().toJson()
+        ..['storyDone'] = storiesPerAct
+        ..['orders'] = <Object>[];
+      final g = ForestGame.fromJson(json)!;
+      expect(g.actComplete, isTrue);
+      expect(g.orders.single.template.isStory, isFalse);
+      g.leaves = 20;
+      g.unlockGenerator(Chain.flower);
+      // 손대지 않은 일상 주문은 다음 막 첫 스토리로 바로 바뀐다
+      expect(g.orders.single.template.id, 's2_1');
+    });
+
+    test('대사는 탭으로 하나씩 넘어간다', () {
+      final g = newGame()
+        ..scene.addAll(const [
+          Line(Speaker.fairy, 'a'),
+          Line(Speaker.dwarf, 'b'),
+        ]);
+      g.advanceScene();
+      expect(g.scene.single.text, 'b');
+    });
+
+    test('풀린 칸은 기록된다 (이음돌로 빛줄기)', () {
+      final g = newGame();
+      g.drop((col: 1, row: 5), (col: 0, row: 7));
+      expect(g.freed, {(col: 0, row: 7)});
+      expect(ForestGame.fromJson(g.toJson())!.freed, g.freed);
     });
   });
 

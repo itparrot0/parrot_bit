@@ -205,7 +205,11 @@ class _GameScreenState extends State<GameScreen> {
             : ' · 최고 단계';
         _say('${itemName(chain, level)} ($level단계)$next');
       case FairyPiece():
-        _say('요정: 주문 아이템을 나한테 끌어다 줘! 내 주변 8칸에서 합치면 가끔 한 단계 더 올려줄게 ✨');
+        _say(
+          g.auraActive
+              ? '요정: 부탁한 건 나한테 끌어다 줘! 내 곁 꽃 핀 흙에서 합치면 가끔 한 단계 더 올려줄게 ✨'
+              : '요정: 부탁한 건 나한테 끌어다 줘! 나는 어디로든 옮길 수 있어',
+        );
       case null:
         setState(() => _selected = null);
     }
@@ -301,14 +305,13 @@ class _GameScreenState extends State<GameScreen> {
       case Delivered(:final item, :final completed, :final toGoal):
         _fly(drag.piece, start, _cellCenter(to!), endScale: 0.2);
         if (toGoal) {
-          _say(g.won ? '🔮 축복받은 광석 완성!' : '${item.name}을(를) 바쳤어요 (목표 재료)');
+          _say(g.won ? '🔮 첫 융합 완성!' : '${item.name}을(를) 바쳤어요 (첫 융합 재료)');
         } else if (completed != null) {
           _say('주문 완료: ${completed.title} ${_rewardText(completed)}');
         } else {
           _say('${item.name} 건넸어요');
         }
         _changed();
-        if (g.won) _showWin();
     }
     setState(() => _drag = null);
   }
@@ -356,9 +359,7 @@ class _GameScreenState extends State<GameScreen> {
     final pos = g.unlockGenerator(chain)!;
     _pop(pos);
     _say(
-      chain == Chain.stone
-          ? '이끼 낀 바위가 열렸어요! 동굴에 드워프가 나타났어요 ⛏️'
-          : '${generators[chain]!.name}이(가) 열렸어요!',
+      '${generators[chain]!.name}이(가) 깨어났어요 · ${g.act}막 ${actTitles[g.act - 1]}',
     );
     _changed();
   }
@@ -367,9 +368,10 @@ class _GameScreenState extends State<GameScreen> {
     showDialog<void>(
       context: context,
       builder: (c) => AlertDialog(
-        title: const Text('🔮 축복받은 광석 완성!'),
+        title: const Text('🔮 첫 융합: 축복받은 광석'),
         content: Text(
-          '숲 테마 목표를 달성했어요. 드워프가 용광로 문을 열어줄 거예요.\n\n'
+          '숲의 이음돌이 다시 빛나요. 드워프가 용광로에 불을 붙였어요.\n'
+          '다음 이야기: 용광로\n\n'
           '(프로토타입은 여기까지예요. 머지 ${_game!.mergeCount}번)',
         ),
         actions: [
@@ -406,10 +408,11 @@ class _GameScreenState extends State<GameScreen> {
           '• 생성기를 탭하면 에너지 1로 아이템이 나와요\n'
           '• 같은 아이템 2개를 겹치면 다음 단계\n'
           '• 요정은 어디로든 끌어서 옮길 수 있어요\n'
-          '• 요정 주변 꽃 핀 흙 8칸에서 합치면 10% 확률로 한 단계 더\n'
-          '• 동굴 앞 요정이 부탁을 하나씩 해요. 아이템은 보드 위 요정에게 끌어다 놓아요\n'
-          '• 묶인 칸은 같은 아이템을 겹쳐 머지하면 열려요. 열린 칸과 맞닿은 칸부터\n'
-          '• 목표: 순수한 원석 + 요정의 화관을 요정에게 바치기',
+          '• 동굴 앞 요정이 부탁을 하나씩 해요 (📜 이야기 부탁 → 일상 부탁 2개 → 다음 이야기). 아이템은 보드 위 요정에게 끌어다 놓아요\n'
+          '• 묶인 칸은 끊어진 연결이에요. 같은 아이템을 겹쳐 머지하면 풀리고 이음돌까지 빛줄기가 이어져요\n'
+          '• 막의 이야기 부탁 3개를 마치면 생성기를 깨울 수 있어요 (1막 끝 꽃밭, 2막 끝 이끼 낀 바위)\n'
+          '• 꽃밭이 깨어나면 요정 곁 8칸이 꽃 핀 흙이 되고, 거기서 합치면 10% 확률로 한 단계 더\n'
+          '• 3막 끝에 첫 융합(축복받은 광석)이 공개돼요',
         ),
         actions: [
           TextButton(
@@ -443,10 +446,11 @@ class _GameScreenState extends State<GameScreen> {
     final drag = _drag;
     final hover = drag == null ? null : _posAtGlobal(drag.global);
     final hoverOk = drag != null && hover != null && _dropWorks(g, drag, hover);
-    final auraCenter =
-        drag?.piece is FairyPiece &&
-            hover != null &&
-            g.at(hover) is! LockedPiece
+    final auraCenter = !g.auraActive
+        ? null
+        : drag?.piece is FairyPiece &&
+              hover != null &&
+              g.at(hover) is! LockedPiece
         ? hover
         : g.fairyPos;
 
@@ -588,8 +592,13 @@ class _GameScreenState extends State<GameScreen> {
           chip('🍃', '${g.leaves}'),
           if (g.furnaceTeased || g.stone > 0) chip('🪨', '${g.stone}'),
           chip('🪙', '${g.coins}'),
-          const Spacer(),
-          _goalChip(g),
+          const SizedBox(width: 4),
+          Expanded(
+            child: Align(
+              alignment: Alignment.centerRight,
+              child: _progressChip(g),
+            ),
+          ),
           IconButton(
             onPressed: _menu,
             icon: const Icon(Icons.menu),
@@ -600,118 +609,197 @@ class _GameScreenState extends State<GameScreen> {
     );
   }
 
-  /// 동굴 앞: 요정이 말풍선으로 주문을 하나 요청한다. 바위 생성기가 열리면 드워프도 나온다.
+  /// 동굴 앞: 요정(3막부터 드워프도)이 말풍선으로 대사를 하고 부탁을 하나씩 한다.
+  /// 가운데에는 숲의 이음돌. 2막 끝에 바위 아래에서 드러나고, 첫 융합을 바치면 다시 빛난다.
   Widget _cave(ForestGame g) {
     return LayoutBuilder(
       builder: (context, c) {
-        final w = c.maxWidth;
+        final w = c.maxWidth, h = c.maxHeight;
+        final line = g.scene.firstOrNull;
         final order = g.orders.firstOrNull;
+        final speaker =
+            line?.speaker ??
+            (order?.template.isStory == true
+                ? order!.template.speaker
+                : Speaker.fairy);
         return Stack(
           clipBehavior: Clip.none,
           children: [
-            // 말풍선 (동굴 아치 위)
+            if (g.furnaceTeased)
+              Positioned(
+                left: w * 0.5 - w * 0.07,
+                top: h * 0.66,
+                child: _ieumdol(w * 0.14, lit: g.won),
+              ),
             Positioned(
-              left: w * 0.17,
-              right: w * 0.17,
-              top: w * 0.035,
-              child: _bubble(g, order, w),
-            ),
-            // 요정 (동굴 입구 왼쪽)
-            Positioned(
-              left: w * 0.3,
-              top: c.maxHeight * 0.66,
-              child: _wiggle(Text('🧚', style: TextStyle(fontSize: w * 0.1))),
+              left: w * 0.27,
+              top: h * 0.64,
+              child: _wiggle(
+                Text('🧚', style: TextStyle(fontSize: w * 0.1)),
+                active: speaker == Speaker.fairy,
+              ),
             ),
             if (g.furnaceTeased)
               Positioned(
-                right: w * 0.24,
-                top: c.maxHeight * 0.62,
-                child: Column(
-                  children: [
-                    Text('🧔⛏️', style: TextStyle(fontSize: w * 0.065)),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Colors.black.withValues(alpha: 0.65),
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: Text(
-                        g.won ? '용광로 열림!' : '🔒 용광로',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: w * 0.026,
-                        ),
-                      ),
-                    ),
-                  ],
+                right: w * 0.25,
+                top: h * 0.62,
+                child: _wiggle(
+                  Text('🧔', style: TextStyle(fontSize: w * 0.095)),
+                  active: speaker == Speaker.dwarf,
                 ),
               ),
+            Positioned(
+              left: w * 0.12,
+              right: w * 0.12,
+              top: w * 0.03,
+              child: GestureDetector(
+                onTap: line == null
+                    ? null
+                    : () {
+                        g.advanceScene();
+                        _changed();
+                        if (g.scene.isEmpty && g.won) _showWin();
+                      },
+                child: _bubble(g, line, order, w),
+              ),
+            ),
           ],
         );
       },
     );
   }
 
-  Widget _wiggle(Widget child) => TweenAnimationBuilder<double>(
-    key: ValueKey(_game?.ordersIssued),
-    tween: Tween(begin: -10, end: 0),
-    duration: const Duration(milliseconds: 700),
-    curve: Curves.elasticOut,
-    builder: (context, dy, child) =>
-        Transform.translate(offset: Offset(0, dy), child: child),
-    child: child,
+  /// 이음돌 (가칭): 빛을 잃은 고대의 돌.
+  Widget _ieumdol(double size, {required bool lit}) => Container(
+    width: size,
+    height: size * 0.8,
+    alignment: Alignment.center,
+    decoration: BoxDecoration(
+      color: const Color(0xFF6E7570),
+      borderRadius: BorderRadius.vertical(
+        top: Radius.circular(size * 0.5),
+        bottom: Radius.circular(size * 0.12),
+      ),
+      border: Border.all(color: const Color(0xFF3E4440), width: 2),
+      boxShadow: [
+        BoxShadow(
+          color: (lit ? const Color(0xFFFFF1A8) : const Color(0xFF9FD8FF))
+              .withValues(alpha: lit ? 0.95 : 0.35),
+          blurRadius: lit ? size * 0.8 : size * 0.25,
+          spreadRadius: lit ? size * 0.1 : 0,
+        ),
+      ],
+    ),
+    child: Text(
+      '◇',
+      style: TextStyle(
+        fontSize: size * 0.4,
+        color: lit ? const Color(0xFFFFF1A8) : const Color(0xFFB8D6E0),
+        height: 1,
+      ),
+    ),
   );
 
-  Widget _bubble(ForestGame g, ActiveOrder? order, double w) {
-    final text = TextStyle(color: const Color(0xFF3B2A17), fontSize: w * 0.034);
-    final small = text.copyWith(fontSize: w * 0.028);
+  Widget _wiggle(Widget child, {required bool active}) {
+    if (!active) return Opacity(opacity: 0.85, child: child);
+    return TweenAnimationBuilder<double>(
+      key: ValueKey('${_game?.storyDone}-${_game?.scene.length}'),
+      tween: Tween(begin: -10, end: 0),
+      duration: const Duration(milliseconds: 700),
+      curve: Curves.elasticOut,
+      builder: (context, dy, child) =>
+          Transform.translate(offset: Offset(0, dy), child: child),
+      child: child,
+    );
+  }
+
+  Widget _bubble(ForestGame g, Line? line, ActiveOrder? order, double w) {
+    final text = TextStyle(
+      color: const Color(0xFF3B2A17),
+      fontSize: w * 0.034,
+      height: 1.3,
+    );
+    final small = text.copyWith(
+      fontSize: w * 0.028,
+      color: const Color(0xFF7A6148),
+    );
+    Widget who(Speaker s) => speakerName[s]!.isEmpty
+        ? const SizedBox.shrink()
+        : Text(
+            speakerName[s]!,
+            style: small.copyWith(
+              fontWeight: FontWeight.bold,
+              color: s == Speaker.dwarf
+                  ? const Color(0xFF8A4B1F)
+                  : const Color(0xFF9B3F86),
+            ),
+          );
+
     final Widget body;
-    if (g.won) {
-      body = Text(
-        '축복받은 광석이 완성됐어! 고마워 ✨',
-        style: text,
-        textAlign: TextAlign.center,
+    if (line != null) {
+      body = Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          who(line.speaker),
+          Text(
+            line.text,
+            style: line.speaker == Speaker.narrator
+                ? text.copyWith(
+                    fontStyle: FontStyle.italic,
+                    color: const Color(0xFF5A6B4A),
+                  )
+                : text,
+          ),
+          Align(
+            alignment: Alignment.centerRight,
+            child: Text('탭해서 계속 ▶', style: small),
+          ),
+        ],
       );
+    } else if (g.won) {
+      body = Text('숲의 이음돌이 빛나고 있어요. 다음 이야기: 용광로', style: text);
     } else if (order == null) {
-      body = Text('지금은 부탁할 게 없어', style: text, textAlign: TextAlign.center);
+      body = Text('지금은 부탁할 게 없어', style: text);
     } else {
       final t = order.template;
       body = Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
           Row(
             children: [
+              if (t.isStory) who(t.speaker),
+              if (t.isStory) const SizedBox(width: 6),
               Expanded(
                 child: Text(
-                  '“${t.title}”',
+                  t.isStory ? '📜 ${t.act}-${_storyNo(t)} ${t.title}' : t.title,
                   style: text.copyWith(fontWeight: FontWeight.bold),
                 ),
               ),
-              InkWell(
-                onTap: () {
-                  g.skipOrder(0);
-                  _say('요정: 그럼 다른 걸 부탁할게');
-                  _changed();
-                },
-                child: Padding(
-                  padding: const EdgeInsets.all(2),
-                  child: Icon(
-                    Icons.refresh,
-                    size: w * 0.045,
-                    color: const Color(0xFF8D6A3F),
+              if (!t.isStory)
+                InkWell(
+                  onTap: () {
+                    g.skipOrder();
+                    _say('요정: 그럼 다른 걸 부탁할게');
+                    _changed();
+                  },
+                  child: Padding(
+                    padding: const EdgeInsets.all(2),
+                    child: Icon(
+                      Icons.refresh,
+                      size: w * 0.045,
+                      color: const Color(0xFF8D6A3F),
+                    ),
                   ),
                 ),
-              ),
             ],
           ),
+          if (t.request != null) Text(t.request!, style: text),
           SizedBox(height: w * 0.01),
           Wrap(
             spacing: w * 0.025,
             runSpacing: w * 0.008,
-            alignment: WrapAlignment.center,
             children: [
               for (var i = 0; i < t.needs.length; i++)
                 Text(
@@ -719,6 +807,7 @@ class _GameScreenState extends State<GameScreen> {
                   '${itemName(t.needs[i].chain, t.needs[i].level)} '
                   '${order.delivered[i]}/${t.needs[i].count}',
                   style: text.copyWith(
+                    fontWeight: FontWeight.w600,
                     color: order.delivered[i] >= t.needs[i].count
                         ? const Color(0xFF3C8A2E)
                         : null,
@@ -726,17 +815,22 @@ class _GameScreenState extends State<GameScreen> {
                 ),
             ],
           ),
-          SizedBox(height: w * 0.008),
+          SizedBox(height: w * 0.006),
           Text('보상 ${_rewardText(t)} · 보드 위 요정에게 가져다줘', style: small),
         ],
       );
     }
     return Container(
-      padding: EdgeInsets.fromLTRB(w * 0.03, w * 0.02, w * 0.02, w * 0.02),
+      padding: EdgeInsets.fromLTRB(w * 0.03, w * 0.02, w * 0.025, w * 0.02),
       decoration: BoxDecoration(
-        color: const Color(0xFFFFF8E6).withValues(alpha: 0.95),
+        color: const Color(0xFFFFF8E6).withValues(alpha: 0.96),
         borderRadius: BorderRadius.circular(w * 0.03),
-        border: Border.all(color: const Color(0xFF8D6A3F), width: 2),
+        border: Border.all(
+          color: line != null || order?.template.isStory == true
+              ? const Color(0xFFC9963B)
+              : const Color(0xFF8D6A3F),
+          width: 2,
+        ),
         boxShadow: const [
           BoxShadow(color: Colors.black38, blurRadius: 6, offset: Offset(0, 2)),
         ],
@@ -745,19 +839,23 @@ class _GameScreenState extends State<GameScreen> {
     );
   }
 
-  Widget _goalChip(ForestGame g) => Tooltip(
-    message: '목표: 순수한 원석 + 요정의 화관을 요정에게 바치기',
-    triggerMode: TooltipTriggerMode.tap,
-    child: Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        color: const Color(0xFFE9DDF7).withValues(alpha: 0.9),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Text(
-        '🎯 ${[for (final (c, l) in goalParts) '${itemIcon(c, l)}${g.goalDelivered.contains((c, l)) ? '✅' : '⬜'}'].join(' ')}',
-        style: const TextStyle(color: Color(0xFF3B2A17), fontSize: 12),
-      ),
+  static int _storyNo(OrderTemplate t) =>
+      storyOrders.indexOf(t) - (t.act - 1) * storiesPerAct + 1;
+
+  /// 상단 진행 칩: 3막을 마치기 전엔 막 진행도, 그 뒤엔 첫 융합 재료.
+  Widget _progressChip(ForestGame g) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+    decoration: BoxDecoration(
+      color: const Color(0xFFE9DDF7).withValues(alpha: 0.9),
+      borderRadius: BorderRadius.circular(12),
+    ),
+    child: Text(
+      g.goalRevealed
+          ? '첫 융합 ${[for (final (c, l) in goalParts) '${itemIcon(c, l)}${g.goalDelivered.contains((c, l)) ? '✅' : '⬜'}'].join(' ')}'
+          : '${g.act}막 ${actTitles[g.act - 1]} ${g.actProgress}/$storiesPerAct',
+      style: const TextStyle(color: Color(0xFF3B2A17), fontSize: 12),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
     ),
   );
 
@@ -820,8 +918,8 @@ class _GameScreenState extends State<GameScreen> {
             ),
           ),
           const Spacer(),
-          for (final c in [Chain.flower, Chain.stone])
-            if (!g.unlockedGenerators.contains(c)) unlockButton(c),
+          if (g.act == 1 && g.actComplete) unlockButton(Chain.flower),
+          if (g.act == 2 && g.actComplete) unlockButton(Chain.stone),
           if (g.unlockedGenerators.length == Chain.values.length)
             Text(
               '머지 ${g.mergeCount}번',
