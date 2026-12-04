@@ -14,6 +14,7 @@ IT Parrot 모바일 앱 모노레포 (Flutter + Melos + pub workspace).
 | `apps/sleep_log` | 슬립로그 — 캘린더 기반 수면·감정 다이어리 | v1 기능 전부 동작, 암호화 백업·기기 이전 포함, 실기기 확인 단계 |
 | `apps/deep_grove` | Deep Grove — 머지로 숲을 키우고 보드를 넓히는 머지 게임 | v0.1 + 보상형 광고·결제, 실기기 확인 전 |
 | `apps/proto_idle_visit` | 방치형 캐릭터 수집 프로토타입 | 첫 동작판, 플레이 판정 대기 |
+| `apps/proto_forest_merge` | 숲 머지 + 요정 NPC 칸 프로토타입 | 첫 동작판 (2026-12-04) |
 
 ## 구조
 

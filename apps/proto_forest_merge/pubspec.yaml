@@ -1,0 +1,22 @@
+name: proto_forest_merge
+description: 숲 테마 머지 + 요정 NPC 칸 프로토타입. 기획은 docs/prd/proto_forest_merge.md 참고.
+publish_to: none
+version: 0.1.0+1
+resolution: workspace
+
+environment:
+  sdk: ^3.12.2
+
+dependencies:
+  flutter:
+    sdk: flutter
+  core_storage: ^0.1.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/forest/
