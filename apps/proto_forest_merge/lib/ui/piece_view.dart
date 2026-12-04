@@ -4,12 +4,20 @@ import '../domain/forest_game.dart';
 
 /// 칸 위의 조각 하나. 그림은 아직 이모지(임시)다.
 class PieceView extends StatelessWidget {
-  const PieceView({super.key, required this.piece, this.glow = false});
+  const PieceView({
+    super.key,
+    required this.piece,
+    this.glow = false,
+    this.reachable = true,
+  });
 
   final Piece piece;
 
   /// 요정에게 끌고 가는 아이템이 주문에 맞을 때 등.
   final bool glow;
+
+  /// 묶인 칸이 지금 풀 수 있는 자리인가.
+  final bool reachable;
 
   @override
   Widget build(BuildContext context) {
@@ -19,7 +27,7 @@ class PieceView extends StatelessWidget {
         return switch (piece) {
           ItemPiece(:final chain, :final level) => _item(s, chain, level),
           GeneratorPiece(:final spec) => _generator(s, spec),
-          ObstaclePiece(:final kind, :final hp) => _obstacle(s, kind, hp),
+          LockedPiece(:final chain, :final level) => _locked(s, chain, level),
           FairyPiece() => _fairy(s),
         };
       },
@@ -105,43 +113,27 @@ class PieceView extends StatelessWidget {
     ],
   );
 
-  /// 장애물: 남은 내구도를 아래 점으로 보여 준다. 깎일수록 밝아진다.
-  Widget _obstacle(double s, Obstacle kind, int hp) {
-    final max = obstacleHp[kind]!;
-    return Container(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(s * 0.12),
-        color: Colors.black.withValues(alpha: 0.2 + 0.35 * hp / max),
+  /// 묶인 칸: 아이템이 덩굴에 묶여 어둡게 보인다. [reachable]이 아니면 더 어둡다.
+  Widget _locked(double s, Chain chain, int level) => Stack(
+    fit: StackFit.expand,
+    children: [
+      DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(s * 0.12),
+          color: const Color(
+            0xFF1E2A14,
+          ).withValues(alpha: reachable ? 0.45 : 0.7),
+        ),
       ),
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          Opacity(
-            opacity: 0.55 + 0.45 * hp / max,
-            child: _emoji(obstacleIcon[kind]!, s * 0.5),
-          ),
-          Positioned(
-            bottom: s * 0.06,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                for (var i = 0; i < max; i++)
-                  Container(
-                    width: s * 0.09,
-                    height: s * 0.09,
-                    margin: EdgeInsets.symmetric(horizontal: s * 0.012),
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: i < hp ? const Color(0xFFFFE9A8) : Colors.white24,
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ],
+      Opacity(opacity: reachable ? 0.8 : 0.45, child: _item(s, chain, level)),
+      Positioned(left: s * 0.04, top: s * 0.02, child: _emoji('🌿', s * 0.26)),
+      Positioned(
+        right: s * 0.04,
+        top: s * 0.02,
+        child: _emoji(reachable ? '🔓' : '🔒', s * 0.2),
       ),
-    );
-  }
+    ],
+  );
 
   Widget _fairy(double s) => Stack(
     alignment: Alignment.center,

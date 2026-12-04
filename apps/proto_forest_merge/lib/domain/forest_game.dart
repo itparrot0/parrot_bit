@@ -29,12 +29,15 @@ final class GeneratorPiece extends Piece {
   GeneratorSpec get spec => generators[chain]!;
 }
 
-final class ObstaclePiece extends Piece {
-  ObstaclePiece(this.kind, [int? hp]) : hp = hp ?? obstacleHp[kind]!;
-  final Obstacle kind;
+/// 묶인 칸: 아이템이 하나 묶여 있다. 같은 아이템을 겹쳐 머지하면 풀리고
+/// 그 칸에 머지 결과가 남는다. 열린 칸과 상하좌우로 맞닿아 있어야 풀 수 있다.
+final class LockedPiece extends Piece {
+  const LockedPiece(this.chain, this.level);
+  final Chain chain;
+  final int level;
 
-  /// 남은 내구도. 0이 되면 칸이 열린다.
-  int hp;
+  ItemPiece get item => ItemPiece(chain, level);
+  String get name => itemName(chain, level);
 }
 
 /// 요정 NPC. 보드에 하나, 자유롭게 옮길 수 있다.
@@ -89,22 +92,14 @@ final class Swapped extends DropResult {
 }
 
 final class Merged extends DropResult {
-  const Merged(
-    this.result, {
-    required this.fairyBonus,
-    required this.cleared,
-    this.hit,
-  });
+  const Merged(this.result, {required this.fairyBonus, this.unlocked = false});
   final ItemPiece result;
-
-  /// 이 머지로 내구도가 깎인 장애물 칸.
-  final Pos? hit;
 
   /// 요정 주변 보너스로 한 단계 더 올라갔는가.
   final bool fairyBonus;
 
-  /// 이 머지로 열린 장애물 칸 (내구도가 0이 된 것).
-  final List<Pos> cleared;
+  /// 묶인 칸에 겹쳐서 그 칸을 풀었는가.
+  final bool unlocked;
 }
 
 final class Delivered extends DropResult {
@@ -139,7 +134,7 @@ class ForestGame {
   ForestGame({Random? random, DateTime? now})
     : _random = random ?? Random(),
       lastRegen = now ?? DateTime.now() {
-    startObstacles().forEach((p, o) => _cells[p] = ObstaclePiece(o));
+    startLocked().forEach((p, e) => _cells[p] = LockedPiece(e.$1, e.$2));
     _cells[startFairy] = const FairyPiece();
     _cells[startStump] = const GeneratorPiece(Chain.wood);
     for (final p in startBranches) {
@@ -254,17 +249,24 @@ class ForestGame {
 
   bool canDrag(Pos p) {
     final piece = _cells[p];
-    return piece != null && piece is! ObstaclePiece;
+    return piece != null && piece is! LockedPiece;
   }
 
   DropResult drop(Pos from, Pos to) {
     final a = _cells[from];
-    if (a == null || a is ObstaclePiece) return const Rejected();
+    if (a == null || a is LockedPiece) return const Rejected();
     if (!inBoard(to) || from == to) return const Rejected();
     final b = _cells[to];
 
     if (a is ItemPiece && b is FairyPiece) return _deliver(from, a);
-    if (b is ObstaclePiece) return Rejected('${obstacleName[b.kind]}에 막혀 있어요');
+    if (b is LockedPiece) {
+      if (a is! ItemPiece || a != b.item) {
+        return Rejected('${b.name}(${b.level}단계)을 겹쳐야 열려요');
+      }
+      if (!isReachable(to)) return const Rejected('열린 칸과 맞닿은 칸부터 열 수 있어요');
+      if (a.level >= maxLevel) return const Rejected('더 합칠 수 없는 최고 단계예요');
+      return _merge(from, to, a, unlocked: true);
+    }
 
     if (a is ItemPiece && b is ItemPiece && a == b) {
       if (a.level >= maxLevel) return const Rejected('더 합칠 수 없는 최고 단계예요');
@@ -281,7 +283,7 @@ class ForestGame {
     return const Swapped();
   }
 
-  Merged _merge(Pos from, Pos to, ItemPiece a) {
+  Merged _merge(Pos from, Pos to, ItemPiece a, {bool unlocked = false}) {
     var level = a.level + 1;
     var bonus = false;
     if (fairyAura.contains(to) &&
@@ -294,35 +296,18 @@ class ForestGame {
     _cells.remove(from);
     _cells[to] = result;
     mergeCount++;
-    final cleared = <Pos>[];
-    final hit = _damageNeighbor(to);
-    if (hit != null && (_cells[hit]! as ObstaclePiece).hp <= 0) {
-      _cells.remove(hit);
-      cleared.add(hit);
-    }
-    return Merged(result, fairyBonus: bonus, cleared: cleared, hit: hit);
+    return Merged(result, fairyBonus: bonus, unlocked: unlocked);
   }
 
-  /// 맞닿은 장애물 하나의 내구도를 1 깎는다. 깎은 칸 (없으면 null).
-  /// 가장 많이 깎인 것부터 (같으면 위·왼쪽·오른쪽·아래 순).
-  Pos? _damageNeighbor(Pos at) {
-    Pos? best;
-    var bestHp = 1 << 30;
-    for (final n in [
-      (col: at.col, row: at.row - 1),
-      (col: at.col - 1, row: at.row),
-      (col: at.col + 1, row: at.row),
-      (col: at.col, row: at.row + 1),
-    ]) {
-      final o = _cells[n];
-      if (o is ObstaclePiece && o.hp < bestHp) {
-        best = n;
-        bestHp = o.hp;
-      }
-    }
-    if (best != null) (_cells[best]! as ObstaclePiece).hp--;
-    return best;
-  }
+  /// 묶인 칸을 지금 풀 수 있는가: 열린 칸(묶이지 않은 칸)과 상하좌우로 맞닿아 있다.
+  bool isReachable(Pos p) => [
+    (col: p.col, row: p.row - 1),
+    (col: p.col - 1, row: p.row),
+    (col: p.col + 1, row: p.row),
+    (col: p.col, row: p.row + 1),
+  ].any((n) => inBoard(n) && _cells[n] is! LockedPiece);
+
+  int get lockedCount => _cells.values.whereType<LockedPiece>().length;
 
   DropResult _deliver(Pos from, ItemPiece item) {
     final part = (item.chain, item.level);
@@ -380,25 +365,6 @@ class ForestGame {
     return piece.level;
   }
 
-  /// 장애물 걷어내기 비용이 충분한가.
-  bool canClear(Pos p) => switch (_cells[p]) {
-    ObstaclePiece(kind: Obstacle.bush) => leaves >= obstacleClearCost,
-    ObstaclePiece(kind: Obstacle.rock) => stone >= obstacleClearCost,
-    _ => false,
-  };
-
-  bool clearObstacle(Pos p) {
-    final o = _cells[p];
-    if (o is! ObstaclePiece || !canClear(p)) return false;
-    if (o.kind == Obstacle.bush) {
-      leaves -= obstacleClearCost;
-    } else {
-      stone -= obstacleClearCost;
-    }
-    _cells.remove(p);
-    return true;
-  }
-
   int _logsOnBoard() => _cells.values
       .where((p) => p is ItemPiece && p.chain == Chain.wood && p.level == 3)
       .length;
@@ -446,7 +412,7 @@ class ForestGame {
 
   // ── 저장 ──────────────────────────────────────────────
 
-  static const int schema = 2;
+  static const int schema = 3;
 
   Map<String, Object?> toJson() => {
     'schema': schema,
@@ -471,7 +437,7 @@ class ForestGame {
   static String _encode(Piece p) => switch (p) {
     ItemPiece(:final chain, :final level) => 'i:${chain.name}:$level',
     GeneratorPiece(:final chain) => 'g:${chain.name}',
-    ObstaclePiece(:final kind, :final hp) => 'o:${kind.name}:$hp',
+    LockedPiece(:final chain, :final level) => 'l:${chain.name}:$level',
     FairyPiece() => 'f',
   };
 
@@ -480,10 +446,7 @@ class ForestGame {
     return switch (parts[0]) {
       'i' => ItemPiece(Chain.values.byName(parts[1]), int.parse(parts[2])),
       'g' => GeneratorPiece(Chain.values.byName(parts[1])),
-      'o' => ObstaclePiece(
-        Obstacle.values.byName(parts[1]),
-        int.parse(parts[2]),
-      ),
+      'l' => LockedPiece(Chain.values.byName(parts[1]), int.parse(parts[2])),
       'f' => const FairyPiece(),
       _ => throw FormatException('알 수 없는 칸: $s'),
     };

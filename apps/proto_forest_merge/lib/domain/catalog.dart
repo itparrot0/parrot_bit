@@ -76,21 +76,6 @@ const double fairyBonusChance = 0.10;
 const int maxEnergy = 100;
 const Duration energyRegen = Duration(minutes: 2);
 
-/// 장애물은 내구도가 있다. 머지 한 번은 상하좌우로 맞닿은 장애물 **하나**의 내구도를 1 깎는다
-/// (가장 많이 깎인 것부터). 덤불은 나뭇잎으로, 바위는 돌로 한 번에 걷어낼 수도 있다.
-enum Obstacle { bush, rock }
-
-const Map<Obstacle, String> obstacleIcon = {
-  Obstacle.bush: '🌳',
-  Obstacle.rock: '🪨',
-};
-const Map<Obstacle, String> obstacleName = {
-  Obstacle.bush: '덤불',
-  Obstacle.rock: '바위',
-};
-const Map<Obstacle, int> obstacleHp = {Obstacle.bush: 3, Obstacle.rock: 5};
-const int obstacleClearCost = 5;
-
 /// 동시에 받는 주문 수. 동굴 앞 요정이 하나씩 요청한다.
 const int activeOrderSlots = 1;
 
@@ -222,18 +207,26 @@ const int boardRows = 8;
 
 typedef Pos = ({int col, int row});
 
-/// 시작 배치: 장애물 22칸 (위 3줄 + 가장자리 4칸), 위 1줄은 바위.
-Map<Pos, Obstacle> startObstacles() => {
-  for (var col = 0; col < boardColumns; col++)
-    (col: col, row: 0): Obstacle.rock,
-  for (var row = 1; row <= 2; row++)
-    for (var col = 0; col < boardColumns; col++)
-      (col: col, row: row): Obstacle.bush,
-  (col: 0, row: 3): Obstacle.bush,
-  (col: 5, row: 3): Obstacle.bush,
-  (col: 0, row: 7): Obstacle.rock,
-  (col: 5, row: 7): Obstacle.rock,
-};
+/// 시작 배치: 묶인 칸 22개. 칸마다 아이템이 하나 묶여 있고, 같은 아이템을 겹쳐 머지하면 열린다.
+/// 안쪽(아래)은 나무 낮은 단계, 바깥(위)으로 갈수록 높은 단계와 꽃·바위 체인.
+/// 위 3줄 + 가장자리 4칸.
+Map<Pos, (Chain, int)> startLocked() {
+  const w = Chain.wood, f = Chain.flower, s = Chain.stone;
+  const rows = <int, List<(Chain, int)>>{
+    0: [(s, 3), (w, 4), (f, 4), (f, 4), (w, 4), (s, 3)],
+    1: [(w, 3), (f, 3), (s, 2), (s, 2), (f, 3), (w, 3)],
+    2: [(w, 2), (w, 3), (f, 2), (f, 2), (w, 3), (w, 2)],
+  };
+  return {
+    for (final MapEntry(key: row, value: items) in rows.entries)
+      for (var col = 0; col < boardColumns; col++)
+        (col: col, row: row): items[col],
+    (col: 0, row: 3): (w, 2),
+    (col: 5, row: 3): (w, 2),
+    (col: 0, row: 7): (w, 1),
+    (col: 5, row: 7): (w, 1),
+  };
+}
 
 const Pos startFairy = (col: 3, row: 5);
 const Pos startStump = (col: 2, row: 6);

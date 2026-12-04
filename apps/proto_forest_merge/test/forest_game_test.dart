@@ -29,10 +29,10 @@ void clearItems(ForestGame g) {
 
 void main() {
   group('시작 상태', () {
-    test('6x8 보드, 장애물 22칸, 요정·그루터기·나뭇가지 2개', () {
+    test('6x8 보드, 묶인 칸 22개, 요정·그루터기·나뭇가지 2개', () {
       final g = newGame();
       final cells = g.cells.values;
-      expect(cells.whereType<ObstaclePiece>(), hasLength(22));
+      expect(cells.whereType<LockedPiece>(), hasLength(22));
       expect(cells.whereType<FairyPiece>(), hasLength(1));
       expect(cells.whereType<GeneratorPiece>(), hasLength(1));
       expect(cells.whereType<ItemPiece>(), hasLength(2));
@@ -91,33 +91,38 @@ void main() {
   });
 
   group('머지', () {
-    test('머지는 맞닿은 장애물 하나만 1씩 깎고, 내구도가 0이 되면 열린다', () {
+    test('같은 아이템을 묶인 칸에 겹치면 머지되면서 칸이 열린다', () {
       final g = newGame();
-      clearItems(g);
-      // (1,3): 위 (1,2) 덤불, 왼쪽 (0,3) 덤불
-      const at = (col: 1, row: 3), from = (col: 1, row: 4);
-      Merged mergeAt() {
-        final a = (g.tapGenerator(startStump) as Spawned).pos;
-        g.drop(a, from);
-        final b = (g.tapGenerator(startStump) as Spawned).pos;
-        g.drop(b, at);
-        final r = g.drop(from, at) as Merged;
-        g.sell(at);
-        return r;
-      }
+      const locked = (col: 0, row: 7); // 나뭇가지(1단계)가 묶여 있다
+      expect(g.at(locked), isA<LockedPiece>());
+      expect(g.isReachable(locked), isTrue);
+      final r = g.drop((col: 1, row: 5), locked) as Merged;
+      expect(r.unlocked, isTrue);
+      expect(r.result, const ItemPiece(Chain.wood, 2));
+      expect(g.at(locked), const ItemPiece(Chain.wood, 2));
+      expect(g.at((col: 1, row: 5)), isNull);
+      expect(g.lockedCount, 21);
+      expect(g.mergeCount, 1);
+    });
 
-      final first = mergeAt();
-      expect(first.result, const ItemPiece(Chain.wood, 2));
-      expect(first.hit, (col: 1, row: 2));
-      expect(first.cleared, isEmpty);
-      expect((g.at((col: 1, row: 2))! as ObstaclePiece).hp, 2);
-      // 두 번째는 덜 깎인 쪽이 아니라 더 깎인 쪽(위)을 또 친다
-      expect(mergeAt().hit, (col: 1, row: 2));
-      final third = mergeAt();
-      expect(third.cleared, [(col: 1, row: 2)]);
-      expect(g.at((col: 1, row: 2)), isNull);
-      expect(g.at((col: 0, row: 3)), isA<ObstaclePiece>());
-      expect(g.mergeCount, 3);
+    test('다른 아이템은 묶인 칸에 놓을 수 없다', () {
+      final g = newGame();
+      const locked = (col: 0, row: 3); // 장작(2단계)
+      expect(g.drop((col: 1, row: 5), locked), isA<Rejected>());
+      expect(g.at(locked), isA<LockedPiece>());
+      expect(g.at((col: 1, row: 5)), const ItemPiece(Chain.wood, 1));
+    });
+
+    test('열린 칸과 맞닿지 않은 묶인 칸은 아직 풀 수 없다', () {
+      final json = newGame().toJson();
+      (json['cells']! as List).add(<Object>[1, 4, 'i:wood:3']);
+      final g = ForestGame.fromJson(json)!;
+      // (0,1)은 통나무(3단계)가 묶여 있지만 맞닿은 칸이 모두 묶인 칸이다
+      expect(g.at((col: 1, row: 2)), isA<LockedPiece>());
+      expect(g.isReachable((col: 0, row: 1)), isFalse);
+      expect(g.drop((col: 1, row: 4), (col: 0, row: 1)), isA<Rejected>());
+      // 바로 아래 줄은 열린 칸과 맞닿아 있다
+      expect(g.isReachable((col: 1, row: 2)), isTrue);
     });
 
     test('요정 주변 8칸에서 합치면 확률적으로 한 단계 더 올라간다', () {
@@ -257,19 +262,6 @@ void main() {
       expect(h.furnaceTeased, isTrue);
       expect(h.leaves, 0);
       expect(h.cells.values, isNot(contains(const ItemPiece(Chain.wood, 3))));
-    });
-
-    test('장애물은 나뭇잎(덤불)·돌(바위) 5개로 걷어낼 수 있다', () {
-      final g = newGame();
-      const bush = (col: 0, row: 3), rock = (col: 0, row: 0);
-      g.leaves = 4;
-      expect(g.clearObstacle(bush), isFalse);
-      g.leaves = 5;
-      expect(g.clearObstacle(bush), isTrue);
-      expect(g.at(bush), isNull);
-      expect(g.clearObstacle(rock), isFalse);
-      g.stone = 5;
-      expect(g.clearObstacle(rock), isTrue);
     });
 
     test('판매하면 단계만큼 코인', () {

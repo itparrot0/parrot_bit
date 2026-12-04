@@ -119,8 +119,15 @@ class _GameScreenState extends State<GameScreen> {
           case SpawnBlocked(:final reason):
             _say(reason);
         }
-      case ObstaclePiece(:final kind):
-        _askClear(p, kind);
+      case LockedPiece(:final name, :final level, :final chain):
+        setState(() => _selected = p);
+        _say(
+          g.isReachable(p)
+              ? '묶인 칸: $name($level단계)을 겹치면 열려요'
+              : g.unlockedGenerators.contains(chain)
+              ? '묶인 칸: $name($level단계) · 옆 칸을 먼저 열어야 해요'
+              : '묶인 칸: $name($level단계) · ${generators[chain]!.name}이(가) 필요해요',
+        );
       case ItemPiece(:final chain, :final level):
         setState(() => _selected = p);
         final next = level < maxLevel
@@ -179,12 +186,14 @@ class _GameScreenState extends State<GameScreen> {
         if (reason != null) _say(reason);
       case Moved() || Swapped():
         _changed();
-      case Merged(:final result, :final fairyBonus, :final cleared):
+      case Merged(:final result, :final fairyBonus, :final unlocked):
         _pop(to);
         if (fairyBonus) {
-          _say('✨ 요정의 축복! 한 단계 더 올라 ${result.name}');
-        } else if (cleared.isNotEmpty) {
-          _say('장애물이 열렸어요!');
+          _say(
+            '✨ 요정의 축복! 한 단계 더 올라 ${result.name}${unlocked ? ' · 칸이 열렸어요' : ''}',
+          );
+        } else if (unlocked) {
+          _say('칸이 열렸어요! (남은 묶인 칸 ${g.lockedCount})');
         }
         _changed();
       case Delivered(:final item, :final completed, :final toGoal):
@@ -201,34 +210,6 @@ class _GameScreenState extends State<GameScreen> {
   }
 
   // ── 대화상자 ──────────────────────────────────────────
-
-  Future<void> _askClear(Pos p, Obstacle kind) async {
-    final g = _game!;
-    final cost = kind == Obstacle.bush
-        ? '🍃 $obstacleClearCost'
-        : '🪨 $obstacleClearCost';
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (c) => AlertDialog(
-        title: Text('${obstacleName[kind]} 걷어내기'),
-        content: Text(
-          '바로 옆 칸에서 머지할 때마다 내구도가 1씩 깎여요 (남은 내구도 ${(g.at(p)! as ObstaclePiece).hp}).\n'
-          '지금 $cost를 써서 한 번에 걷어낼까요?',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(c, false),
-            child: const Text('취소'),
-          ),
-          FilledButton(
-            onPressed: g.canClear(p) ? () => Navigator.pop(c, true) : null,
-            child: Text('$cost 쓰기'),
-          ),
-        ],
-      ),
-    );
-    if (ok == true && g.clearObstacle(p)) _changed();
-  }
 
   void _unlock(Chain chain) {
     final g = _game!;
@@ -292,7 +273,7 @@ class _GameScreenState extends State<GameScreen> {
           '• 요정은 어디로든 끌어서 옮길 수 있어요\n'
           '• 요정 주변 꽃 핀 흙 8칸에서 합치면 10% 확률로 한 단계 더\n'
           '• 동굴 앞 요정이 부탁을 하나씩 해요. 아이템은 보드 위 요정에게 끌어다 놓아요\n'
-          '• 장애물은 바로 옆에서 머지할 때마다 내구도가 1씩 깎여요 (덤불 3, 바위 5)\n'
+          '• 묶인 칸은 같은 아이템을 겹쳐 머지하면 열려요. 열린 칸과 맞닿은 칸부터\n'
           '• 목표: 순수한 원석 + 요정의 화관을 요정에게 바치기',
         ),
         actions: [
@@ -330,7 +311,7 @@ class _GameScreenState extends State<GameScreen> {
     final auraCenter =
         drag?.piece is FairyPiece &&
             hover != null &&
-            g.at(hover) is! ObstaclePiece
+            g.at(hover) is! LockedPiece
         ? hover
         : g.fairyPos;
 
@@ -417,6 +398,9 @@ class _GameScreenState extends State<GameScreen> {
         return true;
       }
       return g.orders.any((o) => o.slotFor(a) != null);
+    }
+    if (a is ItemPiece && b is LockedPiece) {
+      return a == b.item && g.isReachable(to) && a.level < maxLevel;
     }
     return a is ItemPiece && b is ItemPiece && a == b && a.level < maxLevel;
   }

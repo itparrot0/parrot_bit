@@ -148,7 +148,10 @@ class BoardView extends StatelessWidget {
               child: _Pop(
                 key: ValueKey('${p.col},${p.row},${popPos == p ? popTick : 0}'),
                 active: popPos == p,
-                child: PieceView(piece: piece),
+                child: PieceView(
+                  piece: piece,
+                  reachable: piece is! LockedPiece || game.isReachable(p),
+                ),
               ),
             ),
           if (isHover || selected == p)
