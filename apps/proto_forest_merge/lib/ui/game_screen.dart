@@ -26,7 +26,77 @@ class _Drag {
   Offset global;
 }
 
+/// 손을 뗀 뒤 조각이 제자리로 날아가는 움직임 하나.
+class _Flight {
+  _Flight({
+    required this.id,
+    required this.piece,
+    required this.from,
+    required this.to,
+    this.hide,
+    this.endScale = 1,
+    this.duration = const Duration(milliseconds: 170),
+    this.curve = Curves.easeOutCubic,
+    this.onLand,
+  });
+
+  final int id;
+  final Piece piece;
+
+  /// 화면(global) 좌표: 조각 가운데.
+  final Offset from, to;
+
+  /// 날아가는 동안 비워 보일 칸 (도착하면 보인다).
+  final Pos? hide;
+  final double endScale;
+  final Duration duration;
+  final Curve curve;
+  final VoidCallback? onLand;
+}
+
 class _GameScreenState extends State<GameScreen> {
+  final List<_Flight> _flights = [];
+  int _flightId = 0;
+
+  Offset? _cellCenter(Pos p) {
+    final box = _boardKey.currentContext?.findRenderObject() as RenderBox?;
+    final geo = _geo;
+    if (box == null || geo == null) return null;
+    return box.localToGlobal(geo.cellRect(p).center);
+  }
+
+  /// 드래그 중 조각 가운데 (손가락보다 조금 위).
+  Offset _ghostCenter(Offset finger) =>
+      finger - Offset(0, (_geo?.cellW ?? 0) * 1.1 * 0.25);
+
+  void _fly(
+    Piece piece,
+    Offset from,
+    Offset? to, {
+    Pos? hide,
+    double endScale = 1,
+    bool back = false,
+    VoidCallback? onLand,
+  }) {
+    if (to == null) {
+      onLand?.call();
+      return;
+    }
+    _flights.add(
+      _Flight(
+        id: ++_flightId,
+        piece: piece,
+        from: from,
+        to: to,
+        hide: hide,
+        endScale: endScale,
+        duration: Duration(milliseconds: back ? 300 : 220),
+        curve: back ? Curves.easeOutBack : Curves.easeOutCubic,
+        onLand: onLand,
+      ),
+    );
+  }
+
   ForestGame? _game;
   Timer? _timer;
 
@@ -165,29 +235,61 @@ class _GameScreenState extends State<GameScreen> {
     final drag = _drag;
     if (drag == null) return;
     final g = _game!;
-    setState(() => _drag = null);
+    final start = _ghostCenter(drag.global);
+    void snapBack() => _fly(
+      drag.piece,
+      start,
+      _cellCenter(drag.from),
+      hide: drag.from,
+      back: true,
+    );
 
     if (_overSell(drag.global)) {
       final coins = g.sell(drag.from);
       if (coins == null) {
+        snapBack();
         _say(drag.piece is FairyPiece ? '요정은 팔 수 없어요 🥺' : '생성기는 팔 수 없어요');
       } else {
+        final bin = _sellKey.currentContext?.findRenderObject() as RenderBox?;
+        _fly(
+          drag.piece,
+          start,
+          bin?.localToGlobal(bin.size.center(Offset.zero)),
+          endScale: 0.2,
+        );
         _say('판매했어요 +🪙$coins');
         _changed();
       }
+      setState(() => _drag = null);
       return;
     }
 
     final to = _posAtGlobal(drag.global);
-    if (to == null) return;
-    final result = g.drop(drag.from, to);
+    final result = to == null ? const Rejected() : g.drop(drag.from, to);
     switch (result) {
       case Rejected(:final reason):
+        snapBack();
         if (reason != null) _say(reason);
-      case Moved() || Swapped():
+      case Moved():
+        _fly(drag.piece, start, _cellCenter(to!), hide: to);
+        _changed();
+      case Swapped():
+        _fly(drag.piece, start, _cellCenter(to!), hide: to);
+        _fly(
+          g.at(drag.from)!,
+          _cellCenter(to)!,
+          _cellCenter(drag.from),
+          hide: drag.from,
+        );
         _changed();
       case Merged(:final result, :final fairyBonus, :final unlocked):
-        _pop(to);
+        _fly(
+          drag.piece,
+          start,
+          _cellCenter(to!),
+          hide: to,
+          onLand: () => setState(() => _pop(to)),
+        );
         if (fairyBonus) {
           _say(
             '✨ 요정의 축복! 한 단계 더 올라 ${result.name}${unlocked ? ' · 칸이 열렸어요' : ''}',
@@ -197,6 +299,7 @@ class _GameScreenState extends State<GameScreen> {
         }
         _changed();
       case Delivered(:final item, :final completed, :final toGoal):
+        _fly(drag.piece, start, _cellCenter(to!), endScale: 0.2);
         if (toGoal) {
           _say(g.won ? '🔮 축복받은 광석 완성!' : '${item.name}을(를) 바쳤어요 (목표 재료)');
         } else if (completed != null) {
@@ -207,6 +310,38 @@ class _GameScreenState extends State<GameScreen> {
         _changed();
         if (g.won) _showWin();
     }
+    setState(() => _drag = null);
+  }
+
+  Widget _flightView(_Flight f) {
+    final root = _rootKey.currentContext?.findRenderObject() as RenderBox?;
+    final geo = _geo;
+    if (root == null || geo == null) return const SizedBox.shrink();
+    final from = root.globalToLocal(f.from), to = root.globalToLocal(f.to);
+    final startSize = geo.cellW * 1.1;
+    final endSize = geo.cellW * 0.93 * f.endScale;
+    return TweenAnimationBuilder<double>(
+      key: ValueKey(f.id),
+      tween: Tween(begin: 0, end: 1),
+      duration: f.duration,
+      curve: f.curve,
+      onEnd: () {
+        setState(() => _flights.remove(f));
+        f.onLand?.call();
+      },
+      builder: (context, t, child) {
+        final c = Offset.lerp(from, to, t)!;
+        final size = startSize + (endSize - startSize) * t.clamp(0, 1);
+        return Positioned(
+          left: c.dx - size / 2,
+          top: c.dy - size / 2,
+          width: size,
+          height: size,
+          child: child!,
+        );
+      },
+      child: IgnorePointer(child: PieceView(piece: f.piece)),
+    );
   }
 
   // ── 대화상자 ──────────────────────────────────────────
@@ -340,6 +475,10 @@ class _GameScreenState extends State<GameScreen> {
                             game: g,
                             auraCenter: auraCenter,
                             dragFrom: drag?.from,
+                            hidden: {
+                              for (final f in _flights)
+                                if (f.hide != null) f.hide!,
+                            },
                             hover: hover,
                             hoverOk: hoverOk,
                             popPos: _popPos,
@@ -381,6 +520,7 @@ class _GameScreenState extends State<GameScreen> {
                       ),
                     ),
                   ),
+                for (final f in _flights) _flightView(f),
                 if (drag != null) _dragGhost(g, drag),
               ],
             ),

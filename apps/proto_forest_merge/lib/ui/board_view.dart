@@ -65,6 +65,7 @@ class BoardView extends StatelessWidget {
     required this.game,
     required this.auraCenter,
     this.dragFrom,
+    this.hidden = const {},
     this.hover,
     this.hoverOk = false,
     this.popPos,
@@ -78,6 +79,9 @@ class BoardView extends StatelessWidget {
   /// 꽃 핀 흙을 깔 중심 (요정 위치, 요정을 끌고 있으면 손가락 아래 칸).
   final Pos auraCenter;
   final Pos? dragFrom;
+
+  /// 조각이 날아오는 중이라 비워 둘 칸.
+  final Set<Pos> hidden;
   final Pos? hover;
   final bool hoverOk;
   final Pos? popPos;
@@ -144,7 +148,11 @@ class BoardView extends StatelessWidget {
           ),
           if (piece != null)
             Opacity(
-              opacity: dragFrom == p ? 0.3 : 1,
+              opacity: hidden.contains(p)
+                  ? 0
+                  : dragFrom == p
+                  ? 0.3
+                  : 1,
               child: _Pop(
                 key: ValueKey('${p.col},${p.row},${popPos == p ? popTick : 0}'),
                 active: popPos == p,
