@@ -14,8 +14,8 @@ abstract final class BoardArt {
   static const double height = 1679;
   static const Rect grid = Rect.fromLTRB(72, 580, 863, 1607);
 
-  /// 동굴 입구 (용광로 예고를 띄우는 자리).
-  static const Offset caveMouth = Offset(468, 360);
+  /// 보드 위 동굴 그림 영역 (요정의 요청·용광로 예고를 띄우는 자리).
+  static const Rect cave = Rect.fromLTRB(0, 0, 937, 548);
 }
 
 /// 화면 크기에 맞춘 보드 좌표 계산.
@@ -50,7 +50,12 @@ class BoardGeometry {
     return ForestGame.inBoard(p) ? p : null;
   }
 
-  Offset get caveMouth => BoardArt.caveMouth * scale;
+  Rect get cave => Rect.fromLTRB(
+    BoardArt.cave.left * scale,
+    BoardArt.cave.top * scale,
+    BoardArt.cave.right * scale,
+    BoardArt.cave.bottom * scale,
+  );
 }
 
 /// 보드 그림. 입력은 [GameScreen]이 받아서 넘겨준다.
@@ -65,6 +70,7 @@ class BoardView extends StatelessWidget {
     this.popPos,
     this.popTick = 0,
     this.selected,
+    this.cave,
   });
 
   final ForestGame game;
@@ -77,6 +83,9 @@ class BoardView extends StatelessWidget {
   final Pos? popPos;
   final int popTick;
   final Pos? selected;
+
+  /// 동굴 그림 위에 겹칠 것 (요정의 요청 말풍선 등). 동굴 영역 크기로 놓인다.
+  final Widget? cave;
 
   @override
   Widget build(BuildContext context) {
@@ -102,7 +111,8 @@ class BoardView extends StatelessWidget {
                   filterQuality: FilterQuality.medium,
                 ),
               ),
-              if (game.furnaceTeased) _FurnaceTeaser(geo: geo, won: game.won),
+              if (cave != null)
+                Positioned.fromRect(rect: geo.cave, child: cave!),
               for (var row = 0; row < boardRows; row++)
                 for (var col = 0; col < boardColumns; col++)
                   _cell(geo, (col: col, row: row), aura, inset),
@@ -174,45 +184,6 @@ class _Pop extends StatelessWidget {
       curve: Curves.elasticOut,
       builder: (context, s, child) => Transform.scale(scale: s, child: child),
       child: child,
-    );
-  }
-}
-
-/// 돌 생성기가 열리면 동굴 입구에 드워프가 나타나 용광로를 예고한다.
-class _FurnaceTeaser extends StatelessWidget {
-  const _FurnaceTeaser({required this.geo, required this.won});
-  final BoardGeometry geo;
-  final bool won;
-
-  @override
-  Widget build(BuildContext context) {
-    final w = geo.size.width * 0.5;
-    return Positioned(
-      left: geo.caveMouth.dx - w / 2,
-      top: geo.caveMouth.dy - geo.size.width * 0.08,
-      width: w,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text('🧔⛏️', style: TextStyle(fontSize: geo.size.width * 0.08)),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-            decoration: BoxDecoration(
-              color: Colors.black.withValues(alpha: 0.65),
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Text(
-              won ? '용광로가 열렸어요!' : '🔒 용광로\n축복받은 광석을 가져와',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: geo.size.width * 0.032,
-                height: 1.25,
-              ),
-            ),
-          ),
-        ],
-      ),
     );
   }
 }

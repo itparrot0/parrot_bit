@@ -76,8 +76,8 @@ const double fairyBonusChance = 0.10;
 const int maxEnergy = 100;
 const Duration energyRegen = Duration(minutes: 2);
 
-/// 머지가 일어난 칸의 상하좌우 장애물은 열린다.
-/// 덤불은 나뭇잎으로, 바위는 돌로 걷어낼 수도 있다.
+/// 장애물은 내구도가 있다. 머지 한 번은 상하좌우로 맞닿은 장애물 **하나**의 내구도를 1 깎는다
+/// (가장 많이 깎인 것부터). 덤불은 나뭇잎으로, 바위는 돌로 한 번에 걷어낼 수도 있다.
 enum Obstacle { bush, rock }
 
 const Map<Obstacle, String> obstacleIcon = {
@@ -88,10 +88,11 @@ const Map<Obstacle, String> obstacleName = {
   Obstacle.bush: '덤불',
   Obstacle.rock: '바위',
 };
-const int obstacleClearCost = 3;
+const Map<Obstacle, int> obstacleHp = {Obstacle.bush: 3, Obstacle.rock: 5};
+const int obstacleClearCost = 5;
 
-/// 동시에 보이는 주문 수.
-const int activeOrderSlots = 3;
+/// 동시에 받는 주문 수. 동굴 앞 요정이 하나씩 요청한다.
+const int activeOrderSlots = 1;
 
 class OrderNeed {
   const OrderNeed(this.chain, this.level, this.count);
@@ -203,7 +204,7 @@ const List<OrderTemplate> orderTemplates = [
   ),
 ];
 
-/// 첫 판의 주문 (쉬운 것부터).
+/// 처음 요청하는 주문 순서 (쉬운 것부터). 다 끝나면 열린 체인에서 무작위.
 const List<String> startOrders = ['twigs', 'firewood', 'one_log'];
 
 OrderTemplate orderById(String id) =>

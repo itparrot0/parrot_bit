@@ -19,7 +19,7 @@ class PieceView extends StatelessWidget {
         return switch (piece) {
           ItemPiece(:final chain, :final level) => _item(s, chain, level),
           GeneratorPiece(:final spec) => _generator(s, spec),
-          ObstaclePiece(:final kind) => _obstacle(s, kind),
+          ObstaclePiece(:final kind, :final hp) => _obstacle(s, kind, hp),
           FairyPiece() => _fairy(s),
         };
       },
@@ -105,14 +105,43 @@ class PieceView extends StatelessWidget {
     ],
   );
 
-  Widget _obstacle(double s, Obstacle kind) => Container(
-    decoration: BoxDecoration(
-      borderRadius: BorderRadius.circular(s * 0.12),
-      color: Colors.black.withValues(alpha: 0.45),
-    ),
-    alignment: Alignment.center,
-    child: _emoji(obstacleIcon[kind]!, s * 0.5),
-  );
+  /// 장애물: 남은 내구도를 아래 점으로 보여 준다. 깎일수록 밝아진다.
+  Widget _obstacle(double s, Obstacle kind, int hp) {
+    final max = obstacleHp[kind]!;
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(s * 0.12),
+        color: Colors.black.withValues(alpha: 0.2 + 0.35 * hp / max),
+      ),
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          Opacity(
+            opacity: 0.55 + 0.45 * hp / max,
+            child: _emoji(obstacleIcon[kind]!, s * 0.5),
+          ),
+          Positioned(
+            bottom: s * 0.06,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (var i = 0; i < max; i++)
+                  Container(
+                    width: s * 0.09,
+                    height: s * 0.09,
+                    margin: EdgeInsets.symmetric(horizontal: s * 0.012),
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: i < hp ? const Color(0xFFFFE9A8) : Colors.white24,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 
   Widget _fairy(double s) => Stack(
     alignment: Alignment.center,

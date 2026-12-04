@@ -30,8 +30,11 @@ final class GeneratorPiece extends Piece {
 }
 
 final class ObstaclePiece extends Piece {
-  const ObstaclePiece(this.kind);
+  ObstaclePiece(this.kind, [int? hp]) : hp = hp ?? obstacleHp[kind]!;
   final Obstacle kind;
+
+  /// 남은 내구도. 0이 되면 칸이 열린다.
+  int hp;
 }
 
 /// 요정 NPC. 보드에 하나, 자유롭게 옮길 수 있다.
@@ -86,13 +89,21 @@ final class Swapped extends DropResult {
 }
 
 final class Merged extends DropResult {
-  const Merged(this.result, {required this.fairyBonus, required this.cleared});
+  const Merged(
+    this.result, {
+    required this.fairyBonus,
+    required this.cleared,
+    this.hit,
+  });
   final ItemPiece result;
+
+  /// 이 머지로 내구도가 깎인 장애물 칸.
+  final Pos? hit;
 
   /// 요정 주변 보너스로 한 단계 더 올라갔는가.
   final bool fairyBonus;
 
-  /// 이 머지로 열린 장애물 칸.
+  /// 이 머지로 열린 장애물 칸 (내구도가 0이 된 것).
   final List<Pos> cleared;
 }
 
@@ -135,9 +146,7 @@ class ForestGame {
       _cells[p] = const ItemPiece(Chain.wood, 1);
     }
     unlockedGenerators.add(Chain.wood);
-    for (final id in startOrders) {
-      orders.add(ActiveOrder(orderById(id)));
-    }
+    _refillOrders();
   }
 
   ForestGame._empty(this._random, this.lastRegen);
@@ -151,6 +160,9 @@ class ForestGame {
   int stone = 0;
   int coins = 0;
   int mergeCount = 0;
+
+  /// 지금까지 받은 주문 수 ([startOrders] 순서를 따라가는 데 쓴다).
+  int ordersIssued = 0;
 
   final Set<Chain> unlockedGenerators = {};
   final List<ActiveOrder> orders = [];
@@ -283,18 +295,33 @@ class ForestGame {
     _cells[to] = result;
     mergeCount++;
     final cleared = <Pos>[];
+    final hit = _damageNeighbor(to);
+    if (hit != null && (_cells[hit]! as ObstaclePiece).hp <= 0) {
+      _cells.remove(hit);
+      cleared.add(hit);
+    }
+    return Merged(result, fairyBonus: bonus, cleared: cleared, hit: hit);
+  }
+
+  /// 맞닿은 장애물 하나의 내구도를 1 깎는다. 깎은 칸 (없으면 null).
+  /// 가장 많이 깎인 것부터 (같으면 위·왼쪽·오른쪽·아래 순).
+  Pos? _damageNeighbor(Pos at) {
+    Pos? best;
+    var bestHp = 1 << 30;
     for (final n in [
-      (col: to.col + 1, row: to.row),
-      (col: to.col - 1, row: to.row),
-      (col: to.col, row: to.row + 1),
-      (col: to.col, row: to.row - 1),
+      (col: at.col, row: at.row - 1),
+      (col: at.col - 1, row: at.row),
+      (col: at.col + 1, row: at.row),
+      (col: at.col, row: at.row + 1),
     ]) {
-      if (_cells[n] is ObstaclePiece) {
-        _cells.remove(n);
-        cleared.add(n);
+      final o = _cells[n];
+      if (o is ObstaclePiece && o.hp < bestHp) {
+        best = n;
+        bestHp = o.hp;
       }
     }
-    return Merged(result, fairyBonus: bonus, cleared: cleared);
+    if (best != null) (_cells[best]! as ObstaclePiece).hp--;
+    return best;
   }
 
   DropResult _deliver(Pos from, ItemPiece item) {
@@ -334,7 +361,11 @@ class ForestGame {
           )
           .toList();
       if (pool.isEmpty) return;
-      orders.add(ActiveOrder(pool[_random.nextInt(pool.length)]));
+      final scripted = ordersIssued < startOrders.length
+          ? pool.where((t) => t.id == startOrders[ordersIssued]).firstOrNull
+          : null;
+      orders.add(ActiveOrder(scripted ?? pool[_random.nextInt(pool.length)]));
+      ordersIssued++;
     }
   }
 
@@ -415,7 +446,7 @@ class ForestGame {
 
   // ── 저장 ──────────────────────────────────────────────
 
-  static const int schema = 1;
+  static const int schema = 2;
 
   Map<String, Object?> toJson() => {
     'schema': schema,
@@ -425,6 +456,7 @@ class ForestGame {
     'stone': stone,
     'coins': coins,
     'mergeCount': mergeCount,
+    'ordersIssued': ordersIssued,
     'generators': [for (final c in unlockedGenerators) c.name],
     'goal': [for (final (c, l) in goalDelivered) '${c.name}:$l'],
     'orders': [
@@ -439,7 +471,7 @@ class ForestGame {
   static String _encode(Piece p) => switch (p) {
     ItemPiece(:final chain, :final level) => 'i:${chain.name}:$level',
     GeneratorPiece(:final chain) => 'g:${chain.name}',
-    ObstaclePiece(:final kind) => 'o:${kind.name}',
+    ObstaclePiece(:final kind, :final hp) => 'o:${kind.name}:$hp',
     FairyPiece() => 'f',
   };
 
@@ -448,7 +480,10 @@ class ForestGame {
     return switch (parts[0]) {
       'i' => ItemPiece(Chain.values.byName(parts[1]), int.parse(parts[2])),
       'g' => GeneratorPiece(Chain.values.byName(parts[1])),
-      'o' => ObstaclePiece(Obstacle.values.byName(parts[1])),
+      'o' => ObstaclePiece(
+        Obstacle.values.byName(parts[1]),
+        int.parse(parts[2]),
+      ),
       'f' => const FairyPiece(),
       _ => throw FormatException('알 수 없는 칸: $s'),
     };
@@ -467,7 +502,8 @@ class ForestGame {
             ..leaves = json['leaves']! as int
             ..stone = json['stone']! as int
             ..coins = json['coins']! as int
-            ..mergeCount = json['mergeCount']! as int;
+            ..mergeCount = json['mergeCount']! as int
+            ..ordersIssued = json['ordersIssued']! as int;
       for (final c in json['generators']! as List) {
         g.unlockedGenerators.add(Chain.values.byName(c as String));
       }

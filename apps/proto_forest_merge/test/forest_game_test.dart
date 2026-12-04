@@ -40,12 +40,16 @@ void main() {
       expect(g.energy, maxEnergy);
     });
 
-    test('주문 3개, 전부 나무 체인만 요구한다', () {
+    test('요정은 주문을 하나씩 요청하고, 처음 세 개는 정해진 순서', () {
       final g = newGame();
-      expect(g.orders, hasLength(activeOrderSlots));
-      for (final o in g.orders) {
-        expect(o.template.chains, {Chain.wood});
+      expect(g.orders, hasLength(1));
+      final seen = <String>[];
+      for (var i = 0; i < startOrders.length; i++) {
+        seen.add(g.orders.single.template.id);
+        g.skipOrder(0);
       }
+      expect(seen, startOrders);
+      expect(g.orders.single.template.chains, {Chain.wood});
     });
   });
 
@@ -87,27 +91,33 @@ void main() {
   });
 
   group('머지', () {
-    test('같은 아이템 둘을 합치면 다음 단계, 인접 장애물이 열린다', () {
+    test('머지는 맞닿은 장애물 하나만 1씩 깎고, 내구도가 0이 되면 열린다', () {
       final g = newGame();
       clearItems(g);
-      // (1,3) 위는 덤불 (1,2), 왼쪽은 덤불 (0,3)
-      g.drop(startStump, (col: 4, row: 7)); // 그루터기를 치워 둔다
-      final a = (col: 1, row: 4), b = (col: 1, row: 3);
-      g.tapGenerator((col: 4, row: 7));
-      // 직접 배치
-      g.drop(g.cells.entries.firstWhere((e) => e.value is ItemPiece).key, a);
-      g.tapGenerator((col: 4, row: 7));
-      final second = g.cells.entries
-          .firstWhere((e) => e.value is ItemPiece && e.key != a)
-          .key;
-      g.drop(second, b);
-      final r = g.drop(a, b) as Merged;
-      expect(r.result, const ItemPiece(Chain.wood, 2));
-      expect(r.fairyBonus, isFalse);
-      expect(r.cleared.toSet(), {(col: 1, row: 2), (col: 0, row: 3)});
-      expect(g.at(a), isNull);
-      expect(g.at(b), const ItemPiece(Chain.wood, 2));
-      expect(g.mergeCount, 1);
+      // (1,3): 위 (1,2) 덤불, 왼쪽 (0,3) 덤불
+      const at = (col: 1, row: 3), from = (col: 1, row: 4);
+      Merged mergeAt() {
+        final a = (g.tapGenerator(startStump) as Spawned).pos;
+        g.drop(a, from);
+        final b = (g.tapGenerator(startStump) as Spawned).pos;
+        g.drop(b, at);
+        final r = g.drop(from, at) as Merged;
+        g.sell(at);
+        return r;
+      }
+
+      final first = mergeAt();
+      expect(first.result, const ItemPiece(Chain.wood, 2));
+      expect(first.hit, (col: 1, row: 2));
+      expect(first.cleared, isEmpty);
+      expect((g.at((col: 1, row: 2))! as ObstaclePiece).hp, 2);
+      // 두 번째는 덜 깎인 쪽이 아니라 더 깎인 쪽(위)을 또 친다
+      expect(mergeAt().hit, (col: 1, row: 2));
+      final third = mergeAt();
+      expect(third.cleared, [(col: 1, row: 2)]);
+      expect(g.at((col: 1, row: 2)), isNull);
+      expect(g.at((col: 0, row: 3)), isA<ObstaclePiece>());
+      expect(g.mergeCount, 3);
     });
 
     test('요정 주변 8칸에서 합치면 확률적으로 한 단계 더 올라간다', () {
@@ -249,15 +259,16 @@ void main() {
       expect(h.cells.values, isNot(contains(const ItemPiece(Chain.wood, 3))));
     });
 
-    test('장애물은 나뭇잎(덤불)·돌(바위) 3개로 걷어낼 수 있다', () {
+    test('장애물은 나뭇잎(덤불)·돌(바위) 5개로 걷어낼 수 있다', () {
       final g = newGame();
       const bush = (col: 0, row: 3), rock = (col: 0, row: 0);
+      g.leaves = 4;
       expect(g.clearObstacle(bush), isFalse);
-      g.leaves = 3;
+      g.leaves = 5;
       expect(g.clearObstacle(bush), isTrue);
       expect(g.at(bush), isNull);
       expect(g.clearObstacle(rock), isFalse);
-      g.stone = 3;
+      g.stone = 5;
       expect(g.clearObstacle(rock), isTrue);
     });
 
