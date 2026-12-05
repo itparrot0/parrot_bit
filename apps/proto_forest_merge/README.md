@@ -1,0 +1,33 @@
+# proto_forest_merge (숲 머지 — 프로토타입)
+
+6×8 보드에서 생성기로 아이템을 만들고 합치며, 보드 한 칸을 차지하는 요정 NPC를
+자유롭게 옮겨 주문을 납품하고 주변 8칸 보너스 머지를 노리는 숲 테마 프로토타입.
+
+- 기획·규칙: [`docs/prd/proto_forest_merge.md`](../../docs/prd/proto_forest_merge.md)
+- **기본값은 폐기다.** 승격 시 `apps/<정식이름>`을 새로 만들고 검증된 코드만
+  이식한다 (`docs/03-architecture.md` §6).
+
+## 구조
+
+```
+lib/
+├── domain/                 순수 Dart. Flutter 없이 테스트된다
+│   ├── catalog.dart            체인·생성기·주문·비용·시작 배치 (수치는 여기만 고친다)
+│   └── forest_game.dart        보드 규칙: 생성·머지·이동·납품·해금·에너지·저장
+├── data/save_repository.dart   core_storage에 JSON 저장
+└── ui/
+    ├── board_view.dart         보드판 이미지 + 6×8 칸 (꽃 핀 흙 = 요정 주변 8칸)
+    ├── piece_view.dart         조각 그림 (이모지 임시)
+    └── game_screen.dart        HUD·주문·드래그 입력·판매·해금
+assets/forest/              보드판(board.webp)과 흙 칸 두 장 (소현 제공 이미지)
+assets/ui/                  상단 HUD 프레임·에너지/잎사귀/골드 바·메뉴 책·자원 아이콘 (소현 제공, ui/hud.dart)
+assets/items/               체인 아이템·생성기 그림 (<체인>_<단계>.png, <체인>_gen.png, 소현 제공 시트에서 추출)
+```
+
+보드판 이미지를 바꾸면 `BoardArt`(board_view.dart)의 이미지 크기와 칸 범위만 고친다.
+
+## 웹으로 보기
+
+```sh
+flutter build web --release --no-web-resources-cdn
+```
