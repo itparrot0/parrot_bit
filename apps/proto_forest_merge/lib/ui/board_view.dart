@@ -129,18 +129,6 @@ class BoardView extends StatelessWidget {
               if (cave != null)
                 Positioned.fromRect(rect: geo.cave, child: cave!),
               for (final p in cells) _soil(geo, p, aura, inset),
-              Positioned.fill(
-                child: IgnorePointer(
-                  child: CustomPaint(
-                    painter: _LightLines(
-                      geo: geo,
-                      freed: game.freed,
-                      revealed: game.furnaceTeased,
-                      lit: game.won,
-                    ),
-                  ),
-                ),
-              ),
               for (final p in cells) _cell(geo, p, inset),
             ],
           );
@@ -263,65 +251,4 @@ class _Sparkle extends StatelessWidget {
       ),
     );
   }
-}
-
-/// 풀린 칸(다시 이어진 연결)의 빛.
-/// - 풀린 칸마다 테두리가 은은하게 빛난다.
-/// - 상하좌우로 맞닿은 풀린 칸끼리만 짧은 빛줄기로 이어진다 (보드를 가로지르지 않는다).
-/// - 이음돌이 드러난 뒤(2막 끝)에는 맨 윗줄의 풀린 칸에서 이음돌로 빛줄기가 올라간다.
-class _LightLines extends CustomPainter {
-  _LightLines({
-    required this.geo,
-    required this.freed,
-    required this.revealed,
-    required this.lit,
-  });
-
-  final BoardGeometry geo;
-  final Set<Pos> freed;
-  final bool revealed;
-  final bool lit;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (freed.isEmpty) return;
-    final glow = Paint()
-      ..color = const Color(0xFFFFF1A8).withValues(alpha: lit ? 0.6 : 0.35)
-      ..strokeWidth = geo.cellW * 0.12
-      ..strokeCap = StrokeCap.round
-      ..style = PaintingStyle.stroke
-      ..maskFilter = MaskFilter.blur(BlurStyle.normal, geo.cellW * 0.06);
-    final core = Paint()
-      ..color = const Color(0xFFFFF8D0).withValues(alpha: lit ? 0.95 : 0.65)
-      ..strokeWidth = geo.cellW * 0.03
-      ..strokeCap = StrokeCap.round
-      ..style = PaintingStyle.stroke;
-    void link(Offset a, Offset b) {
-      canvas.drawLine(a, b, glow);
-      canvas.drawLine(a, b, core);
-    }
-
-    for (final p in freed) {
-      final r = geo.cellRect(p).deflate(geo.cellW * 0.05);
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(r, Radius.circular(r.width * 0.14)),
-        glow,
-      );
-      final c = r.center;
-      for (final n in [
-        (col: p.col + 1, row: p.row),
-        (col: p.col, row: p.row + 1),
-      ]) {
-        if (freed.contains(n)) link(c, geo.cellRect(n).center);
-      }
-      if (revealed && p.row == 0) link(c, BoardArt.ieumdol * geo.scale);
-    }
-  }
-
-  @override
-  bool shouldRepaint(_LightLines old) =>
-      old.freed.length != freed.length ||
-      old.revealed != revealed ||
-      old.lit != lit ||
-      old.geo.size != geo.size;
 }
