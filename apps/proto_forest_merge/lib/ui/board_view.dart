@@ -135,6 +135,7 @@ class BoardView extends StatelessWidget {
                     painter: _LightLines(
                       geo: geo,
                       freed: game.freed,
+                      revealed: game.furnaceTeased,
                       lit: game.won,
                     ),
                   ),
@@ -264,51 +265,63 @@ class _Sparkle extends StatelessWidget {
   }
 }
 
-/// 풀린 칸(다시 이어진 연결)에서 이음돌로 뻗는 희미한 빛줄기.
-/// 각 칸은 자기보다 이음돌에 가까운 풀린 칸(없으면 이음돌) 중 가장 가까운 곳과 이어져,
-/// 칸이 늘수록 이음돌로 모이는 나무 모양이 된다.
+/// 풀린 칸(다시 이어진 연결)의 빛.
+/// - 풀린 칸마다 테두리가 은은하게 빛난다.
+/// - 상하좌우로 맞닿은 풀린 칸끼리만 짧은 빛줄기로 이어진다 (보드를 가로지르지 않는다).
+/// - 이음돌이 드러난 뒤(2막 끝)에는 맨 윗줄의 풀린 칸에서 이음돌로 빛줄기가 올라간다.
 class _LightLines extends CustomPainter {
-  _LightLines({required this.geo, required this.freed, required this.lit});
+  _LightLines({
+    required this.geo,
+    required this.freed,
+    required this.revealed,
+    required this.lit,
+  });
 
   final BoardGeometry geo;
   final Set<Pos> freed;
+  final bool revealed;
   final bool lit;
 
   @override
   void paint(Canvas canvas, Size size) {
     if (freed.isEmpty) return;
-    final stone = BoardArt.ieumdol * geo.scale;
-    final points = {for (final p in freed) p: geo.cellRect(p).center};
     final glow = Paint()
-      ..color = const Color(0xFFFFF1A8).withValues(alpha: lit ? 0.55 : 0.3)
-      ..strokeWidth = geo.cellW * 0.16
+      ..color = const Color(0xFFFFF1A8).withValues(alpha: lit ? 0.6 : 0.35)
+      ..strokeWidth = geo.cellW * 0.12
       ..strokeCap = StrokeCap.round
-      ..maskFilter = MaskFilter.blur(BlurStyle.normal, geo.cellW * 0.08);
+      ..style = PaintingStyle.stroke
+      ..maskFilter = MaskFilter.blur(BlurStyle.normal, geo.cellW * 0.06);
     final core = Paint()
-      ..color = const Color(0xFFFFF8D0).withValues(alpha: lit ? 0.95 : 0.6)
-      ..strokeWidth = geo.cellW * 0.035
-      ..strokeCap = StrokeCap.round;
-    for (final a in points.values) {
-      final da = (a - stone).distance;
-      var target = stone;
-      var best = da;
-      for (final b in points.values) {
-        if ((b - stone).distance >= da) continue;
-        final d = (a - b).distance;
-        if (d < best) {
-          best = d;
-          target = b;
-        }
+      ..color = const Color(0xFFFFF8D0).withValues(alpha: lit ? 0.95 : 0.65)
+      ..strokeWidth = geo.cellW * 0.03
+      ..strokeCap = StrokeCap.round
+      ..style = PaintingStyle.stroke;
+    void link(Offset a, Offset b) {
+      canvas.drawLine(a, b, glow);
+      canvas.drawLine(a, b, core);
+    }
+
+    for (final p in freed) {
+      final r = geo.cellRect(p).deflate(geo.cellW * 0.05);
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(r, Radius.circular(r.width * 0.14)),
+        glow,
+      );
+      final c = r.center;
+      for (final n in [
+        (col: p.col + 1, row: p.row),
+        (col: p.col, row: p.row + 1),
+      ]) {
+        if (freed.contains(n)) link(c, geo.cellRect(n).center);
       }
-      canvas.drawLine(a, target, glow);
-      canvas.drawLine(a, target, core);
-      canvas.drawCircle(a, geo.cellW * 0.06, core);
+      if (revealed && p.row == 0) link(c, BoardArt.ieumdol * geo.scale);
     }
   }
 
   @override
   bool shouldRepaint(_LightLines old) =>
       old.freed.length != freed.length ||
+      old.revealed != revealed ||
       old.lit != lit ||
       old.geo.size != geo.size;
 }
