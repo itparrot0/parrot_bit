@@ -73,6 +73,10 @@ const Map<Chain, GeneratorSpec> generators = {
 /// 생성기 탭 한 번에 2단계("가끔 장작/새싹")가 나올 확률.
 const double generatorLevel2Chance = 0.15;
 
+/// 요정 곁 꽃 핀 흙 8칸(머지 보너스)을 처음부터 켤지 (기획 결정 13).
+/// false면 1막 끝 꽃밭 해금 때 켜진다. 2026-12-04 플레이 후 처음부터 켜기로.
+const bool fairyAuraFromStart = true;
+
 /// 요정 주변 8칸에서 머지하면 한 단계 더 높은 결과가 나올 확률.
 const double fairyBonusChance = 0.10;
 

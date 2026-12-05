@@ -181,8 +181,10 @@ class ForestGame {
   /// 이 막의 스토리 주문을 다 마쳐서 막을 닫는 해금을 할 차례인가.
   bool get actComplete => storyDone >= act * storiesPerAct;
 
-  /// 요정 곁 꽃 핀 흙(머지 보너스)은 1막 끝, 꽃밭이 열리면서 켜진다.
-  bool get auraActive => unlockedGenerators.contains(Chain.flower);
+  /// 요정 곁 꽃 핀 흙(머지 보너스)이 켜져 있는가. [fairyAuraFromStart]면 처음부터,
+  /// 아니면 1막 끝 꽃밭이 열리면서 켜진다.
+  bool get auraActive =>
+      fairyAuraFromStart || unlockedGenerators.contains(Chain.flower);
 
   /// 목표 "첫 융합"은 마지막 스토리 주문(드워프의 시험)을 마치면 공개된다.
   bool get goalRevealed => storyDone >= storyOrders.length;

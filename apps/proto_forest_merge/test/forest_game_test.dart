@@ -40,12 +40,12 @@ void main() {
       expect(g.energy, maxEnergy);
     });
 
-    test('첫 부탁은 1막 첫 스토리 주문, 꽃 핀 흙은 아직 꺼져 있다', () {
+    test('첫 부탁은 1막 첫 스토리 주문, 꽃 핀 흙은 처음부터 켜져 있다', () {
       final g = newGame();
       expect(g.orders.single.template.id, 's1_1');
       expect(g.act, 1);
-      expect(g.auraActive, isFalse);
-      expect(g.fairyAura, isEmpty);
+      expect(g.auraActive, fairyAuraFromStart);
+      expect(g.fairyAura, hasLength(fairyAuraFromStart ? 8 : 0));
       expect(g.goalRevealed, isFalse);
     });
   });

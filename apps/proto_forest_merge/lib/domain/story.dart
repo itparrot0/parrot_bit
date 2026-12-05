@@ -40,7 +40,10 @@ const List<OrderTemplate> storyOrders = [
     needs: [OrderNeed(Chain.wood, 1, 2)],
     leaves: 3,
     request: '그 빛... 혹시 이음의 힘? 아, 우선 불부터 좀 피워줄래?',
-    done: [Line(_f, '따뜻해... 이렇게 따뜻한 거 정말 오랜만이야.')],
+    done: [
+      Line(_f, '따뜻해... 이렇게 따뜻한 거 정말 오랜만이야.'),
+      Line(_f, '내 곁 꽃 핀 흙에서 합쳐 봐. 가끔 한 단계 더 자랄 거야!'),
+    ],
   ),
   OrderTemplate(
     id: 's1_2',
@@ -135,7 +138,7 @@ const List<OrderTemplate> storyOrders = [
 const Map<Chain, List<Line>> unlockScenes = {
   Chain.flower: [
     Line(_n, '잠들어 있던 꽃밭이 빛을 받아 깨어난다.'),
-    Line(_f, '꽃이 피면 내 힘도 조금씩 돌아와. 내 곁에서 합쳐 봐!'),
+    Line(_f, '꽃이 피니까 내 힘도 더 돌아오는 것 같아!'),
   ],
   Chain.stone: [
     Line(_n, '바위 아래에서 빛을 잃은 이음돌이 드러나고, 동굴 길이 열린다.'),
