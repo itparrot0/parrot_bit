@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../data/save_repository.dart';
 import '../domain/forest_game.dart';
 import 'board_view.dart';
+import 'hud.dart';
 import 'piece_view.dart';
 
 class GameScreen extends StatefulWidget {
@@ -431,6 +432,12 @@ class _GameScreenState extends State<GameScreen> {
 
   // ── 그리기 ──────────────────────────────────────────────
 
+  static List<InlineSpan> _rewardSpans(OrderTemplate t, double size) => [
+    if (t.leaves > 0) resSpan(Res.leaf, t.leaves, size),
+    if (t.stone > 0) TextSpan(text: '🪨${t.stone} '),
+    if (t.energy > 0) resSpan(Res.energy, t.energy, size),
+  ];
+
   static String _rewardText(OrderTemplate t) => [
     if (t.leaves > 0) '🍃${t.leaves}',
     if (t.stone > 0) '🪨${t.stone}',
@@ -500,7 +507,7 @@ class _GameScreenState extends State<GameScreen> {
                   Positioned(
                     left: 16,
                     right: 16,
-                    top: 44,
+                    top: 96,
                     child: IgnorePointer(
                       child: Center(
                         child: Container(
@@ -568,44 +575,33 @@ class _GameScreenState extends State<GameScreen> {
     final next = g.untilNextEnergy(DateTime.now());
     String fmt(Duration d) =>
         '${d.inMinutes}:${(d.inSeconds % 60).toString().padLeft(2, '0')}';
-    Widget chip(String icon, String value, [String? sub]) => Padding(
-      padding: const EdgeInsets.only(right: 10),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(icon, style: const TextStyle(fontSize: 16)),
-          const SizedBox(width: 3),
-          Text(value, style: const TextStyle(fontWeight: FontWeight.bold)),
-          if (sub != null)
-            Text(
-              ' $sub',
-              style: const TextStyle(fontSize: 11, color: Colors.white60),
-            ),
-        ],
-      ),
-    );
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 6, 4, 2),
-      child: Row(
-        children: [
-          chip('⚡', '${g.energy}', next == null ? null : fmt(next)),
-          chip('🍃', '${g.leaves}'),
-          if (g.furnaceTeased || g.stone > 0) chip('🪨', '${g.stone}'),
-          chip('🪙', '${g.coins}'),
-          const SizedBox(width: 4),
-          Expanded(
-            child: Align(
-              alignment: Alignment.centerRight,
-              child: _progressChip(g),
-            ),
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 4, 4, 0),
+          child: Hud(
+            energy: g.energy,
+            maxEnergy: maxEnergy,
+            nextEnergy: next == null ? null : fmt(next),
+            leaves: g.leaves,
+            coins: g.coins,
+            onMenu: _menu,
           ),
-          IconButton(
-            onPressed: _menu,
-            icon: const Icon(Icons.menu),
-            visualDensity: VisualDensity.compact,
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 2, 12, 4),
+          child: Row(
+            children: [
+              Flexible(child: _progressChip(g)),
+              if (g.furnaceTeased || g.stone > 0) ...[
+                const SizedBox(width: 6),
+                Text('🪨 ${g.stone}', style: const TextStyle(fontSize: 12)),
+              ],
+            ],
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 
@@ -816,7 +812,16 @@ class _GameScreenState extends State<GameScreen> {
             ],
           ),
           SizedBox(height: w * 0.006),
-          Text('보상 ${_rewardText(t)} · 보드 위 요정에게 가져다줘', style: small),
+          Text.rich(
+            TextSpan(
+              style: small,
+              children: [
+                const TextSpan(text: '보상 '),
+                ..._rewardSpans(t, w * 0.036),
+                const TextSpan(text: '· 보드 위 요정에게 가져다줘'),
+              ],
+            ),
+          ),
         ],
       );
     }
@@ -864,10 +869,16 @@ class _GameScreenState extends State<GameScreen> {
     final sellable = drag?.piece is ItemPiece;
     Widget unlockButton(Chain chain) {
       final spec = generators[chain]!;
-      final cost = [
-        '🍃${spec.leafCost}',
-        if (spec.logCost > 0) '${itemIcon(Chain.wood, 3)}통나무${spec.logCost}',
-      ].join(' + ');
+      final cost = Text.rich(
+        TextSpan(
+          style: const TextStyle(fontSize: 10.5),
+          children: [
+            resSpan(Res.leaf, spec.leafCost, 13),
+            if (spec.logCost > 0)
+              TextSpan(text: '+ ${itemIcon(Chain.wood, 3)}통나무${spec.logCost}'),
+          ],
+        ),
+      );
       final ready = g.unlockBlocker(chain) == null;
       return Padding(
         padding: const EdgeInsets.only(left: 6),
@@ -885,7 +896,7 @@ class _GameScreenState extends State<GameScreen> {
                 '${spec.icon} ${spec.name} 열기',
                 style: const TextStyle(fontSize: 12),
               ),
-              Text(cost, style: const TextStyle(fontSize: 10.5)),
+              cost,
             ],
           ),
         ),
@@ -911,10 +922,15 @@ class _GameScreenState extends State<GameScreen> {
               borderRadius: BorderRadius.circular(12),
               border: Border.all(color: Colors.white24),
             ),
-            child: Text(
-              sellable ? '여기 놓으면\n판매 🪙' : '🪙 판매',
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 11),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                resIcon(Res.coin, 18),
+                Text(
+                  sellable ? '여기 놓으면 판매' : '판매',
+                  style: const TextStyle(fontSize: 11),
+                ),
+              ],
             ),
           ),
           const Spacer(),

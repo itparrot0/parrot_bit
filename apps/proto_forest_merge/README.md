@@ -20,6 +20,7 @@ lib/
     ├── piece_view.dart         조각 그림 (이모지 임시)
     └── game_screen.dart        HUD·주문·드래그 입력·판매·해금
 assets/forest/              보드판(board.webp)과 흙 칸 두 장 (소현 제공 이미지)
+assets/ui/                  상단 HUD 프레임·에너지/잎사귀/골드 바·메뉴 책·자원 아이콘 (소현 제공, ui/hud.dart)
 ```
 
 보드판 이미지를 바꾸면 `BoardArt`(board_view.dart)의 이미지 크기와 칸 범위만 고친다.
