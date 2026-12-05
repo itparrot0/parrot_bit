@@ -6,6 +6,7 @@ import '../data/save_repository.dart';
 import '../domain/forest_game.dart';
 import 'board_view.dart';
 import 'hud.dart';
+import 'nine_slice.dart';
 import 'piece_view.dart';
 
 class GameScreen extends StatefulWidget {
@@ -664,7 +665,7 @@ class _GameScreenState extends State<GameScreen> {
             Positioned(
               left: w * 0.03,
               bottom: 0,
-              height: h * 0.5,
+              height: h * 0.44,
               child: _wiggle(
                 Image.asset(
                   'assets/fairy/fairy_bust.png',
@@ -686,7 +687,7 @@ class _GameScreenState extends State<GameScreen> {
             Positioned(
               left: w * 0.12,
               right: w * 0.12,
-              top: w * 0.03,
+              top: 0,
               child: GestureDetector(
                 onTap: line == null
                     ? null
@@ -871,22 +872,35 @@ class _GameScreenState extends State<GameScreen> {
         ],
       );
     }
-    return Container(
-      padding: EdgeInsets.fromLTRB(w * 0.03, w * 0.02, w * 0.025, w * 0.02),
-      decoration: BoxDecoration(
-        color: const Color(0xFFFFF8E6).withValues(alpha: 0.96),
-        borderRadius: BorderRadius.circular(w * 0.03),
-        border: Border.all(
-          color: line != null || order?.template.isStory == true
-              ? const Color(0xFFC9963B)
-              : const Color(0xFF8D6A3F),
-          width: 2,
+    // 소현 제공 말풍선 (assets/ui/bubble_*.png, 1033x380). 꼬리는 말하는 쪽:
+    // 요정(왼쪽 상체)은 왼쪽, 드워프는 오른쪽. 모서리 장식은 그대로 두고 가운데만 늘린다.
+    final speaker =
+        line?.speaker ??
+        (order?.template.isStory == true
+            ? order!.template.speaker
+            : Speaker.fairy);
+    const art = 3.5; // 그림 px → 화면 논리 px 비율
+    return Stack(
+      children: [
+        Positioned.fill(
+          child: NineSlice(
+            asset: speaker == Speaker.dwarf
+                ? 'assets/ui/bubble_right.png'
+                : 'assets/ui/bubble_left.png',
+            centerSlice: const Rect.fromLTRB(200, 165, 830, 205),
+            scale: art,
+          ),
         ),
-        boxShadow: const [
-          BoxShadow(color: Colors.black38, blurRadius: 6, offset: Offset(0, 2)),
-        ],
-      ),
-      child: body,
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            60 / art,
+            84 / art,
+            60 / art,
+            150 / art,
+          ),
+          child: body,
+        ),
+      ],
     );
   }
 
