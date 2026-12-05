@@ -155,12 +155,6 @@ class PieceView extends StatelessWidget {
         ),
       ),
       Opacity(opacity: reachable ? 0.8 : 0.45, child: _item(s, chain, level)),
-      Positioned(left: s * 0.04, top: s * 0.02, child: _emoji('🌿', s * 0.26)),
-      Positioned(
-        right: s * 0.04,
-        top: s * 0.02,
-        child: _emoji(reachable ? '🔓' : '🔒', s * 0.2),
-      ),
     ],
   );
 
