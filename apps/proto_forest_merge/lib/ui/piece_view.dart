@@ -24,6 +24,29 @@ InlineSpan itemSpan(Chain chain, int level, double size) => WidgetSpan(
   child: itemImage(chain, level, size),
 );
 
+/// 보드 위 요정 그림 (`assets/fairy/fairy_<자세>.png`, 소현 제공 시트에서 추출).
+enum FairyPose {
+  idle,
+  happy,
+  love,
+  sparkle,
+  sideLeft,
+  sideRight,
+  back,
+  front2;
+
+  /// 이동 방향(가로)에 맞는 옆모습.
+  static FairyPose facing(double dx) =>
+      dx < -2 ? sideLeft : (dx > 2 ? sideRight : idle);
+
+  String get asset =>
+      'assets/fairy/fairy_${switch (this) {
+        sideLeft => 'side_l',
+        sideRight => 'side_r',
+        _ => name,
+      }}.png';
+}
+
 /// 칸 위의 조각 하나. 그림은 아직 이모지(임시)다.
 class PieceView extends StatelessWidget {
   const PieceView({
@@ -31,6 +54,7 @@ class PieceView extends StatelessWidget {
     required this.piece,
     this.glow = false,
     this.reachable = true,
+    this.fairyPose = FairyPose.idle,
   });
 
   final Piece piece;
@@ -40,6 +64,9 @@ class PieceView extends StatelessWidget {
 
   /// 묶인 칸이 지금 풀 수 있는 자리인가.
   final bool reachable;
+
+  /// 보드 위 요정의 자세·표정.
+  final FairyPose fairyPose;
 
   @override
   Widget build(BuildContext context) {
@@ -55,12 +82,6 @@ class PieceView extends StatelessWidget {
       },
     );
   }
-
-  Widget _emoji(String e, double size) => Text(
-    e,
-    textAlign: TextAlign.center,
-    style: TextStyle(fontSize: size, height: 1),
-  );
 
   Widget _item(double s, Chain chain, int level) {
     final color = switch (chain) {
@@ -175,7 +196,13 @@ class PieceView extends StatelessWidget {
           ),
         ),
       ),
-      _emoji('🧚', s * 0.58),
+      Image.asset(
+        fairyPose.asset,
+        width: s * 1.0,
+        height: s * 1.0,
+        filterQuality: FilterQuality.medium,
+        gaplessPlayback: true,
+      ),
     ],
   );
 }

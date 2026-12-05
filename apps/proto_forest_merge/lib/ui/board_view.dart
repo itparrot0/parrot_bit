@@ -75,6 +75,7 @@ class BoardView extends StatelessWidget {
     this.popTick = 0,
     this.selected,
     this.cave,
+    this.fairyPose = FairyPose.idle,
   });
 
   final ForestGame game;
@@ -94,6 +95,9 @@ class BoardView extends StatelessWidget {
 
   /// 동굴 그림 위에 겹칠 것 (요정의 요청 말풍선 등). 동굴 영역 크기로 놓인다.
   final Widget? cave;
+
+  /// 보드 위 요정의 자세·표정 (축복, 배달 때 잠깐 바뀐다).
+  final FairyPose fairyPose;
 
   @override
   Widget build(BuildContext context) {
@@ -174,6 +178,7 @@ class BoardView extends StatelessWidget {
                 active: popPos == p,
                 child: PieceView(
                   piece: piece,
+                  fairyPose: fairyPose,
                   reachable: piece is! LockedPiece || game.isReachable(p),
                 ),
               ),

@@ -25,6 +25,9 @@ class _Drag {
   final Pos from;
   final Piece piece;
   Offset global;
+
+  /// 마지막으로 끈 가로 방향 (요정이 그쪽을 본다).
+  double dx = 0;
 }
 
 /// 손을 뗀 뒤 조각이 제자리로 날아가는 움직임 하나.
@@ -39,8 +42,10 @@ class _Flight {
     this.duration = const Duration(milliseconds: 170),
     this.curve = Curves.easeOutCubic,
     this.onLand,
+    this.pose = FairyPose.idle,
   });
 
+  final FairyPose pose;
   final int id;
   final Piece piece;
 
@@ -94,12 +99,25 @@ class _GameScreenState extends State<GameScreen> {
         duration: Duration(milliseconds: back ? 300 : 220),
         curve: back ? Curves.easeOutBack : Curves.easeOutCubic,
         onLand: onLand,
+        pose: FairyPose.facing(to.dx - from.dx),
       ),
     );
   }
 
   ForestGame? _game;
   Timer? _timer;
+
+  /// 보드 위 요정의 표정. 잠깐 바뀌었다가 기본으로 돌아온다.
+  FairyPose _fairyPose = FairyPose.idle;
+  Timer? _poseTimer;
+
+  void _pose(FairyPose pose) {
+    _poseTimer?.cancel();
+    setState(() => _fairyPose = pose);
+    _poseTimer = Timer(const Duration(milliseconds: 1600), () {
+      if (mounted) setState(() => _fairyPose = FairyPose.idle);
+    });
+  }
 
   final _rootKey = GlobalKey();
   final _boardKey = GlobalKey();
@@ -133,6 +151,7 @@ class _GameScreenState extends State<GameScreen> {
   @override
   void dispose() {
     _timer?.cancel();
+    _poseTimer?.cancel();
     super.dispose();
   }
 
@@ -233,7 +252,10 @@ class _GameScreenState extends State<GameScreen> {
   void _onPanUpdate(DragUpdateDetails d) {
     final drag = _drag;
     if (drag == null) return;
-    setState(() => drag.global = d.globalPosition);
+    setState(() {
+      drag.global = d.globalPosition;
+      if (d.delta.dx.abs() > 0.5) drag.dx = d.delta.dx;
+    });
   }
 
   void _onPanEnd(DragEndDetails _) {
@@ -296,6 +318,7 @@ class _GameScreenState extends State<GameScreen> {
           onLand: () => setState(() => _pop(to)),
         );
         if (fairyBonus) {
+          _pose(FairyPose.love);
           _say(
             '✨ 요정의 축복! 한 단계 더 올라 ${result.name}${unlocked ? ' · 칸이 열렸어요' : ''}',
           );
@@ -305,6 +328,9 @@ class _GameScreenState extends State<GameScreen> {
         _changed();
       case Delivered(:final item, :final completed, :final toGoal):
         _fly(drag.piece, start, _cellCenter(to!), endScale: 0.2);
+        _pose(
+          toGoal || completed != null ? FairyPose.sparkle : FairyPose.happy,
+        );
         if (toGoal) {
           _say(g.won ? '🔮 첫 융합 완성!' : '${item.name}을(를) 바쳤어요 (첫 융합 재료)');
         } else if (completed != null) {
@@ -344,7 +370,9 @@ class _GameScreenState extends State<GameScreen> {
           child: child!,
         );
       },
-      child: IgnorePointer(child: PieceView(piece: f.piece)),
+      child: IgnorePointer(
+        child: PieceView(piece: f.piece, fairyPose: f.pose),
+      ),
     );
   }
 
@@ -496,6 +524,7 @@ class _GameScreenState extends State<GameScreen> {
                             popTick: _popTick,
                             selected: _selected,
                             cave: _cave(g),
+                            fairyPose: _fairyPose,
                           ),
                         ),
                       ),
@@ -567,7 +596,12 @@ class _GameScreenState extends State<GameScreen> {
       top: local.dy - size * 0.75,
       width: size,
       height: size,
-      child: IgnorePointer(child: PieceView(piece: drag.piece)),
+      child: IgnorePointer(
+        child: PieceView(
+          piece: drag.piece,
+          fairyPose: FairyPose.facing(drag.dx),
+        ),
+      ),
     );
   }
 
@@ -628,10 +662,15 @@ class _GameScreenState extends State<GameScreen> {
                 child: _ieumdol(w * 0.14, lit: g.won),
               ),
             Positioned(
-              left: w * 0.27,
-              top: h * 0.64,
+              left: w * 0.03,
+              bottom: 0,
+              height: h * 0.5,
               child: _wiggle(
-                Text('🧚', style: TextStyle(fontSize: w * 0.1)),
+                Image.asset(
+                  'assets/fairy/fairy_bust.png',
+                  fit: BoxFit.contain,
+                  filterQuality: FilterQuality.medium,
+                ),
                 active: speaker == Speaker.fairy,
               ),
             ),

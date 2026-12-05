@@ -22,6 +22,7 @@ lib/
 assets/forest/              보드판(board.webp)과 흙 칸 두 장 (소현 제공 이미지)
 assets/ui/                  상단 HUD 프레임·에너지/잎사귀/골드 바·메뉴 책·자원 아이콘 (소현 제공, ui/hud.dart)
 assets/items/               체인 아이템·생성기 그림 (<체인>_<단계>.png, <체인>_gen.png, 소현 제공 시트에서 추출)
+assets/fairy/               요정 상체(동굴 앞)와 보드 위 요정 자세·표정 8종 (소현 제공 시트에서 추출)
 ```
 
 보드판 이미지를 바꾸면 `BoardArt`(board_view.dart)의 이미지 크기와 칸 범위만 고친다.
