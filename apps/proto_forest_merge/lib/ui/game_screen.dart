@@ -798,10 +798,17 @@ class _GameScreenState extends State<GameScreen> {
             runSpacing: w * 0.008,
             children: [
               for (var i = 0; i < t.needs.length; i++)
-                Text(
-                  '${itemIcon(t.needs[i].chain, t.needs[i].level)} '
-                  '${itemName(t.needs[i].chain, t.needs[i].level)} '
-                  '${order.delivered[i]}/${t.needs[i].count}',
+                Text.rich(
+                  TextSpan(
+                    children: [
+                      itemSpan(t.needs[i].chain, t.needs[i].level, w * 0.07),
+                      TextSpan(
+                        text:
+                            ' ${itemName(t.needs[i].chain, t.needs[i].level)} '
+                            '${order.delivered[i]}/${t.needs[i].count}',
+                      ),
+                    ],
+                  ),
                   style: text.copyWith(
                     fontWeight: FontWeight.w600,
                     color: order.delivered[i] >= t.needs[i].count
@@ -854,10 +861,23 @@ class _GameScreenState extends State<GameScreen> {
       color: const Color(0xFFE9DDF7).withValues(alpha: 0.9),
       borderRadius: BorderRadius.circular(12),
     ),
-    child: Text(
+    child: Text.rich(
       g.goalRevealed
-          ? '첫 융합 ${[for (final (c, l) in goalParts) '${itemIcon(c, l)}${g.goalDelivered.contains((c, l)) ? '✅' : '⬜'}'].join(' ')}'
-          : '${g.act}막 ${actTitles[g.act - 1]} ${g.actProgress}/$storiesPerAct',
+          ? TextSpan(
+              children: [
+                const TextSpan(text: '첫 융합 '),
+                for (final (c, l) in goalParts) ...[
+                  itemSpan(c, l, 20),
+                  TextSpan(
+                    text: g.goalDelivered.contains((c, l)) ? '✅ ' : '⬜ ',
+                  ),
+                ],
+              ],
+            )
+          : TextSpan(
+              text:
+                  '${g.act}막 ${actTitles[g.act - 1]} ${g.actProgress}/$storiesPerAct',
+            ),
       style: const TextStyle(color: Color(0xFF3B2A17), fontSize: 12),
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
@@ -874,8 +894,9 @@ class _GameScreenState extends State<GameScreen> {
           style: const TextStyle(fontSize: 10.5),
           children: [
             resSpan(Res.leaf, spec.leafCost, 13),
-            if (spec.logCost > 0)
-              TextSpan(text: '+ ${itemIcon(Chain.wood, 3)}통나무${spec.logCost}'),
+            if (spec.logCost > 0) const TextSpan(text: '+ '),
+            if (spec.logCost > 0) itemSpan(Chain.wood, 3, 14),
+            if (spec.logCost > 0) TextSpan(text: '통나무${spec.logCost}'),
           ],
         ),
       );
@@ -892,9 +913,15 @@ class _GameScreenState extends State<GameScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(
-                '${spec.icon} ${spec.name} 열기',
-                style: const TextStyle(fontSize: 12),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  generatorImage(chain, 18),
+                  Text(
+                    ' ${spec.name} 열기',
+                    style: const TextStyle(fontSize: 12),
+                  ),
+                ],
               ),
               cost,
             ],

@@ -2,6 +2,28 @@ import 'package:flutter/material.dart';
 
 import '../domain/forest_game.dart';
 
+/// 체인 아이템 그림 (`assets/items/<체인>_<단계>.png`, 소현 제공).
+Widget itemImage(Chain chain, int level, double size) => Image.asset(
+  'assets/items/${chain.name}_$level.png',
+  width: size,
+  height: size,
+  filterQuality: FilterQuality.medium,
+);
+
+/// 생성기 그림 (`assets/items/<체인>_gen.png`).
+Widget generatorImage(Chain chain, double size) => Image.asset(
+  'assets/items/${chain.name}_gen.png',
+  width: size,
+  height: size,
+  filterQuality: FilterQuality.medium,
+);
+
+/// 글 사이에 넣는 아이템 그림.
+InlineSpan itemSpan(Chain chain, int level, double size) => WidgetSpan(
+  alignment: PlaceholderAlignment.middle,
+  child: itemImage(chain, level, size),
+);
+
 /// 칸 위의 조각 하나. 그림은 아직 이모지(임시)다.
 class PieceView extends StatelessWidget {
   const PieceView({
@@ -54,15 +76,18 @@ class PieceView extends StatelessWidget {
           height: s * 0.78,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: const Color(0xFFFFF4DC).withValues(alpha: 0.82),
-            border: Border.all(color: color, width: s * 0.035),
+            color: const Color(0xFFFFF4DC).withValues(alpha: 0.35),
+            border: Border.all(
+              color: color.withValues(alpha: 0.7),
+              width: s * 0.025,
+            ),
             boxShadow: [
               if (level == maxLevel)
                 const BoxShadow(color: Color(0xFFFFE27A), blurRadius: 12),
             ],
           ),
         ),
-        _emoji(itemIcon(chain, level), s * 0.42),
+        itemImage(chain, level, s * 0.7),
         Positioned(
           right: s * 0.04,
           bottom: s * 0.04,
@@ -90,15 +115,19 @@ class PieceView extends StatelessWidget {
     alignment: Alignment.center,
     children: [
       Container(
-        width: s * 0.86,
-        height: s * 0.86,
+        width: s * 0.9,
+        height: s * 0.9,
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(s * 0.2),
-          color: const Color(0xFF3E6B2F).withValues(alpha: 0.85),
-          border: Border.all(color: const Color(0xFFFFD45C), width: s * 0.04),
+          shape: BoxShape.circle,
+          gradient: RadialGradient(
+            colors: [
+              const Color(0xFFFFE9A8).withValues(alpha: 0.55),
+              const Color(0x00FFE9A8),
+            ],
+          ),
         ),
       ),
-      _emoji(spec.icon, s * 0.5),
+      generatorImage(spec.chain, s * 0.92),
       Positioned(
         bottom: s * 0.03,
         child: Text(

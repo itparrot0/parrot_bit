@@ -21,3 +21,4 @@ flutter:
   assets:
     - assets/forest/
     - assets/ui/
+    - assets/items/
