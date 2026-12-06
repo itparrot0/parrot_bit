@@ -3,13 +3,13 @@ import 'package:flutter/material.dart';
 /// 상단 HUD 아트 (`assets/ui/`, 소현 제공). 숫자는 원본을 반으로 줄인 이미지 기준 비율.
 abstract final class HudArt {
   static const frame = 'assets/ui/hud_frame.png'; // 1056×184
-  static const energy = 'assets/ui/bar_energy.png'; // 346×134
-  static const energyEmpty = 'assets/ui/bar_energy_empty.png';
+  /// 에너지 바 (왼쪽 배지를 지운 것, 346×134). 배지는 테마별 링+불꽃을 얹는다.
+  static const energy = 'assets/energy/bar_energy_plain.png';
+  static const energyEmpty = 'assets/energy/bar_energy_empty_plain.png';
   static const leaf = 'assets/ui/bar_leaf.png'; // 244×136
   static const gold = 'assets/ui/bar_gold.png'; // 261×104
   static const book = 'assets/ui/menu_book.png'; // 124×130
 
-  static const iconEnergy = 'assets/ui/icon_energy.png';
   static const iconLeaf = 'assets/ui/icon_leaf.png';
   static const iconCoin = 'assets/ui/icon_coin.png';
 
@@ -22,12 +22,60 @@ abstract final class HudArt {
   static const Rect energyFill = Rect.fromLTRB(0.375, 0.31, 0.899, 0.679);
 }
 
+/// 테마. 테마마다 에너지 배지(링 + 불꽃)가 다르다 (`assets/energy/`, 소현 제공).
+/// 순서와 이름은 가안: 숲 → 용광로 → 드래곤 → 실험실(타임머신).
+enum WorldTheme {
+  forest('숲'),
+  furnace('용광로'),
+  dragon('드래곤'),
+  lab('실험실');
+
+  const WorldTheme(this.label);
+  final String label;
+
+  String get ring => 'assets/energy/ring_$name.png';
+  String get flame => 'assets/energy/flame_$name.png';
+}
+
+/// 테마 에너지 배지: 어두운 바탕 위에 불꽃, 그 위에 링.
+Widget energyBadge(WorldTheme t, double size) => SizedBox(
+  width: size,
+  height: size,
+  child: Stack(
+    alignment: Alignment.center,
+    children: [
+      Container(
+        width: size * 0.62,
+        height: size * 0.62,
+        decoration: const BoxDecoration(
+          shape: BoxShape.circle,
+          gradient: RadialGradient(
+            colors: [Color(0xFF3A3150), Color(0xFF1C1828)],
+          ),
+        ),
+      ),
+      Image.asset(
+        t.flame,
+        width: size * 0.5,
+        height: size * 0.5,
+        filterQuality: FilterQuality.medium,
+      ),
+      Image.asset(
+        t.ring,
+        width: size,
+        height: size,
+        filterQuality: FilterQuality.medium,
+      ),
+    ],
+  ),
+);
+
 /// 자원 아이콘 (보상·비용 글 사이에 넣는다).
 enum Res { energy, leaf, coin }
 
 Widget resIcon(Res r, double size) => Image.asset(
   switch (r) {
-    Res.energy => HudArt.iconEnergy,
+    Res.energy => WorldTheme.forest.flame,
     Res.leaf => HudArt.iconLeaf,
     Res.coin => HudArt.iconCoin,
   },
@@ -59,7 +107,10 @@ class Hud extends StatelessWidget {
     required this.leaves,
     required this.coins,
     required this.onMenu,
+    this.theme = WorldTheme.forest,
   });
+
+  final WorldTheme theme;
 
   final int energy;
   final int maxEnergy;
@@ -104,6 +155,7 @@ class Hud extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     _EnergyBar(
+                      theme: theme,
                       height: barH,
                       value: energy,
                       max: maxEnergy,
@@ -152,12 +204,14 @@ TextStyle _num(double size) => TextStyle(
 
 class _EnergyBar extends StatelessWidget {
   const _EnergyBar({
+    required this.theme,
     required this.height,
     required this.value,
     required this.max,
     required this.sub,
   });
 
+  final WorldTheme theme;
   final double height;
   final int value;
   final int max;
@@ -173,6 +227,7 @@ class _EnergyBar extends StatelessWidget {
       width: w,
       height: height,
       child: Stack(
+        clipBehavior: Clip.none,
         children: [
           Positioned.fill(
             child: Image.asset(HudArt.energyEmpty, fit: BoxFit.fill),
@@ -207,6 +262,11 @@ class _EnergyBar extends StatelessWidget {
                 ),
               ),
             ),
+          ),
+          Positioned(
+            left: -height * 0.06,
+            top: -height * 0.06,
+            child: energyBadge(theme, height * 1.12),
           ),
         ],
       ),

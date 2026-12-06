@@ -495,20 +495,54 @@ class _GameScreenState extends State<GameScreen> {
     });
   }
 
+  /// 에너지 배지 테마. 프로토타입은 숲뿐이라 메뉴에서 미리보기로만 바꾼다 (저장 안 함).
+  WorldTheme _theme = WorldTheme.forest;
+
   Future<void> _menu() async {
     final restart = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
         title: const Text('숲 머지 프로토타입'),
-        content: const Text(
-          '• 생성기를 탭하면 에너지 1로 아이템이 나와요\n'
-          '• 같은 아이템 2개를 겹치면 다음 단계\n'
-          '• 요정은 어디로든 끌어서 옮길 수 있어요\n'
-          '• 동굴 앞 요정이 부탁을 하나씩 해요 (📜 이야기 부탁 → 일상 부탁 2개 → 다음 이야기). 아이템은 보드 위 요정에게 끌어다 놓아요\n'
-          '• 묶인 칸은 끊어진 연결이에요. 같은 아이템을 겹쳐 머지하면 풀리고 이음돌까지 빛줄기가 이어져요\n'
-          '• 막의 이야기 부탁 3개를 마치면 생성기를 깨울 수 있어요 (1막 끝 꽃밭, 2막 끝 이끼 낀 바위)\n'
-          '• 요정 곁 8칸은 꽃 핀 흙이에요. 거기서 합치면 10% 확률로 한 단계 더\n'
-          '• 3막 끝에 첫 융합(축복받은 광석)이 공개돼요',
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              '• 생성기를 탭하면 에너지 1로 아이템이 나와요\n'
+              '• 같은 아이템 2개를 겹치면 다음 단계\n'
+              '• 요정은 어디로든 끌어서 옮길 수 있어요\n'
+              '• 동굴 앞 요정이 부탁을 하나씩 해요 (📜 이야기 부탁 → 일상 부탁 2개 → 다음 이야기). 아이템은 보드 위 요정에게 끌어다 놓아요\n'
+              '• 묶인 칸은 끊어진 연결이에요. 같은 아이템을 겹쳐 머지하면 풀리고 이음돌까지 빛줄기가 이어져요\n'
+              '• 막의 이야기 부탁 3개를 마치면 생성기를 깨울 수 있어요 (1막 끝 꽃밭, 2막 끝 이끼 낀 바위)\n'
+              '• 요정 곁 8칸은 꽃 핀 흙이에요. 거기서 합치면 10% 확률로 한 단계 더\n'
+              '• 3막 끝에 첫 융합(축복받은 광석)이 공개돼요',
+            ),
+            const SizedBox(height: 12),
+            const Text(
+              '테마별 에너지 미리보기',
+              style: TextStyle(fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 6),
+            StatefulBuilder(
+              builder: (c, setLocal) => Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final t in WorldTheme.values)
+                    ChoiceChip(
+                      avatar: energyBadge(t, 24),
+                      label: Text(t.label),
+                      selected: _theme == t,
+                      showCheckmark: false,
+                      onSelected: (_) {
+                        setLocal(() {});
+                        setState(() => _theme = t);
+                      },
+                    ),
+                ],
+              ),
+            ),
+          ],
         ),
         actions: [
           TextButton(
@@ -688,6 +722,7 @@ class _GameScreenState extends State<GameScreen> {
             leaves: g.leaves,
             coins: g.coins,
             onMenu: _menu,
+            theme: _theme,
           ),
         ),
         Padding(
