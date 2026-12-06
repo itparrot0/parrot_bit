@@ -6,12 +6,16 @@ library;
 
 import 'catalog.dart';
 
-enum Speaker { fairy, dwarf, narrator }
+/// 말하는 이. [scientist]는 플레이어(드래곤에게 소환된 미치광이 과학자, 기획 보강 6).
+/// [dragon]은 아직 목소리로만 나온다.
+enum Speaker { fairy, dwarf, narrator, scientist, dragon }
 
 const Map<Speaker, String> speakerName = {
   Speaker.fairy: '요정',
   Speaker.dwarf: '드워프',
   Speaker.narrator: '',
+  Speaker.scientist: '과학자',
+  Speaker.dragon: '???',
 };
 
 class Line {
@@ -28,7 +32,21 @@ const int storiesPerAct = 3;
 /// 스토리 주문 하나를 마치면 다음 스토리 주문까지 나오는 일상 주문 수 (기획 초안 1:2).
 const int dailiesBetweenStories = 2;
 
-const Speaker _f = Speaker.fairy, _d = Speaker.dwarf, _n = Speaker.narrator;
+const Speaker _f = Speaker.fairy,
+    _d = Speaker.dwarf,
+    _n = Speaker.narrator,
+    _s = Speaker.scientist,
+    _g = Speaker.dragon;
+
+/// 새 게임 첫 장면: 드래곤의 부름으로 과학자가 숲에 떨어진다.
+/// 과학자만 엉뚱하고, 요정은 진지하게 (기획 보강 6의 톤 대비).
+const List<Line> introScene = [
+  Line(_n, '번쩍! 실험실 냄새 대신 축축한 풀 냄새가 난다.'),
+  Line(_g, '...합치는 자여. 이 세계를 부탁한다.'),
+  Line(_s, '누구야?! 내 원심분리기는 어디 갔지? 아니, 그보다 이 버섯 표본 좀 챙기고...'),
+  Line(_f, '그 손의 빛... 이음의 힘이야. 당신, 합칠 수 있어?'),
+  Line(_s, '합성 말인가? 그건 내 전공이지! 크하하!'),
+];
 
 /// 스토리 주문 9개 (막마다 3개). 순서대로 하나씩 나오고 ↻로 바꿀 수 없다.
 const List<OrderTemplate> storyOrders = [
@@ -43,6 +61,7 @@ const List<OrderTemplate> storyOrders = [
     done: [
       Line(_f, '따뜻해... 이렇게 따뜻한 거 정말 오랜만이야.'),
       Line(_f, '내 곁 꽃 핀 흙에서 합쳐 봐. 가끔 한 단계 더 자랄 거야!'),
+      Line(_s, '촉매 없이 반응이 한 단계 더? 이 꽃, 논문감인데!'),
     ],
   ),
   OrderTemplate(
@@ -64,6 +83,7 @@ const List<OrderTemplate> storyOrders = [
     done: [
       Line(_f, '이 냇가엔 다리가 있었어. 동굴까지 이어지는.'),
       Line(_f, '꽃밭이 다시 피면 좋을 텐데... 나뭇잎이 조금 더 필요해.'),
+      Line(_s, '하중 계산은 내게 맡겨! ...아, 계산기가 없지.'),
     ],
   ),
   // ── 2막 다시 피는 숲 ──
@@ -96,6 +116,7 @@ const List<OrderTemplate> storyOrders = [
     done: [
       Line(_f, '등불을 만들어 주던 친구가 저 동굴 안에 있어. 날 기억할까?'),
       Line(_n, '동굴 입구의 이끼 낀 바위가 흔들린다.'),
+      Line(_s, '움직이는 바위라니! 표본 채취 시간이다!'),
     ],
   ),
   // ── 3막 동굴의 이웃 ──
@@ -107,7 +128,11 @@ const List<OrderTemplate> storyOrders = [
     leaves: 15,
     stone: 5,
     request: '동굴로 가는 다리를 놓자. 그 친구를 다시 만나고 싶어.',
-    done: [Line(_d, '흥, 다리를 놓든 말든.'), Line(_f, '...그래도 포기 안 할 거야.')],
+    done: [
+      Line(_d, '흥, 다리를 놓든 말든.'),
+      Line(_s, '저 무뚝뚝함... 연구 대상으로 아주 흥미로운데?'),
+      Line(_f, '...그래도 포기 안 할 거야.'),
+    ],
   ),
   OrderTemplate(
     id: 's3_2',
@@ -139,6 +164,7 @@ const Map<Chain, List<Line>> unlockScenes = {
   Chain.flower: [
     Line(_n, '잠들어 있던 꽃밭이 빛을 받아 깨어난다.'),
     Line(_f, '꽃이 피니까 내 힘도 더 돌아오는 것 같아!'),
+    Line(_s, '빛나는 꽃가루! 한 병만 채집해도 되겠지?'),
   ],
   Chain.stone: [
     Line(_n, '바위 아래에서 빛을 잃은 이음돌이 드러나고, 동굴 길이 열린다.'),
@@ -151,6 +177,7 @@ const Map<Chain, List<Line>> unlockScenes = {
 const List<Line> finaleScene = [
   Line(_f, '우리가 함께 만들던 거야. 이제 기억나?'),
   Line(_d, '...이 빛, 알아. 용광로에 불을 붙여야겠군. 들어와, 여행자.'),
+  Line(_s, '용광로? 고온 실험이라니, 심장이 뛰는군!'),
   Line(_n, '숲의 이음돌이 다시 빛난다.'),
 ];
 

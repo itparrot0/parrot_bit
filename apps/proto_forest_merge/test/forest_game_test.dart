@@ -389,4 +389,11 @@ void main() {
     final h = ForestGame.fromJson(g.toJson())!;
     expect(h.toJson(), g.toJson());
   });
+
+  test('새 게임은 과학자가 숲에 떨어지는 장면으로 시작한다', () {
+    final g = ForestGame(random: FixedRandom([0.9]), intro: true);
+    expect(g.scene, isNotEmpty);
+    expect(g.scene.map((l) => l.speaker), contains(Speaker.scientist));
+    expect(ForestGame(random: FixedRandom([0.9])).scene, isEmpty);
+  });
 }

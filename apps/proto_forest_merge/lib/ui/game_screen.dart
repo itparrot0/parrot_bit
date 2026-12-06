@@ -144,7 +144,10 @@ class _GameScreenState extends State<GameScreen> {
   }
 
   Future<void> _load() async {
-    final g = widget.initial ?? await widget.repository.load() ?? ForestGame();
+    final g =
+        widget.initial ??
+        await widget.repository.load() ??
+        ForestGame(intro: true);
     g.tick(DateTime.now());
     if (mounted) setState(() => _game = g);
   }
@@ -424,7 +427,7 @@ class _GameScreenState extends State<GameScreen> {
   Future<void> _restart() async {
     await widget.repository.clear();
     setState(() {
-      _game = ForestGame();
+      _game = ForestGame(intro: true);
       _selected = null;
     });
   }
@@ -668,13 +671,27 @@ class _GameScreenState extends State<GameScreen> {
               height: h * 0.44,
               child: _wiggle(
                 Image.asset(
-                  'assets/fairy/fairy_bust.png',
+                  'assets/cast/fairy_bust.png',
                   fit: BoxFit.contain,
                   filterQuality: FilterQuality.medium,
                 ),
                 active: speaker == Speaker.fairy,
               ),
             ),
+            if (line != null)
+              Positioned(
+                right: 0,
+                bottom: 0,
+                height: h * 0.46,
+                child: _wiggle(
+                  Image.asset(
+                    'assets/cast/scientist_bust.png',
+                    fit: BoxFit.contain,
+                    filterQuality: FilterQuality.medium,
+                  ),
+                  active: speaker == Speaker.scientist,
+                ),
+              ),
             if (g.furnaceTeased)
               Positioned(
                 right: w * 0.25,
@@ -872,29 +889,69 @@ class _GameScreenState extends State<GameScreen> {
         ],
       );
     }
-    // 소현 제공 말풍선 (assets/ui/bubble_*.png, 1033x380). 꼬리는 말하는 쪽:
-    // 요정(왼쪽 상체)은 왼쪽, 드워프는 오른쪽. 모서리 장식은 그대로 두고 가운데만 늘린다.
+    // 말하는 이에 따라 말풍선 그림(소현 제공)과 꼬리가 바뀐다. 모서리 장식은 그대로 두고 가운데만 늘린다.
     final speaker =
         line?.speaker ??
         (order?.template.isStory == true
             ? order!.template.speaker
             : Speaker.fairy);
+    if (speaker == Speaker.scientist) {
+      // 과학자 말풍선 (assets/ui/bubble_lab*.png, 틀 825x780 + 꼬리 따로).
+      // 꼬리는 오른쪽 아래 과학자 쪽, 틀 아래 테두리 뒤로 살짝 숨긴다.
+      const art = 4.5;
+      return Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Positioned(
+            right: w * 0.09,
+            bottom: -125 / art + 14,
+            width: 130 / art,
+            height: 125 / art,
+            child: Image.asset(
+              'assets/ui/bubble_lab_tail_r.png',
+              filterQuality: FilterQuality.medium,
+            ),
+          ),
+          const Positioned.fill(
+            child: NineSlice(
+              asset: 'assets/ui/bubble_lab.png',
+              centerSlice: Rect.fromLTRB(180, 300, 680, 690),
+              scale: art,
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              175 / art,
+              165 / art,
+              140 / art,
+              80 / art,
+            ),
+            child: body,
+          ),
+        ],
+      );
+    }
+    // 숲 말풍선 (assets/ui/bubble_*.png, 1033x380). 꼬리는 말하는 쪽:
+    // 요정(왼쪽 상체)은 왼쪽, 드워프는 오른쪽, 해설·드래곤 목소리는 꼬리 없음.
     const art = 3.5; // 그림 px → 화면 논리 px 비율
+    final asset = switch (speaker) {
+      Speaker.fairy => 'assets/ui/bubble_left.png',
+      Speaker.dwarf => 'assets/ui/bubble_right.png',
+      _ => 'assets/ui/bubble_none.png',
+    };
     return Stack(
       children: [
         Positioned.fill(
           child: NineSlice(
-            asset: speaker == Speaker.dwarf
-                ? 'assets/ui/bubble_right.png'
-                : 'assets/ui/bubble_left.png',
+            asset: asset,
             centerSlice: const Rect.fromLTRB(200, 165, 830, 205),
             scale: art,
           ),
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(
-            60 / art,
-            84 / art,
+            70 / art,
+            100 / art,
             60 / art,
             150 / art,
           ),

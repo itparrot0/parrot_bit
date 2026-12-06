@@ -131,7 +131,8 @@ final class SpawnBlocked extends SpawnResult {
 
 /// 숲 테마 한 판의 상태와 규칙. Flutter 없이 테스트한다.
 class ForestGame {
-  ForestGame({Random? random, DateTime? now})
+  /// [intro]: 새 게임 첫 장면(과학자가 숲에 떨어지는 장면)을 넣는다.
+  ForestGame({Random? random, DateTime? now, bool intro = false})
     : _random = random ?? Random(),
       lastRegen = now ?? DateTime.now() {
     startLocked().forEach((p, e) => _cells[p] = LockedPiece(e.$1, e.$2));
@@ -142,6 +143,7 @@ class ForestGame {
     }
     unlockedGenerators.add(Chain.wood);
     _refillOrders();
+    if (intro) scene.addAll(introScene);
   }
 
   ForestGame._empty(this._random, this.lastRegen);
