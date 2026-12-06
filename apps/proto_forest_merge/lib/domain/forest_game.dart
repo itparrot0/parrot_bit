@@ -202,6 +202,9 @@ class ForestGame {
 
   bool get won => goalDelivered.length == goalParts.length;
 
+  /// 융합 메뉴(실험 플라스크)가 열렸나. 지금은 첫 융합이 공개되는 3막 끝에 열린다.
+  bool get fusionUnlocked => goalRevealed;
+
   /// 돌 생성기가 열리면 드워프가 용광로를 예고한다.
   bool get furnaceTeased => unlockedGenerators.contains(Chain.stone);
 

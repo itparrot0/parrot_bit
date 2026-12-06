@@ -397,6 +397,69 @@ class _GameScreenState extends State<GameScreen> {
     _changed();
   }
 
+  /// 융합 메뉴. 잠겨 있으면 언제 열리는지만 알려준다.
+  void _openFusion() {
+    final g = _game!;
+    if (!g.fusionUnlocked) {
+      _say('융합 실험은 3막을 마치면 열려요');
+      return;
+    }
+    showDialog<void>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Row(
+          children: [
+            Image.asset('assets/ui/menu_fusion.png', width: 32, height: 32),
+            const SizedBox(width: 8),
+            const Text('융합 실험'),
+          ],
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              '축복받은 광석',
+              style: TextStyle(fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                for (final (i, (ch, l)) in goalParts.indexed) ...[
+                  if (i > 0)
+                    const Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 6),
+                      child: Text('+'),
+                    ),
+                  Opacity(
+                    opacity: g.goalDelivered.contains((ch, l)) ? 1 : 0.5,
+                    child: itemImage(ch, l, 44),
+                  ),
+                  Text(g.goalDelivered.contains((ch, l)) ? '✅' : ''),
+                ],
+                const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 6),
+                  child: Text('→ 🔮'),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              [for (final (ch, l) in goalParts) itemName(ch, l)].join(' + ') +
+                  '\n재료를 보드 위 요정에게 가져다주세요.',
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(c),
+            child: const Text('닫기'),
+          ),
+        ],
+      ),
+    );
+  }
+
   void _showWin() {
     showDialog<void>(
       context: context,
@@ -1070,6 +1133,8 @@ class _GameScreenState extends State<GameScreen> {
               ],
             ),
           ),
+          const SizedBox(width: 8),
+          _fusionButton(g),
           const Spacer(),
           if (g.act == 1 && g.actComplete) unlockButton(Chain.flower),
           if (g.act == 2 && g.actComplete) unlockButton(Chain.stone),
@@ -1079,6 +1144,69 @@ class _GameScreenState extends State<GameScreen> {
               style: const TextStyle(color: Colors.white60),
             ),
         ],
+      ),
+    );
+  }
+
+  /// 융합 메뉴 버튼 (소현 제공 플라스크). 잠겨 있으면 흑백에 자물쇠.
+  Widget _fusionButton(ForestGame g) {
+    final open = g.fusionUnlocked;
+    Widget flask = Image.asset(
+      'assets/ui/menu_fusion.png',
+      width: 34,
+      height: 34,
+      filterQuality: FilterQuality.medium,
+    );
+    if (!open) {
+      flask = Opacity(
+        opacity: 0.55,
+        child: ColorFiltered(
+          colorFilter: const ColorFilter.matrix([
+            0.33, 0.33, 0.33, 0, 0, //
+            0.33, 0.33, 0.33, 0, 0, //
+            0.33, 0.33, 0.33, 0, 0, //
+            0, 0, 0, 1, 0,
+          ]),
+          child: flask,
+        ),
+      );
+    }
+    return GestureDetector(
+      onTap: _openFusion,
+      child: Container(
+        width: 60,
+        height: 52,
+        decoration: BoxDecoration(
+          color: open ? const Color(0xFF4A3466) : Colors.white10,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: open ? const Color(0xFFB58CE0) : Colors.white24,
+          ),
+        ),
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                flask,
+                Text(
+                  '융합',
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: open ? Colors.white : Colors.white54,
+                  ),
+                ),
+              ],
+            ),
+            if (!open)
+              const Positioned(
+                right: 4,
+                top: 3,
+                child: Text('🔒', style: TextStyle(fontSize: 11)),
+              ),
+          ],
+        ),
       ),
     );
   }

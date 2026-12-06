@@ -29,4 +29,28 @@ void main() {
     expect(game.cells.values.whereType<ItemPiece>().length, before + 1);
     expect(await repo.load(), isNotNull);
   });
+
+  testWidgets('융합 메뉴: 잠겨 있으면 안 열리고, 3막을 마치면 레시피가 뜬다', (tester) async {
+    tester.view.physicalSize = const Size(390 * 3, 844 * 3);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+
+    final game = ForestGame(random: Random(1));
+    final repo = SaveRepository(InMemoryKeyValueStore());
+    await tester.pumpWidget(
+      MaterialApp(
+        home: GameScreen(repository: repo, initial: game),
+      ),
+    );
+    await tester.pump();
+    await tester.tap(find.text('융합'));
+    await tester.pump();
+    expect(find.text('융합 실험'), findsNothing);
+
+    game.storyDone = 9;
+    await tester.tap(find.text('융합'));
+    await tester.pumpAndSettle();
+    expect(find.text('융합 실험'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5)); // 안내 문구 타이머
+  });
 }
