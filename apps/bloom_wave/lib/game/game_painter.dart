@@ -29,6 +29,10 @@ const soilBed = Color(0xFFB39878);
 const soilCover = Color(0xFF8A6A4C);
 const soilSpeck = Color(0xFF6B4F37);
 
+/// 색 덩어리는 개화할 때만 드러난다 (2026-12-08 소현 님): 뿌리는 씨앗과 싹에는 칸 색을 쓰지 않는다
+const seedNeutral = Color(0xFFE9DCC0);
+const sproutNeutral = Color(0xFFF4EFE4);
+
 /// 흙덩이가 살짝 부풀었다 자리 잡는 곡선 (0→1, 최대 약 1.06)
 double _outBackSoft(double t) {
   const c1 = 0.9, c3 = c1 + 1;
@@ -227,7 +231,7 @@ class GamePainter extends CustomPainter {
   }
 
   /// 흙 층 (2026-12-08): 칸 스프라이트보다 먼저, 보드의 모든 칸(빈 칸 포함)에 그린다.
-  /// - 뿌리기 중: 빈 흙 위로 그림 색 씨앗이 떨어지고, 위에서부터 흙덩이가 덮는다
+  /// - 뿌리기 중: 빈 흙 위로 색 없는 씨앗이 모든 칸(빈 칸 포함)에 떨어지고, 위에서부터 흙덩이가 덮는다
   /// - 덮인 뒤: 씨앗 칸과 빈 칸이 똑같은 흙이라 그림의 모양·색이 보이지 않는다
   /// - 개화한 칸: 흙이 걷히고 그림 색 바탕이 드러난다 (꽃은 그 위에 스프라이트로)
   void _soil(Canvas canvas) {
@@ -252,8 +256,9 @@ class GamePainter extends CustomPainter {
         continue;
       }
       final cov = fx.cover(i);
-      if (ci != e.empty && cov < 1) {
-        // 씨앗: 위에서 떨어져 톡 내려앉는다 (흙이 덮이기 전까지 보임)
+      // 빈 칸에도 씨앗을 뿌린다 — 씨앗이 떨어지는 자리로 그림 모양이 드러나지 않게
+      if (cov < 1) {
+        // 씨앗(색 없음): 위에서 떨어져 톡 내려앉는다 (흙이 덮이기 전까지 보임)
         final f = fx.seedFall(i);
         if (f > 0) {
           final k = 1 - (1 - f) * (1 - f);
@@ -261,7 +266,7 @@ class GamePainter extends CustomPainter {
           canvas.save();
           canvas.translate(at.dx, at.dy);
           canvas.scale(0.7 + 0.3 * k);
-          drawSeedGlyph(canvas, Offset.zero, cs * 1.1, _colors[ci]);
+          drawSeedGlyph(canvas, Offset.zero, cs * 1.1, seedNeutral);
           canvas.restore();
         }
       }
@@ -375,7 +380,7 @@ class GamePainter extends CustomPainter {
         L.cellCenter(i),
         cs * spriteCellScale * fx.celebrateScale(i) / sh.size,
         frame,
-        _colors[ci],
+        st == e.bloom ? _colors[ci] : sproutNeutral, // 싹은 색 없이 (개화해야 색이 드러난다)
         alpha,
       );
     }
@@ -422,7 +427,7 @@ class GamePainter extends CustomPainter {
           canvas,
           Offset.zero,
           cs * 0.95,
-          mix(col, Colors.white, 0.75),
+          sproutNeutral,
           sy: fx.sproutScaleY(i),
         );
       } else if (st == e.bloom) {
