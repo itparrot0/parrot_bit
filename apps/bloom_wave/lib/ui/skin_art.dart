@@ -32,7 +32,12 @@ Path _bell(Offset top, double r) {
     Path()
       ..moveTo(c.dx - r, c.dy)
       ..lineTo(c.dx - r * 1.45, c.dy + r * 1.05)
-      ..quadraticBezierTo(c.dx, c.dy + r * 0.7, c.dx + r * 1.45, c.dy + r * 1.05)
+      ..quadraticBezierTo(
+        c.dx,
+        c.dy + r * 0.7,
+        c.dx + r * 1.45,
+        c.dy + r * 1.05,
+      )
       ..lineTo(c.dx + r, c.dy)
       ..close(),
   ]);
@@ -73,7 +78,10 @@ Path _build(String id) {
       return _union([
         Path.combine(
           PathOperation.difference,
-          _union([petals, _circles([(_c, 20)])]),
+          _union([
+            petals,
+            _circles([(_c, 20)]),
+          ]),
           _circles([(_c, 13)]),
         ),
         _circles([(_c, 6)]),

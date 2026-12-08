@@ -119,7 +119,7 @@ class GameScreenState extends State<GameScreen>
         },
         onDeploy: (slot, _, lane) {
           app.sfx.tap();
-          fx.finishSow(); // 흙 덮기 연출 중에 넣으면 연출을 바로 끝낸다
+          fx.finishCover(); // 흙이 덮이는 중에 넣으면 바로 다 덮는다
           fx.fly(slot, lane);
           // 줄의 마지막 물방울을 넣었으면 그 줄 영역을 없애고 남은 줄을 가운데로 (다시 배치)
           if (controller.state.lanes[lane].isEmpty) setState(() {});
@@ -204,11 +204,12 @@ class GameScreenState extends State<GameScreen>
       fx.syncBoard(controller.state);
     } else {
       // 화면 크기가 바뀌면 연출 상태는 버리고 다시 그린다
-      final now = fx.now, sow = fx.sowStart;
+      final now = fx.now, sow = fx.sowStart, cover = fx.coverStart;
       fx.dispose();
       fx = GameFx(level, nl)..now = now;
       fx.syncBoard(controller.state);
-      fx.sowStart = sow; // 흙 덮기 연출은 다시 하지 않는다
+      fx.sowStart = sow; // 씨앗 뿌리기·흙 덮기는 다시 하지 않는다
+      fx.coverStart = cover;
     }
     return nl;
   }
@@ -237,9 +238,10 @@ class GameScreenState extends State<GameScreen>
     // 게임 진행(틱)을 연출보다 먼저
     controller.update(dt);
     _spendX2(dt);
-    // 안내창이 모두 닫히면 빈 흙에 씨앗을 뿌리고 흙을 덮는다 (스테이지 시작·재시작마다 한 번)
+    // 안내창이 모두 닫히면 빈 흙(화단)에 색 씨앗을 뿌리고 [플레이]를 기다린다 (스테이지 시작·재시작마다)
     if (fx.sowStart == null && _panel == _Panel.none && !_ended) {
       fx.startSow();
+      setState(() {});
     }
     fx.update(dt);
   }
@@ -295,6 +297,7 @@ class GameScreenState extends State<GameScreen>
   /// 아이템 칸을 눌렀을 때 (테스트도 부른다)
   Future<void> useItem(ItemKind k) async {
     if (_ended || _panel != _Panel.none) return;
+    if (fx.awaitingPlay) play();
     final d = app.save.data;
     if (!d.itemsUnlocked.contains(k)) {
       app.sfx.deny();
@@ -401,9 +404,19 @@ class GameScreenState extends State<GameScreen>
 
   // ---------- 입력 ----------
 
+  /// [플레이]: 흙을 덮어 씨앗(그림 색)을 가리고 플레이를 시작한다 (2026-12-08)
+  void play() {
+    if (!fx.awaitingPlay) return;
+    app.sfx.click();
+    fx.startCover();
+    setState(() {});
+  }
+
   /// lane 줄의 맨 앞을 넣는다 (테스트도 부른다)
   void tap(int lane) {
     if (_panel != _Panel.none) return;
+    // 씨앗을 보는 중에 물방울을 넣으면 [플레이]도 함께 누른 것으로 친다
+    if (fx.awaitingPlay) play();
     if (lanesLocked) {
       app.sfx.deny();
       return;
@@ -791,6 +804,27 @@ class GameScreenState extends State<GameScreen>
                           onTap: () => useItem(def.kind),
                           fx: fx,
                         ),
+                      ),
+                    ),
+                  // 씨앗을 다 뿌린 화단: 색을 보고 [플레이]를 누르면 흙이 덮이며 시작 (2026-12-08)
+                  if (fx.awaitingPlay && _panel == _Panel.none)
+                    At(
+                      x: kW / 2,
+                      y: L.slots.first.dy, // 빈 슬롯 줄 위 (대기열을 가리지 않게)
+                      w: 520,
+                      h: 170,
+                      child: PillButton(
+                        app.t('play'),
+                        key: const ValueKey('btn-sow-play'),
+                        w: 480,
+                        h: 150,
+                        size: 56,
+                        leading: const Icon(
+                          Icons.play_arrow_rounded,
+                          color: Colors.white,
+                          size: 64,
+                        ),
+                        onTap: play,
                       ),
                     ),
                   // 완성 마무리 연출: 탭하면 건너뛰기, FULL BLOOM 글자

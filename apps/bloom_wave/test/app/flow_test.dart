@@ -54,6 +54,33 @@ Future<void> playToClear(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets('스테이지 시작: 색 씨앗을 보여 주고 [플레이]를 누르면 흙이 덮인다 (2026-12-08)', (
+    tester,
+  ) async {
+    await phone(tester);
+    final h = Harness(data: SaveData(unlocked: 6));
+    await tester.pumpWidget(h.app);
+    await tester.pump();
+    await tester.tap(byKey('btn-start'));
+    await advance(tester, 400);
+    final g = game(tester);
+    expect(g.fx.awaitingPlay, isTrue);
+    expect(byKey('btn-sow-play'), findsOneWidget);
+    // 기다려도 덮이지 않는다
+    await advance(tester, 3000);
+    expect(g.fx.awaitingPlay, isTrue);
+    expect(g.fx.cover(0), 0);
+    await tester.tap(byKey('btn-sow-play'));
+    await advance(tester, 1200);
+    expect(byKey('btn-sow-play'), findsNothing);
+    expect(g.fx.covering, isFalse);
+    expect(g.fx.cover(0), 1);
+    // 재시작하면 다시 씨앗부터
+    g.controller.restart();
+    await advance(tester, 200);
+    expect(g.fx.awaitingPlay, isTrue);
+  });
+
   testWidgets('홈: 스테이지 시작·상점·스킨 뽑기 버튼과 골드 (지난 스테이지 메뉴 없음)', (tester) async {
     await phone(tester);
     final h = Harness();

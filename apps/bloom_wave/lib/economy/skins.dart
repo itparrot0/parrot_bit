@@ -35,13 +35,7 @@ class SkinDef {
 const defaultSkinId = 'tulip';
 
 const List<SkinDef> skins = [
-  SkinDef(
-    id: 'tulip',
-    ko: '튤립',
-    en: 'Tulip',
-    color: 0xE5484D,
-    isDefault: true,
-  ),
+  SkinDef(id: 'tulip', ko: '튤립', en: 'Tulip', color: 0xE5484D, isDefault: true),
   SkinDef(id: 'lily', ko: '은방울꽃', en: 'Lily of the Valley', color: 0x46A758),
   SkinDef(id: 'forgetmenot', ko: '물망초', en: 'Forget-me-not', color: 0x3E63DD),
 ];
