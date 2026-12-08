@@ -20,8 +20,20 @@ bool previewLit(int? preview, int colorIndex, int cellState) =>
     preview != null && preview == colorIndex && cellState == e.sprout;
 
 /// 씨앗 칸의 불투명도. 2026-11-23 에는 칸 색이 든 씨앗을 흐리게(0.2) 그렸다.
-/// 2026-11-29 스킨 교체로 씨앗에는 칸 색이 없어(색 없는 씨앗 한 알) 흐리게 할 까닭이 없어져 1.0
+/// 2026-11-29 스킨 교체로 씨앗에는 칸 색이 없어(색 없는 씨앗 한 알) 흐리게 할 까닭이 없어져 1.0.
+/// 2026-12-08 부터 씨앗은 흙에 덮여 그리지 않는다 — 발아 첫 프레임(씨앗 그림)에만 쓴다
 const double seedAlpha = 1.0;
+
+/// 보드의 흙 (2026-12-08): 씨앗을 뿌리기 전의 빈 흙(바탕), 씨앗을 덮은 흙덩이, 흙 알갱이
+const soilBed = Color(0xFFB39878);
+const soilCover = Color(0xFF8A6A4C);
+const soilSpeck = Color(0xFF6B4F37);
+
+/// 흙덩이가 살짝 부풀었다 자리 잡는 곡선 (0→1, 최대 약 1.06)
+double _outBackSoft(double t) {
+  const c1 = 0.9, c3 = c1 + 1;
+  return 1 + c3 * math.pow(t - 1, 3) + c1 * math.pow(t - 1, 2);
+}
 
 /// "?" 물방울을 숨긴 채 그리나: 숨김 물방울이 맨 위(k = 0, 탭할 자리)가 아닐 때. 맨 위에 오면 색·크기가 드러난다
 bool showsAsMystery(e.Drop d, int k) => d.hidden && k > 0;
@@ -203,14 +215,109 @@ class GamePainter extends CustomPainter {
         L.boardOuter,
         Radius.circular(boardRadius(L.pad)),
       ),
-      Paint()..color = C.boardBg,
+      Paint()..color = soilBed,
     );
+    _soil(canvas);
     if (sprites.ready(skinId)) {
       _cellsSprites(canvas);
     } else {
       _cellsCode(canvas);
     }
     if (fx.dim) canvas.restore();
+  }
+
+  /// 흙 층 (2026-12-08): 칸 스프라이트보다 먼저, 보드의 모든 칸(빈 칸 포함)에 그린다.
+  /// - 뿌리기 중: 빈 흙 위로 그림 색 씨앗이 떨어지고, 위에서부터 흙덩이가 덮는다
+  /// - 덮인 뒤: 씨앗 칸과 빈 칸이 똑같은 흙이라 그림의 모양·색이 보이지 않는다
+  /// - 개화한 칸: 흙이 걷히고 그림 색 바탕이 드러난다 (꽃은 그 위에 스프라이트로)
+  void _soil(Canvas canvas) {
+    final cs = L.cellSize;
+    final n = c.level.width * c.level.height;
+    final preview = fx.previewColor;
+    for (var i = 0; i < n; i++) {
+      final ci = c.level.cells[i];
+      final center = L.cellCenter(i);
+      final st = ci == e.empty ? e.empty : fx.vis[i];
+      final dimmed = preview != null && !previewLit(preview, ci, st);
+      if (st == e.bloom) {
+        _soilTile(
+          canvas,
+          center,
+          cs,
+          mix(soilCover, _colors[ci], 0.72),
+          i,
+          speckle: false,
+          dimmed: dimmed,
+        );
+        continue;
+      }
+      final cov = fx.cover(i);
+      if (ci != e.empty && cov < 1) {
+        // 씨앗: 위에서 떨어져 톡 내려앉는다 (흙이 덮이기 전까지 보임)
+        final f = fx.seedFall(i);
+        if (f > 0) {
+          final k = 1 - (1 - f) * (1 - f);
+          final at = center - Offset(0, (1 - k) * cs * 0.9);
+          canvas.save();
+          canvas.translate(at.dx, at.dy);
+          canvas.scale(0.7 + 0.3 * k);
+          drawSeedGlyph(canvas, Offset.zero, cs * 1.1, _colors[ci]);
+          canvas.restore();
+        }
+      }
+      if (cov > 0) {
+        final k = cov < 1 ? _outBackSoft(cov) : 1.0;
+        _soilTile(
+          canvas,
+          center,
+          cs * (0.55 + 0.45 * k),
+          soilCover,
+          i,
+          alpha: math.min(1.0, cov * 1.6),
+          dimmed: dimmed,
+        );
+      }
+    }
+  }
+
+  /// 흙덩이 한 칸: 둥근 덩이 + 위쪽 밝은 결 + 칸마다 다른 작은 알갱이 2개
+  void _soilTile(
+    Canvas canvas,
+    Offset center,
+    double size,
+    Color color,
+    int i, {
+    double alpha = 1,
+    bool speckle = true,
+    bool dimmed = false,
+  }) {
+    final a = alpha * (dimmed ? 0.45 : 1);
+    final r = Rect.fromCenter(
+      center: center,
+      width: size * 0.94,
+      height: size * 0.94,
+    );
+    final rr = RRect.fromRectAndRadius(r, Radius.circular(size * 0.26));
+    canvas.drawRRect(rr, Paint()..color = color.withValues(alpha: a));
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(
+          r.left + size * 0.12,
+          r.top + size * 0.1,
+          size * 0.6,
+          size * 0.16,
+        ),
+        Radius.circular(size * 0.08),
+      ),
+      Paint()..color = Colors.white.withValues(alpha: 0.10 * a),
+    );
+    if (!speckle) return;
+    final dot = Paint()..color = soilSpeck.withValues(alpha: a);
+    for (var k = 0; k < 2; k++) {
+      final dx = (GameFx.cellNoise(i, 2 + k) - 0.5) * size * 0.55;
+      final dy = (GameFx.cellNoise(i, 4 + k) - 0.3) * size * 0.5;
+      canvas.drawCircle(center + Offset(dx, dy), size * 0.045, dot);
+    }
   }
 
   /// 칸을 스프라이트 시트로: 줄마다, 상태별 시트마다 drawRawAtlas 한 번(+ under · light 레이어).
@@ -246,6 +353,8 @@ class GamePainter extends CustomPainter {
       if (ci == e.empty) continue;
       final st = fx.vis[i];
       if (st < e.seed || st > e.bloom) continue;
+      // 씨앗은 흙에 덮여 보이지 않는다 (흙 층이 그린다). 흙이 다 덮이기 전의 시작 발아 칸도 아직 씨앗
+      if (st == e.seed || (st == e.sprout && fx.cover(i) < 1)) continue;
       final isLit = previewLit(preview, ci, st);
       if (isLit) lit.add(i);
       final isFull = st == e.bloom && fx.fullStarted(i);
@@ -306,11 +415,9 @@ class GamePainter extends CustomPainter {
       final s = fx.cellScale(i);
       canvas.translate(center.dx, center.dy);
       canvas.scale(s);
-      if (st == e.seed) {
-        drawTile(canvas, Offset.zero, cs, mix(C.boardBg, col, 0.32));
-        drawSeedGlyph(canvas, Offset.zero, cs * 0.9, mix(C.boardBg, col, 0.62));
+      if (st == e.seed || (st == e.sprout && fx.cover(i) < 1)) {
+        // 흙에 덮인 씨앗: 흙 층이 그린다
       } else if (st == e.sprout) {
-        drawTile(canvas, Offset.zero, cs, mix(C.boardBg, col, 0.7));
         drawSproutGlyph(
           canvas,
           Offset.zero,
@@ -319,7 +426,6 @@ class GamePainter extends CustomPainter {
           sy: fx.sproutScaleY(i),
         );
       } else if (st == e.bloom) {
-        drawTile(canvas, Offset.zero, cs, col);
         drawSkinGlyph(
           canvas,
           Offset.zero,

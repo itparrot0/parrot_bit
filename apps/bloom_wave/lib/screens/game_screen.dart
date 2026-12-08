@@ -119,6 +119,7 @@ class GameScreenState extends State<GameScreen>
         },
         onDeploy: (slot, _, lane) {
           app.sfx.tap();
+          fx.finishSow(); // 흙 덮기 연출 중에 넣으면 연출을 바로 끝낸다
           fx.fly(slot, lane);
           // 줄의 마지막 물방울을 넣었으면 그 줄 영역을 없애고 남은 줄을 가운데로 (다시 배치)
           if (controller.state.lanes[lane].isEmpty) setState(() {});
@@ -203,10 +204,11 @@ class GameScreenState extends State<GameScreen>
       fx.syncBoard(controller.state);
     } else {
       // 화면 크기가 바뀌면 연출 상태는 버리고 다시 그린다
-      final now = fx.now;
+      final now = fx.now, sow = fx.sowStart;
       fx.dispose();
       fx = GameFx(level, nl)..now = now;
       fx.syncBoard(controller.state);
+      fx.sowStart = sow; // 흙 덮기 연출은 다시 하지 않는다
     }
     return nl;
   }
@@ -235,6 +237,10 @@ class GameScreenState extends State<GameScreen>
     // 게임 진행(틱)을 연출보다 먼저
     controller.update(dt);
     _spendX2(dt);
+    // 안내창이 모두 닫히면 빈 흙에 씨앗을 뿌리고 흙을 덮는다 (스테이지 시작·재시작마다 한 번)
+    if (fx.sowStart == null && _panel == _Panel.none && !_ended) {
+      fx.startSow();
+    }
     fx.update(dt);
   }
 

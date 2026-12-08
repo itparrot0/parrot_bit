@@ -149,6 +149,73 @@ class GameFx extends ChangeNotifier {
     }
   }
 
+  // ───── 씨앗 뿌리기 → 흙 덮기 (2026-12-08 기획 변경) ─────
+  // 스테이지가 시작되면(안내창이 모두 닫힌 뒤) 빈 흙 위에 그림 색 씨앗이 칸마다 떨어지고,
+  // 곧이어 위에서 아래로 흙이 덮여 그림이 가려진다. 덮인 뒤에는 그림 칸과 빈 칸이 똑같은 흙으로 보인다.
+  // 시작 발아 칸은 흙이 덮인 다음에 싹이 돋는다. 규칙·입력에는 영향이 없다(순수 연출).
+
+  /// 씨앗 뿌리기 시작 시각 (아직 시작 전이면 null: 빈 흙만 보인다)
+  double? sowStart;
+
+  /// 씨앗이 떨어지기 시작하는 시각이 퍼지는 폭, 씨앗 하나가 떨어지는 시간
+  static const sowSpreadMs = 520.0, seedFallMs = 220.0;
+
+  /// 흙 덮기 시작(뿌리기 시작 기준), 맨 윗줄 → 맨 아랫줄까지 걸리는 시간, 칸 하나가 덮이는 시간
+  static const coverAtMs = 900.0, coverSweepMs = 520.0, coverCellMs = 240.0;
+
+  /// 뿌리기 시작부터 흙이 다 덮일 때까지
+  static const sowTotalMs = coverAtMs + coverSweepMs + 60 + coverCellMs;
+
+  /// 칸마다 고정된 0~1 난수 (씨앗 떨어지는 순서·흙 결)
+  static double cellNoise(int i, [int salt = 0]) {
+    var h = (i * 374761393 + salt * 668265263) & 0x7fffffff;
+    h = ((h ^ (h >> 13)) * 1274126177) & 0x7fffffff;
+    return (h & 0xffff) / 0x10000;
+  }
+
+  /// 씨앗 뿌리기를 시작한다. 시작 발아 칸의 싹은 흙이 다 덮인 뒤 돋는다
+  void startSow() {
+    sowStart = now;
+    for (var i = 0; i < vis.length; i++) {
+      if (vis[i] == sprout) animStart[i] = now + sowTotalMs;
+    }
+  }
+
+  /// 뿌리기 연출 중인가
+  bool get sowing {
+    final s = sowStart;
+    return s != null && now - s < sowTotalMs;
+  }
+
+  /// 뿌리기 연출을 바로 끝낸다 (연출 중에 물방울을 넣으면)
+  void finishSow() {
+    if (!sowing) return;
+    sowStart = now - sowTotalMs;
+    for (var i = 0; i < vis.length; i++) {
+      if (vis[i] == sprout && animStart[i] > now) animStart[i] = now;
+    }
+  }
+
+  /// 씨앗이 떨어진 정도 0~1 (아직 안 뿌렸으면 0)
+  double seedFall(int i) {
+    final s = sowStart;
+    if (s == null) return 0;
+    final t = (now - s - cellNoise(i) * sowSpreadMs) / seedFallMs;
+    return t.clamp(0.0, 1.0);
+  }
+
+  /// 흙이 덮인 정도 0~1. 보드의 모든 칸(빈 칸 포함)에 같은 흙이 덮인다
+  double cover(int i) {
+    final s = sowStart;
+    if (s == null) return 0;
+    final y = i ~/ level.width;
+    final at =
+        coverAtMs +
+        coverSweepMs * y / math.max(1, level.height - 1) +
+        cellNoise(i, 1) * 60;
+    return ((now - s - at) / coverCellMs).clamp(0.0, 1.0);
+  }
+
   final Map<int, double> _laneX = {};
 
   /// 줄을 그릴 x: 배치가 바뀌면 목표 자리로 부드럽게 따라간다 (약 0.25초)
@@ -202,6 +269,7 @@ class GameFx extends ChangeNotifier {
     dim = false;
     failGray = false;
     celebrateStart = -1e9;
+    sowStart = null; // 재시작하면 빈 흙부터 다시 뿌린다
     notifyListeners();
   }
 
