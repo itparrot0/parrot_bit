@@ -155,8 +155,9 @@ class GameScreenState extends State<GameScreen>
         app.strings.has('tutorial_${_tutorial[n - 1]}')) {
       _intro.add('tut:${_tutorial[n - 1]}');
     }
-    // 길게 눌러 색 미리보기와 그 안내(hold·similar)는 2026-12-08 없앴다:
-    // 색은 시작 화면의 씨앗으로만 미리 본다 (00 문서 13차 결정)
+    // 길게 눌러 색 미리보기: 1스테이지에서 안내, 비슷한 색이 처음 나오는 스테이지에서 한 번 더
+    if (n == 1) _intro.add('tut:hold');
+    if (n > 1 && n == app.firstSimilar) _intro.add('tut:similar');
     if (n == app.firstMystery) _intro.add('tut:mystery');
     if (n == app.firstSet) _intro.add('tut:sets');
     // 아이템 해금 스테이지: 처음이면 3개 지급, 튜토리얼(1개 쓰기)을 아직 안 했으면 안내 → 꼭 한 번 쓰게 한다
@@ -445,7 +446,8 @@ class GameScreenState extends State<GameScreen>
       return;
     }
     _pressPointer = pointer;
-    fx.pressedLane = lane; // 누른 채 동그라미 밖으로 빼면 취소 (색 미리보기는 없다, 2026-12-08)
+    fx.pressedLane = lane;
+    fx.previewColor = controller.front(lane)!.color;
   }
 
   void _cancelPress() {

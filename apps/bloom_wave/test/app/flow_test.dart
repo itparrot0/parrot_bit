@@ -295,7 +295,7 @@ void main() {
     expect(find.text('Start Stage 1'), findsOneWidget);
   });
 
-  testWidgets('물방울을 누르고 있어도 색 미리보기는 없다(2026-12-08), 밖으로 빼면 취소(넣지 않음), 안에서 떼면 넣기', (
+  testWidgets('물방울을 누르고 있으면 그 색 미리보기, 밖으로 빼면 취소(넣지 않음), 안에서 떼면 넣기', (
     tester,
   ) async {
     await phone(tester);
@@ -306,11 +306,11 @@ void main() {
     await advance(tester, 400);
     await dismissIntros(tester);
     final g = game(tester);
+    final front = g.controller.front(0)!;
     final center = tester.getCenter(byKey('lane-front-0'));
     final gesture = await tester.startGesture(center);
     await tester.pump();
-    expect(g.fxForTest.previewColor, isNull);
-    expect(g.fxForTest.pressedLane, 0);
+    expect(g.fxForTest.previewColor, front.color);
     await gesture.moveBy(const Offset(0, -300));
     await tester.pump();
     expect(g.fxForTest.previewColor, isNull);
