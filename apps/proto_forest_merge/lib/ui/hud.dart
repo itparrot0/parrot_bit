@@ -3,8 +3,8 @@ import 'package:flutter/material.dart';
 /// 상단 HUD 아트 (`assets/ui/`, 소현 제공). 숫자는 원본을 반으로 줄인 이미지 기준 비율.
 abstract final class HudArt {
   static const frame = 'assets/ui/hud_frame.png'; // 1056×184
-  /// 에너지 바 (왼쪽 배지를 지운 것, 346×134). 배지는 테마별 링+불꽃을 얹는다.
-  static const energy = 'assets/energy/bar_energy_plain.png';
+  /// 에너지 바 (왼쪽 배지를 지운 것, 346×134). 배지는 테마별 링+불꽃을 얹고,
+  /// 차 있는 게이지 색도 테마를 따른다 ([WorldTheme.gauge]).
   static const energyEmpty = 'assets/energy/bar_energy_empty_plain.png';
   static const leaf = 'assets/ui/bar_leaf.png'; // 244×136
   static const gold = 'assets/ui/bar_gold.png'; // 261×104
@@ -35,6 +35,9 @@ enum WorldTheme {
 
   String get ring => 'assets/energy/ring_$name.png';
   String get flame => 'assets/energy/flame_$name.png';
+
+  /// 차 있는 에너지 게이지 (원본 보라·파랑 게이지의 색상만 테마 불꽃 색으로 바꾼 것).
+  String get gauge => 'assets/energy/bar_energy_$name.png';
 }
 
 /// 테마 에너지 배지: 어두운 바탕 위에 불꽃, 그 위에 링.
@@ -235,7 +238,7 @@ class _EnergyBar extends StatelessWidget {
           Positioned.fill(
             child: ClipRect(
               clipper: _LeftClip(fillL + (fillR - fillL) * frac, fillR, w),
-              child: Image.asset(HudArt.energy, fit: BoxFit.fill),
+              child: Image.asset(theme.gauge, fit: BoxFit.fill),
             ),
           ),
           Positioned(
