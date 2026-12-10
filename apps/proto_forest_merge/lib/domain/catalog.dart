@@ -221,4 +221,7 @@ Map<Pos, (Chain, int)> startLocked() {
 
 const Pos startFairy = (col: 3, row: 5);
 const Pos startStump = (col: 2, row: 6);
+
+/// 과학자가 떨어뜨린 시약 (오른쪽, 과학자가 선 쪽).
+const Pos startReagent = (col: 5, row: 6);
 const List<Pos> startBranches = [(col: 1, row: 5), (col: 4, row: 6)];

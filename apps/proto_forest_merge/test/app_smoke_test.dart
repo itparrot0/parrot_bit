@@ -47,7 +47,7 @@ void main() {
     await tester.pump();
     expect(find.text('융합 실험'), findsNothing);
 
-    game.storyDone = 9;
+    game.reagentFound = true;
     await tester.tap(find.text('융합'));
     await tester.pumpAndSettle();
     expect(find.text('융합 실험'), findsOneWidget);

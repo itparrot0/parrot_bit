@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
@@ -204,6 +205,13 @@ class _GameScreenState extends State<GameScreen> {
     g.tick(DateTime.now());
     final piece = g.at(p);
     switch (piece) {
+      case ReagentPiece():
+        if (g.collectReagent(p)) {
+          _pop(p);
+          _pose(FairyPose.sparkle);
+          _say('잃어버린 시약을 찾았어요! 융합 메뉴가 열렸어요');
+          _changed();
+        }
       case GeneratorPiece():
         switch (g.tapGenerator(p)) {
           case Spawned(:final pos):
@@ -279,7 +287,11 @@ class _GameScreenState extends State<GameScreen> {
       final coins = g.sell(drag.from);
       if (coins == null) {
         snapBack();
-        _say(drag.piece is FairyPiece ? '요정은 팔 수 없어요 🥺' : '생성기는 팔 수 없어요');
+        _say(switch (drag.piece) {
+          FairyPiece() => '요정은 팔 수 없어요 🥺',
+          ReagentPiece() => '시약은 팔 수 없어요. 탭해서 주워요',
+          _ => '생성기는 팔 수 없어요',
+        });
       } else {
         final bin = _sellKey.currentContext?.findRenderObject() as RenderBox?;
         _fly(
@@ -401,7 +413,7 @@ class _GameScreenState extends State<GameScreen> {
   void _openFusion() {
     final g = _game!;
     if (!g.fusionUnlocked) {
-      _say('융합 실험은 3막을 마치면 열려요');
+      _say('잃어버린 시약을 찾으면 열려요 (보드에서 반짝이는 병)');
       return;
     }
     showDialog<void>(
@@ -418,9 +430,9 @@ class _GameScreenState extends State<GameScreen> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              '축복받은 광석',
-              style: TextStyle(fontWeight: FontWeight.bold),
+            Text(
+              g.goalRevealed ? '축복받은 광석' : '??? (첫 융합)',
+              style: const TextStyle(fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 8),
             Row(
@@ -431,11 +443,20 @@ class _GameScreenState extends State<GameScreen> {
                       padding: EdgeInsets.symmetric(horizontal: 6),
                       child: Text('+'),
                     ),
-                  Opacity(
-                    opacity: g.goalDelivered.contains((ch, l)) ? 1 : 0.5,
-                    child: itemImage(ch, l, 44),
-                  ),
-                  Text(g.goalDelivered.contains((ch, l)) ? '✅' : ''),
+                  if (g.goalRevealed) ...[
+                    Opacity(
+                      opacity: g.goalDelivered.contains((ch, l)) ? 1 : 0.5,
+                      child: itemImage(ch, l, 44),
+                    ),
+                    Text(g.goalDelivered.contains((ch, l)) ? '✅' : ''),
+                  ] else
+                    const SizedBox(
+                      width: 44,
+                      height: 44,
+                      child: Center(
+                        child: Text('?', style: TextStyle(fontSize: 24)),
+                      ),
+                    ),
                 ],
                 const Padding(
                   padding: EdgeInsets.symmetric(horizontal: 6),
@@ -445,8 +466,12 @@ class _GameScreenState extends State<GameScreen> {
             ),
             const SizedBox(height: 8),
             Text(
-              [for (final (ch, l) in goalParts) itemName(ch, l)].join(' + ') +
-                  '\n재료를 보드 위 요정에게 가져다주세요.',
+              g.goalRevealed
+                  ? [
+                          for (final (ch, l) in goalParts) itemName(ch, l),
+                        ].join(' + ') +
+                        '\n재료를 보드 위 요정에게 가져다주세요.'
+                  : '아직 이 세계의 재료를 잘 몰라요.\n이야기를 진행하면 첫 레시피가 떠올라요 (3막 끝).',
             ),
           ],
         ),
@@ -515,7 +540,8 @@ class _GameScreenState extends State<GameScreen> {
               '• 묶인 칸은 끊어진 연결이에요. 같은 아이템을 겹쳐 머지하면 풀리고 이음돌까지 빛줄기가 이어져요\n'
               '• 막의 이야기 부탁 3개를 마치면 생성기를 깨울 수 있어요 (1막 끝 꽃밭, 2막 끝 이끼 낀 바위)\n'
               '• 요정 곁 8칸은 꽃 핀 흙이에요. 거기서 합치면 10% 확률로 한 단계 더\n'
-              '• 3막 끝에 첫 융합(축복받은 광석)이 공개돼요',
+              '• 보드 위 반짝이는 시약을 탭해 주우면 융합 메뉴가 열려요\n'
+              '• 3막 끝에 첫 융합(축복받은 광석) 레시피가 공개돼요',
             ),
             const SizedBox(height: 12),
             const Text(
@@ -591,82 +617,90 @@ class _GameScreenState extends State<GameScreen> {
         : g.fairyPos;
 
     return Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 520),
-            child: Stack(
-              key: _rootKey,
-              children: [
-                Column(
+      backgroundColor: _Ui.night,
+      body: Stack(
+        children: [
+          // 화면 전체 배경: 보드 그림을 흐리게 깔아 위아래 빈 곳도 숲으로 이어지게 한다.
+          const Positioned.fill(child: _Backdrop()),
+          SafeArea(
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 520),
+                child: Stack(
+                  key: _rootKey,
                   children: [
-                    _hud(g),
-                    Expanded(
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTapUp: (d) => _onTap(d.globalPosition),
-                        onPanDown: (d) => _downAt = d.globalPosition,
-                        onPanStart: _onPanStart,
-                        onPanUpdate: _onPanUpdate,
-                        onPanEnd: _onPanEnd,
-                        child: Center(
-                          child: BoardView(
-                            key: _boardKey,
-                            game: g,
-                            auraCenter: auraCenter,
-                            dragFrom: drag?.from,
-                            hidden: {
-                              for (final f in _flights)
-                                if (f.hide != null) f.hide!,
-                            },
-                            hover: hover,
-                            hoverOk: hoverOk,
-                            popPos: _popPos,
-                            popTick: _popTick,
-                            selected: _selected,
-                            cave: _cave(g),
-                            fairyPose: _fairyPose,
+                    Column(
+                      children: [
+                        _hud(g),
+                        Expanded(
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTapUp: (d) => _onTap(d.globalPosition),
+                            onPanDown: (d) => _downAt = d.globalPosition,
+                            onPanStart: _onPanStart,
+                            onPanUpdate: _onPanUpdate,
+                            onPanEnd: _onPanEnd,
+                            child: Align(
+                              alignment: Alignment.bottomCenter,
+                              child: BoardView(
+                                key: _boardKey,
+                                game: g,
+                                auraCenter: auraCenter,
+                                dragFrom: drag?.from,
+                                hidden: {
+                                  for (final f in _flights)
+                                    if (f.hide != null) f.hide!,
+                                },
+                                hover: hover,
+                                hoverOk: hoverOk,
+                                popPos: _popPos,
+                                popTick: _popTick,
+                                selected: _selected,
+                                cave: _cave(g),
+                                fairyPose: _fairyPose,
+                              ),
+                            ),
                           ),
                         ),
-                      ),
+                        _bottomBar(g, drag),
+                      ],
                     ),
-                    _bottomBar(g, drag),
-                  ],
-                ),
-                if (_toast != null)
-                  Positioned(
-                    left: 16,
-                    right: 16,
-                    top: 96,
-                    child: IgnorePointer(
-                      child: Center(
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 8,
-                          ),
-                          decoration: BoxDecoration(
-                            color: Colors.black.withValues(alpha: 0.78),
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          child: Text(
-                            _toast!,
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 14,
+                    if (_toast != null)
+                      Positioned(
+                        left: 16,
+                        right: 16,
+                        top: 96,
+                        child: IgnorePointer(
+                          child: Center(
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 8,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Colors.black.withValues(alpha: 0.78),
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              child: Text(
+                                _toast!,
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 14,
+                                ),
+                              ),
                             ),
                           ),
                         ),
                       ),
-                    ),
-                  ),
-                for (final f in _flights) _flightView(f),
-                if (drag != null) _dragGhost(g, drag),
-              ],
+                    for (final f in _flights) _flightView(f),
+                    if (drag != null) _dragGhost(g, drag),
+                  ],
+                ),
+              ),
             ),
           ),
-        ),
+        ],
       ),
     );
   }
@@ -732,7 +766,13 @@ class _GameScreenState extends State<GameScreen> {
               Flexible(child: _progressChip(g)),
               if (g.furnaceTeased || g.stone > 0) ...[
                 const SizedBox(width: 6),
-                Text('🪨 ${g.stone}', style: const TextStyle(fontSize: 12)),
+                Text(
+                  '🪨 ${g.stone}',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: Color(0xFFFFE9B0),
+                  ),
+                ),
               ],
             ],
           ),
@@ -1066,8 +1106,9 @@ class _GameScreenState extends State<GameScreen> {
   Widget _progressChip(ForestGame g) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
     decoration: BoxDecoration(
-      color: const Color(0xFFE9DDF7).withValues(alpha: 0.9),
+      color: _Ui.panel,
       borderRadius: BorderRadius.circular(12),
+      border: Border.all(color: _Ui.gold.withValues(alpha: 0.7)),
     ),
     child: Text.rich(
       g.goalRevealed
@@ -1086,7 +1127,7 @@ class _GameScreenState extends State<GameScreen> {
               text:
                   '${g.act}막 ${actTitles[g.act - 1]} ${g.actProgress}/$storiesPerAct',
             ),
-      style: const TextStyle(color: Color(0xFF3B2A17), fontSize: 12),
+      style: const TextStyle(color: Color(0xFFFFE9B0), fontSize: 12),
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
     ),
@@ -1138,8 +1179,15 @@ class _GameScreenState extends State<GameScreen> {
       );
     }
 
-    return Padding(
+    return Container(
       padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0x00000000), Color(0x99000000)],
+        ),
+      ),
       child: Row(
         children: [
           AnimatedContainer(
@@ -1153,9 +1201,9 @@ class _GameScreenState extends State<GameScreen> {
                   ? const Color(0xFFE07A5F)
                   : sellable
                   ? const Color(0xFF7A4A3A)
-                  : Colors.white10,
+                  : _Ui.panel,
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: Colors.white24),
+              border: Border.all(color: _Ui.gold, width: 1.5),
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -1163,7 +1211,10 @@ class _GameScreenState extends State<GameScreen> {
                 resIcon(Res.coin, 18),
                 Text(
                   sellable ? '여기 놓으면 판매' : '판매',
-                  style: const TextStyle(fontSize: 11),
+                  style: const TextStyle(
+                    fontSize: 11,
+                    color: Color(0xFFFFE9B0),
+                  ),
                 ),
               ],
             ),
@@ -1188,8 +1239,8 @@ class _GameScreenState extends State<GameScreen> {
     final open = g.fusionUnlocked;
     Widget flask = Image.asset(
       'assets/ui/menu_fusion.png',
-      width: 34,
-      height: 34,
+      width: 32,
+      height: 32,
       filterQuality: FilterQuality.medium,
     );
     if (!open) {
@@ -1212,10 +1263,11 @@ class _GameScreenState extends State<GameScreen> {
         width: 60,
         height: 52,
         decoration: BoxDecoration(
-          color: open ? const Color(0xFF4A3466) : Colors.white10,
+          color: open ? const Color(0xE64A3466) : _Ui.panel,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
-            color: open ? const Color(0xFFB58CE0) : Colors.white24,
+            color: open ? const Color(0xFFB58CE0) : _Ui.gold,
+            width: 1.5,
           ),
         ),
         child: Stack(
@@ -1229,7 +1281,7 @@ class _GameScreenState extends State<GameScreen> {
                   '융합',
                   style: TextStyle(
                     fontSize: 11,
-                    color: open ? Colors.white : Colors.white54,
+                    color: open ? Colors.white : const Color(0xB3FFE9B0),
                   ),
                 ),
               ],
@@ -1245,4 +1297,41 @@ class _GameScreenState extends State<GameScreen> {
       ),
     );
   }
+}
+
+/// 화면 공용 색 (상단 금빛 프레임에 맞춘다).
+abstract final class _Ui {
+  static const night = Color(0xFF16200F);
+  static const gold = Color(0xFFC9963B);
+  static const panel = Color(0xD92A1D12);
+}
+
+/// 화면 전체 배경: 보드 그림을 크게 흐려 깔고 위·아래를 살짝 어둡게.
+class _Backdrop extends StatelessWidget {
+  const _Backdrop();
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    fit: StackFit.expand,
+    children: [
+      ImageFiltered(
+        imageFilter: ui.ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+        child: Image.asset(
+          BoardArt.image,
+          fit: BoxFit.cover,
+          alignment: Alignment.topCenter,
+        ),
+      ),
+      const DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0x99000000), Color(0x33000000), Color(0xAA000000)],
+            stops: [0, 0.45, 1],
+          ),
+        ),
+      ),
+    ],
+  );
 }

@@ -78,6 +78,7 @@ class PieceView extends StatelessWidget {
           GeneratorPiece(:final spec) => _generator(s, spec),
           LockedPiece(:final chain, :final level) => _locked(s, chain, level),
           FairyPiece() => _fairy(s),
+          ReagentPiece() => _reagent(s),
         };
       },
     );
@@ -176,6 +177,32 @@ class PieceView extends StatelessWidget {
         ),
       ),
       Opacity(opacity: reachable ? 0.8 : 0.45, child: _item(s, chain, level)),
+    ],
+  );
+
+  /// 잃어버린 시약: 반짝이는 플라스크.
+  Widget _reagent(double s) => Stack(
+    alignment: Alignment.center,
+    children: [
+      Container(
+        width: s * 0.9,
+        height: s * 0.9,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          gradient: RadialGradient(
+            colors: [
+              const Color(0xFFE4C8FF).withValues(alpha: 0.9),
+              const Color(0x00E4C8FF),
+            ],
+          ),
+        ),
+      ),
+      Image.asset(
+        'assets/ui/menu_fusion.png',
+        width: s * 0.78,
+        height: s * 0.78,
+        filterQuality: FilterQuality.medium,
+      ),
     ],
   );
 

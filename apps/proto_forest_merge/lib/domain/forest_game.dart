@@ -45,6 +45,11 @@ final class FairyPiece extends Piece {
   const FairyPiece();
 }
 
+/// 과학자가 숲에 떨어질 때 잃어버린 시약. 탭해서 주우면 융합 메뉴가 열린다.
+final class ReagentPiece extends Piece {
+  const ReagentPiece();
+}
+
 /// 진행 중인 주문.
 class ActiveOrder {
   ActiveOrder(this.template, [List<int>? delivered])
@@ -141,6 +146,7 @@ class ForestGame {
     for (final p in startBranches) {
       _cells[p] = const ItemPiece(Chain.wood, 1);
     }
+    _cells[startReagent] = const ReagentPiece();
     unlockedGenerators.add(Chain.wood);
     _refillOrders();
     if (intro) scene.addAll(introScene);
@@ -202,8 +208,20 @@ class ForestGame {
 
   bool get won => goalDelivered.length == goalParts.length;
 
-  /// 융합 메뉴(실험 플라스크)가 열렸나. 지금은 첫 융합이 공개되는 3막 끝에 열린다.
-  bool get fusionUnlocked => goalRevealed;
+  /// 잃어버린 시약을 주웠나.
+  bool reagentFound = false;
+
+  /// 융합 메뉴(실험 플라스크)가 열렸나. 보드 위 잃어버린 시약을 주우면 열린다.
+  bool get fusionUnlocked => reagentFound;
+
+  /// 보드 위 시약을 줍는다. 주웠으면 true (과학자 장면이 이어진다).
+  bool collectReagent(Pos p) {
+    if (_cells[p] is! ReagentPiece) return false;
+    _cells.remove(p);
+    reagentFound = true;
+    scene.addAll(reagentScene);
+    return true;
+  }
 
   /// 돌 생성기가 열리면 드워프가 용광로를 예고한다.
   bool get furnaceTeased => unlockedGenerators.contains(Chain.stone);
@@ -486,7 +504,7 @@ class ForestGame {
 
   // ── 저장 ──────────────────────────────────────────────
 
-  static const int schema = 4;
+  static const int schema = 5;
 
   Map<String, Object?> toJson() => {
     'schema': schema,
@@ -498,6 +516,7 @@ class ForestGame {
     'mergeCount': mergeCount,
     'storyDone': storyDone,
     'dailyLeft': dailyLeft,
+    'reagentFound': reagentFound,
     'scene': [
       for (final l in scene) [l.speaker.name, l.text],
     ],
@@ -520,6 +539,7 @@ class ForestGame {
     GeneratorPiece(:final chain) => 'g:${chain.name}',
     LockedPiece(:final chain, :final level) => 'l:${chain.name}:$level',
     FairyPiece() => 'f',
+    ReagentPiece() => 'r',
   };
 
   static Piece _decode(String s) {
@@ -529,6 +549,7 @@ class ForestGame {
       'g' => GeneratorPiece(Chain.values.byName(parts[1])),
       'l' => LockedPiece(Chain.values.byName(parts[1]), int.parse(parts[2])),
       'f' => const FairyPiece(),
+      'r' => const ReagentPiece(),
       _ => throw FormatException('알 수 없는 칸: $s'),
     };
   }
@@ -548,7 +569,8 @@ class ForestGame {
             ..coins = json['coins']! as int
             ..mergeCount = json['mergeCount']! as int
             ..storyDone = json['storyDone']! as int
-            ..dailyLeft = json['dailyLeft']! as int;
+            ..dailyLeft = json['dailyLeft']! as int
+            ..reagentFound = json['reagentFound']! as bool;
       for (final l in json['scene']! as List) {
         final [sp, text] = l as List;
         g.scene.add(Line(Speaker.values.byName(sp as String), text as String));

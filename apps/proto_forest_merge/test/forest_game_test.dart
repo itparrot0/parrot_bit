@@ -29,14 +29,15 @@ void clearItems(ForestGame g) {
 
 void main() {
   group('시작 상태', () {
-    test('6x8 보드, 묶인 칸 22개, 요정·그루터기·나뭇가지 2개', () {
+    test('6x8 보드, 묶인 칸 22개, 요정·그루터기·나뭇가지 2개·잃어버린 시약', () {
       final g = newGame();
       final cells = g.cells.values;
       expect(cells.whereType<LockedPiece>(), hasLength(22));
       expect(cells.whereType<FairyPiece>(), hasLength(1));
       expect(cells.whereType<GeneratorPiece>(), hasLength(1));
       expect(cells.whereType<ItemPiece>(), hasLength(2));
-      expect(g.emptyCount, 48 - 26);
+      expect(cells.whereType<ReagentPiece>(), hasLength(1));
+      expect(g.emptyCount, 48 - 27);
       expect(g.energy, maxEnergy);
     });
 
@@ -395,5 +396,17 @@ void main() {
     expect(g.scene, isNotEmpty);
     expect(g.scene.map((l) => l.speaker), contains(Speaker.scientist));
     expect(ForestGame(random: FixedRandom([0.9])).scene, isEmpty);
+  });
+
+  test('잃어버린 시약을 주우면 융합 메뉴가 열리고 저장된다', () {
+    final g = newGame();
+    expect(g.fusionUnlocked, isFalse);
+    expect(g.collectReagent(startBranches.first), isFalse);
+    expect(g.collectReagent(startReagent), isTrue);
+    expect(g.fusionUnlocked, isTrue);
+    expect(g.at(startReagent), isNull);
+    expect(g.scene.map((l) => l.speaker), contains(Speaker.scientist));
+    final h = ForestGame.fromJson(g.toJson())!;
+    expect(h.fusionUnlocked, isTrue);
   });
 }

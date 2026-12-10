@@ -123,11 +123,21 @@ class BoardView extends StatelessWidget {
           return Stack(
             clipBehavior: Clip.none,
             children: [
+              // 위 가장자리를 배경 쪽으로 부드럽게 녹인다.
               Positioned.fill(
-                child: Image.asset(
-                  BoardArt.image,
-                  fit: BoxFit.fill,
-                  filterQuality: FilterQuality.medium,
+                child: ShaderMask(
+                  blendMode: BlendMode.dstIn,
+                  shaderCallback: (r) => const LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [Color(0x00FFFFFF), Color(0xFFFFFFFF)],
+                    stops: [0, 0.06],
+                  ).createShader(r),
+                  child: Image.asset(
+                    BoardArt.image,
+                    fit: BoxFit.fill,
+                    filterQuality: FilterQuality.medium,
+                  ),
                 ),
               ),
               if (cave != null)
