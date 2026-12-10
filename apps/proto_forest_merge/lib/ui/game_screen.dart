@@ -205,17 +205,22 @@ class _GameScreenState extends State<GameScreen> {
     g.tick(DateTime.now());
     final piece = g.at(p);
     switch (piece) {
-      case ReagentPiece():
-        if (g.collectReagent(p)) {
-          _pop(p);
-          _pose(FairyPose.sparkle);
-          _say('잃어버린 시약을 찾았어요! 융합 메뉴가 열렸어요');
-          _changed();
-        }
+      case ReagentPiece(:final kind):
+        setState(() => _selected = p);
+        _say(switch (kind) {
+          ReagentKind.purple when !g.rainbowSpawned =>
+            '보라색 시약 · 나머지 한 병은 숲 어딘가에 (꽃밭을 깨우면 보일지도)',
+          ReagentKind.purple => '보라색 시약 · 무지개색 시약과 겹쳐 섞어 보세요',
+          ReagentKind.rainbow => '무지개색 시약 · 보라색 시약과 겹쳐 섞어 보세요',
+          ReagentKind.black => '흑색 시약 · 나무집(나무 7단계)에 부어 보세요',
+        });
+      case LabPiece():
+        _openFusion();
       case GeneratorPiece():
         switch (g.tapGenerator(p)) {
-          case Spawned(:final pos):
+          case Spawned(:final pos, :final item):
             _pop(pos);
+            if (item is ReagentPiece) _say('꽃밭에서 무지개색 시약이 나왔어요!');
             _selected = null;
             _changed();
           case SpawnBlocked(:final reason):
@@ -289,7 +294,8 @@ class _GameScreenState extends State<GameScreen> {
         snapBack();
         _say(switch (drag.piece) {
           FairyPiece() => '요정은 팔 수 없어요 🥺',
-          ReagentPiece() => '시약은 팔 수 없어요. 탭해서 주워요',
+          ReagentPiece() => '시약은 팔 수 없어요',
+          LabPiece() => '연구소는 팔 수 없어요',
           _ => '생성기는 팔 수 없어요',
         });
       } else {
@@ -341,6 +347,19 @@ class _GameScreenState extends State<GameScreen> {
         } else if (unlocked) {
           _say('칸이 열렸어요! (남은 묶인 칸 ${g.lockedCount})');
         }
+        _changed();
+      case Combined(:final result):
+        _fly(
+          drag.piece,
+          start,
+          _cellCenter(to!),
+          hide: to,
+          onLand: () => setState(() => _pop(to)),
+        );
+        _pose(FairyPose.sparkle);
+        _say(
+          result is LabPiece ? '🧪 연구소 완성! 융합 메뉴가 열렸어요' : '두 시약이 섞여 흑색 시약이 됐어요',
+        );
         _changed();
       case Delivered(:final item, :final completed, :final toGoal):
         _fly(drag.piece, start, _cellCenter(to!), endScale: 0.2);
@@ -413,7 +432,7 @@ class _GameScreenState extends State<GameScreen> {
   void _openFusion() {
     final g = _game!;
     if (!g.fusionUnlocked) {
-      _say('잃어버린 시약을 찾으면 열려요 (보드에서 반짝이는 병)');
+      _say('연구소를 지으면 열려요 (흑색 시약 + 나무집)');
       return;
     }
     showDialog<void>(
@@ -540,7 +559,7 @@ class _GameScreenState extends State<GameScreen> {
               '• 묶인 칸은 끊어진 연결이에요. 같은 아이템을 겹쳐 머지하면 풀리고 이음돌까지 빛줄기가 이어져요\n'
               '• 막의 이야기 부탁 3개를 마치면 생성기를 깨울 수 있어요 (1막 끝 꽃밭, 2막 끝 이끼 낀 바위)\n'
               '• 요정 곁 8칸은 꽃 핀 흙이에요. 거기서 합치면 10% 확률로 한 단계 더\n'
-              '• 보드 위 반짝이는 시약을 탭해 주우면 융합 메뉴가 열려요\n'
+              '• 잃어버린 시약 두 병(보라·무지개)을 섞고, 그 흑색 시약을 나무집에 부으면 연구소가 돼요. 연구소에서 융합 메뉴가 열려요\n'
               '• 3막 끝에 첫 융합(축복받은 광석) 레시피가 공개돼요',
             ),
             const SizedBox(height: 12),
@@ -669,7 +688,7 @@ class _GameScreenState extends State<GameScreen> {
                       Positioned(
                         left: 16,
                         right: 16,
-                        top: 96,
+                        bottom: 76, // 하단 메뉴 바로 위 (동굴 말풍선을 가리지 않게)
                         child: IgnorePointer(
                           child: Center(
                             child: Container(
@@ -714,6 +733,7 @@ class _GameScreenState extends State<GameScreen> {
       }
       return g.orders.any((o) => o.slotFor(a) != null);
     }
+    if (ForestGame.canCombine(a, b)) return true;
     if (a is ItemPiece && b is LockedPiece) {
       return a == b.item && g.isReachable(to) && a.level < maxLevel;
     }

@@ -67,7 +67,7 @@ void main() {
     test('가끔 2단계가 나온다', () {
       final g = newGame(rolls: [0.01]);
       final r = g.tapGenerator(startStump) as Spawned;
-      expect(r.item.level, 2);
+      expect((r.item as ItemPiece).level, 2);
     });
 
     test('보드가 꽉 차면 막히고 에너지는 그대로', () {
@@ -398,15 +398,38 @@ void main() {
     expect(ForestGame(random: FixedRandom([0.9])).scene, isEmpty);
   });
 
-  test('잃어버린 시약을 주우면 융합 메뉴가 열리고 저장된다', () {
-    final g = newGame();
+  test('시약: 꽃 생성기의 무지개 시약 + 보라 시약 → 흑색, 흑색 + 나무집 → 연구소(융합 메뉴)', () {
+    final g = newGame(rolls: [0.01])
+      ..leaves = 20
+      ..storyDone = storiesPerAct;
+    expect(g.at(startReagent), const ReagentPiece(ReagentKind.purple));
     expect(g.fusionUnlocked, isFalse);
-    expect(g.collectReagent(startBranches.first), isFalse);
-    expect(g.collectReagent(startReagent), isTrue);
-    expect(g.fusionUnlocked, isTrue);
-    expect(g.at(startReagent), isNull);
+    final gen = g.unlockGenerator(Chain.flower)!;
+    g.scene.clear();
+
+    final first = g.tapGenerator(gen) as Spawned;
+    expect(first.item, const ReagentPiece(ReagentKind.rainbow));
+    expect(g.rainbowSpawned, isTrue);
     expect(g.scene.map((l) => l.speaker), contains(Speaker.scientist));
-    final h = ForestGame.fromJson(g.toJson())!;
+    // 무지개 시약은 한 번만
+    expect((g.tapGenerator(gen) as Spawned).item, isA<ItemPiece>());
+
+    final mixed = g.drop(first.pos, startReagent) as Combined;
+    expect(mixed.result, const ReagentPiece(ReagentKind.black));
+    expect(g.at(first.pos), isNull);
+
+    // 나무집을 빈 칸에 놓고 흑색 시약을 붓는다
+    final json = g.toJson();
+    final empty = [
+      for (var r = 3; r < boardRows; r++)
+        for (var c = 0; c < boardColumns; c++)
+          if (g.at((col: c, row: r)) == null) (col: c, row: r),
+    ].first;
+    (json['cells']! as List).add([empty.col, empty.row, 'i:wood:7']);
+    final h = ForestGame.fromJson(json)!;
+    expect(h.drop(startReagent, empty), isA<Combined>());
+    expect(h.at(empty), isA<LabPiece>());
     expect(h.fusionUnlocked, isTrue);
+    expect(ForestGame.fromJson(h.toJson())!.fusionUnlocked, isTrue);
   });
 }

@@ -45,9 +45,32 @@ final class FairyPiece extends Piece {
   const FairyPiece();
 }
 
-/// 과학자가 숲에 떨어질 때 잃어버린 시약. 탭해서 주우면 융합 메뉴가 열린다.
+/// 과학자의 시약. 숲에 떨어질 때 보라 시약 두 병을 놓쳤다.
+/// - [ReagentKind.purple]: 처음부터 보드에 떨어져 있는 한 병.
+/// - [ReagentKind.rainbow]: 나머지 한 병. 꽃밭의 힘에 물들어 꽃 생성기에서 낮은 확률로 한 번 나온다.
+/// - [ReagentKind.black]: 두 병을 섞은 것. 나무집(나무 7단계)과 합성하면 연구소가 된다.
+enum ReagentKind {
+  purple('보라색 시약'),
+  rainbow('무지개색 시약'),
+  black('흑색 시약');
+
+  const ReagentKind(this.label);
+  final String label;
+}
+
 final class ReagentPiece extends Piece {
-  const ReagentPiece();
+  const ReagentPiece(this.kind);
+  final ReagentKind kind;
+
+  @override
+  bool operator ==(Object other) => other is ReagentPiece && other.kind == kind;
+  @override
+  int get hashCode => kind.hashCode;
+}
+
+/// 연구소: 흑색 시약 + 나무집. 탭하면 융합 메뉴가 열린다.
+final class LabPiece extends Piece {
+  const LabPiece();
 }
 
 /// 진행 중인 주문.
@@ -107,6 +130,12 @@ final class Merged extends DropResult {
   final bool unlocked;
 }
 
+/// 시약 섞기(보라 + 무지개 → 흑색), 연구소 짓기(흑색 + 나무집).
+final class Combined extends DropResult {
+  const Combined(this.result);
+  final Piece result;
+}
+
 final class Delivered extends DropResult {
   const Delivered(this.item, {this.completed, this.toGoal = false});
   final ItemPiece item;
@@ -126,7 +155,9 @@ sealed class SpawnResult {
 final class Spawned extends SpawnResult {
   const Spawned(this.pos, this.item);
   final Pos pos;
-  final ItemPiece item;
+
+  /// 나온 것 (보통 아이템, 드물게 꽃 생성기의 무지개색 시약).
+  final Piece item;
 }
 
 final class SpawnBlocked extends SpawnResult {
@@ -146,7 +177,7 @@ class ForestGame {
     for (final p in startBranches) {
       _cells[p] = const ItemPiece(Chain.wood, 1);
     }
-    _cells[startReagent] = const ReagentPiece();
+    _cells[startReagent] = const ReagentPiece(ReagentKind.purple);
     unlockedGenerators.add(Chain.wood);
     _refillOrders();
     if (intro) scene.addAll(introScene);
@@ -208,20 +239,14 @@ class ForestGame {
 
   bool get won => goalDelivered.length == goalParts.length;
 
-  /// 잃어버린 시약을 주웠나.
-  bool reagentFound = false;
+  /// 꽃 생성기에서 무지개색 시약이 이미 나왔나 (한 번만 나온다).
+  bool rainbowSpawned = false;
 
-  /// 융합 메뉴(실험 플라스크)가 열렸나. 보드 위 잃어버린 시약을 주우면 열린다.
-  bool get fusionUnlocked => reagentFound;
+  /// 연구소를 지었나.
+  bool labBuilt = false;
 
-  /// 보드 위 시약을 줍는다. 주웠으면 true (과학자 장면이 이어진다).
-  bool collectReagent(Pos p) {
-    if (_cells[p] is! ReagentPiece) return false;
-    _cells.remove(p);
-    reagentFound = true;
-    scene.addAll(reagentScene);
-    return true;
-  }
+  /// 융합 메뉴(실험 플라스크)가 열렸나. 연구소를 지으면 열린다.
+  bool get fusionUnlocked => labBuilt;
 
   /// 돌 생성기가 열리면 드워프가 용광로를 예고한다.
   bool get furnaceTeased => unlockedGenerators.contains(Chain.stone);
@@ -278,6 +303,15 @@ class ForestGame {
     if (target == null) return const SpawnBlocked('공간이 없어요');
     if (energy < 1) return const SpawnBlocked('에너지가 없어요');
     energy -= 1;
+    if (g.chain == Chain.flower &&
+        !rainbowSpawned &&
+        _random.nextDouble() < rainbowReagentChance) {
+      rainbowSpawned = true;
+      const reagent = ReagentPiece(ReagentKind.rainbow);
+      _cells[target] = reagent;
+      scene.addAll(rainbowScene);
+      return Spawned(target, reagent);
+    }
     final level = _random.nextDouble() < generatorLevel2Chance ? 2 : 1;
     final item = ItemPiece(g.chain, level);
     _cells[target] = item;
@@ -316,6 +350,18 @@ class ForestGame {
     final b = _cells[to];
 
     if (a is ItemPiece && b is FairyPiece) return _deliver(from, a);
+    final combined = _combine(a, b);
+    if (combined != null) {
+      _cells.remove(from);
+      _cells[to] = combined;
+      if (combined is ReagentPiece) {
+        scene.addAll(blackReagentScene);
+      } else {
+        labBuilt = true;
+        scene.addAll(labScene);
+      }
+      return Combined(combined);
+    }
     if (b is LockedPiece) {
       if (a is! ItemPiece || a != b.item) {
         return Rejected('${b.name}(${b.level}단계)을 겹쳐야 열려요');
@@ -338,6 +384,29 @@ class ForestGame {
     _cells[from] = b;
     _cells[to] = a;
     return const Swapped();
+  }
+
+  /// [a]를 [b]에 놓으면 시약 조합이 되는가 (드래그 중 칸 빛내기용).
+  static bool canCombine(Piece a, Piece? b) => _combine(a, b) != null;
+
+  /// 시약 조합. 순서는 상관없다. 조합이 아니면 null.
+  static Piece? _combine(Piece a, Piece? b) {
+    bool pair(bool Function(Piece) x, bool Function(Piece) y) =>
+        b != null && ((x(a) && y(b)) || (x(b) && y(a)));
+    bool kind(Piece p, ReagentKind k) => p is ReagentPiece && p.kind == k;
+    if (pair(
+      (p) => kind(p, ReagentKind.purple),
+      (p) => kind(p, ReagentKind.rainbow),
+    )) {
+      return const ReagentPiece(ReagentKind.black);
+    }
+    if (pair(
+      (p) => kind(p, ReagentKind.black),
+      (p) => p == const ItemPiece(Chain.wood, maxLevel),
+    )) {
+      return const LabPiece();
+    }
+    return null;
   }
 
   Merged _merge(Pos from, Pos to, ItemPiece a, {bool unlocked = false}) {
@@ -504,7 +573,7 @@ class ForestGame {
 
   // ── 저장 ──────────────────────────────────────────────
 
-  static const int schema = 5;
+  static const int schema = 6;
 
   Map<String, Object?> toJson() => {
     'schema': schema,
@@ -516,7 +585,8 @@ class ForestGame {
     'mergeCount': mergeCount,
     'storyDone': storyDone,
     'dailyLeft': dailyLeft,
-    'reagentFound': reagentFound,
+    'rainbowSpawned': rainbowSpawned,
+    'labBuilt': labBuilt,
     'scene': [
       for (final l in scene) [l.speaker.name, l.text],
     ],
@@ -539,7 +609,8 @@ class ForestGame {
     GeneratorPiece(:final chain) => 'g:${chain.name}',
     LockedPiece(:final chain, :final level) => 'l:${chain.name}:$level',
     FairyPiece() => 'f',
-    ReagentPiece() => 'r',
+    ReagentPiece(:final kind) => 'r:${kind.name}',
+    LabPiece() => 'lab',
   };
 
   static Piece _decode(String s) {
@@ -549,7 +620,8 @@ class ForestGame {
       'g' => GeneratorPiece(Chain.values.byName(parts[1])),
       'l' => LockedPiece(Chain.values.byName(parts[1]), int.parse(parts[2])),
       'f' => const FairyPiece(),
-      'r' => const ReagentPiece(),
+      'r' => ReagentPiece(ReagentKind.values.byName(parts[1])),
+      'lab' => const LabPiece(),
       _ => throw FormatException('알 수 없는 칸: $s'),
     };
   }
@@ -570,7 +642,8 @@ class ForestGame {
             ..mergeCount = json['mergeCount']! as int
             ..storyDone = json['storyDone']! as int
             ..dailyLeft = json['dailyLeft']! as int
-            ..reagentFound = json['reagentFound']! as bool;
+            ..rainbowSpawned = json['rainbowSpawned']! as bool
+            ..labBuilt = json['labBuilt']! as bool;
       for (final l in json['scene']! as List) {
         final [sp, text] = l as List;
         g.scene.add(Line(Speaker.values.byName(sp as String), text as String));

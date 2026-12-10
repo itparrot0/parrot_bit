@@ -222,6 +222,9 @@ Map<Pos, (Chain, int)> startLocked() {
 const Pos startFairy = (col: 3, row: 5);
 const Pos startStump = (col: 2, row: 6);
 
-/// 과학자가 떨어뜨린 시약 (오른쪽, 과학자가 선 쪽).
+/// 과학자가 떨어뜨린 보라색 시약 (오른쪽, 과학자가 선 쪽).
+/// 나머지 한 병(무지개색)은 꽃 생성기에서 [rainbowReagentChance] 확률로 한 번 나온다.
+const double rainbowReagentChance = 0.02;
+
 const Pos startReagent = (col: 5, row: 6);
 const List<Pos> startBranches = [(col: 1, row: 5), (col: 4, row: 6)];

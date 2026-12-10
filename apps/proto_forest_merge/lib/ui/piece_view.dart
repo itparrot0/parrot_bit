@@ -78,7 +78,8 @@ class PieceView extends StatelessWidget {
           GeneratorPiece(:final spec) => _generator(s, spec),
           LockedPiece(:final chain, :final level) => _locked(s, chain, level),
           FairyPiece() => _fairy(s),
-          ReagentPiece() => _reagent(s),
+          ReagentPiece(:final kind) => _reagent(s, kind),
+          LabPiece() => _lab(s),
         };
       },
     );
@@ -180,27 +181,57 @@ class PieceView extends StatelessWidget {
     ],
   );
 
-  /// 잃어버린 시약: 반짝이는 플라스크.
-  Widget _reagent(double s) => Stack(
+  /// 과학자의 시약 (보라·무지개·흑색). 흑색은 빛이 없어서 후광도 없다.
+  Widget _reagent(double s, ReagentKind kind) => Stack(
+    alignment: Alignment.center,
+    children: [
+      if (kind != ReagentKind.black)
+        Container(
+          width: s * 0.9,
+          height: s * 0.9,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            gradient: RadialGradient(
+              colors: [
+                (kind == ReagentKind.rainbow
+                        ? const Color(0xFFFFF2B0)
+                        : const Color(0xFFE4C8FF))
+                    .withValues(alpha: 0.9),
+                const Color(0x00E4C8FF),
+              ],
+            ),
+          ),
+        ),
+      Image.asset(
+        'assets/items/reagent_${kind.name}.png',
+        width: s * 0.78,
+        height: s * 0.78,
+        filterQuality: FilterQuality.medium,
+      ),
+    ],
+  );
+
+  /// 연구소 (임시 그림: 나무집을 보랏빛으로 물들이고 시약 병을 얹은 것).
+  Widget _lab(double s) => Stack(
     alignment: Alignment.center,
     children: [
       Container(
-        width: s * 0.9,
-        height: s * 0.9,
+        width: s * 0.95,
+        height: s * 0.95,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
           gradient: RadialGradient(
             colors: [
-              const Color(0xFFE4C8FF).withValues(alpha: 0.9),
-              const Color(0x00E4C8FF),
+              const Color(0xFFB58CE0).withValues(alpha: 0.8),
+              const Color(0x00B58CE0),
             ],
           ),
         ),
       ),
       Image.asset(
-        'assets/ui/menu_fusion.png',
-        width: s * 0.78,
-        height: s * 0.78,
+        'assets/items/lab.png',
+        width: s * 0.86,
+        height: s * 0.86,
         filterQuality: FilterQuality.medium,
       ),
     ],
