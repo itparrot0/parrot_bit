@@ -7,6 +7,8 @@ environment:
 
 workspace:
   - apps/bloom_wave
+  - apps/bloom_triple
+  - apps/bloom_sort
   - apps/deep_grove
   - apps/sleep_log
   - apps/proto_idle_visit
@@ -15,6 +17,7 @@ workspace:
   - packages/core_network
   - packages/core_storage
   - packages/core_analytics
+  - packages/feature_puzzle_meta
 
 dev_dependencies:
   melos: ^7.0.0

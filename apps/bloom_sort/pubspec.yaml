@@ -1,0 +1,21 @@
+name: bloom_sort
+description: Bloom Sort — 화분 사이로 꽃을 옮겨 같은 꽃끼리 모으는 퍼즐.
+publish_to: none
+version: 1.0.0+1
+resolution: workspace
+
+environment:
+  sdk: ^3.12.2
+
+dependencies:
+  core_utils: ^0.1.0
+  feature_puzzle_meta: ^0.1.0
+  flutter:
+    sdk: flutter
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+flutter:
+  uses-material-design: true

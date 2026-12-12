@@ -1,0 +1,21 @@
+name: feature_puzzle_meta
+description: 캐주얼 퍼즐 앱의 메타 게임 — 하트·골드·아이템·상점·광고·결제·설정·저장과 스테이지 화면 틀.
+version: 0.1.0
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.12.2
+
+dependencies:
+  audioplayers: ^6.8.1
+  flutter:
+    sdk: flutter
+  google_mobile_ads: ^9.2.0
+  in_app_purchase: ^3.3.1
+  in_app_purchase_android: ^0.5.5
+  shared_preferences: ^2.5.6
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter

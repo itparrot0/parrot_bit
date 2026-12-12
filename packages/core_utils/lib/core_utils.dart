@@ -2,3 +2,4 @@
 library;
 
 export 'src/result.dart';
+export 'src/seeded_random.dart';
