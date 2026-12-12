@@ -18,7 +18,12 @@ final class BackupContents {
     required this.target,
     required this.safetyNoticeEnabled,
     required this.checkInSettings,
+    this.entryPalette,
   });
+
+  /// 기록 화면의 항목 구성(더한·뺀 항목, 순서). 이 값이 없던 때의 백업이면 null —
+  /// 가져올 때 지금 기기의 구성을 그대로 둔다.
+  final EntryPalette? entryPalette;
 
   final DateTime createdAt;
   final List<DiaryEntry> entries;
@@ -58,11 +63,12 @@ final class BackupContents {
         'morning': checkInSettings.morningTime.totalMinutes,
         'afternoon': checkInSettings.afternoonTime.totalMinutes,
       },
+      'entryPalette': ?entryPalette?.toJson(),
     },
   };
 
   /// 읽을 수 없는 줄은 건너뛴다 — 한 줄이 깨졌다고 나머지를 버리지 않는다.
-  /// 모르는 태그 id는 버린다(이후 버전의 커스텀 태그 등).
+  /// 읽을 수 없는 태그 id는 버린다(사용자가 더한 태그는 id만으로 읽힌다).
   factory BackupContents.fromJson(Map<String, Object?> json) {
     final settings = _map(json['settings']);
     final checkInJson = _map(settings['checkIn']);
@@ -88,6 +94,9 @@ final class BackupContents {
         morningTime: _clock(checkInJson['morning']),
         afternoonTime: _clock(checkInJson['afternoon']),
       ),
+      entryPalette: settings['entryPalette'] is Map
+          ? EntryPalette.fromJson(settings['entryPalette'])
+          : null,
     );
   }
 

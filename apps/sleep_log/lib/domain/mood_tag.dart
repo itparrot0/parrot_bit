@@ -1,8 +1,8 @@
 /// 태그 묶음. 시각적 분류가 아니라 **기능적 분류**다 — 안전 안내 판정이
 /// [negative] 여부를 읽는다 (docs/prd/sleep_log.md §9-2).
 ///
-/// 그래서 커스텀 태그(v1.x)도 묶음을 반드시 정해야 한다. 묶음 없는 태그는
-/// 안전 판정에서 보이지 않게 된다.
+/// 그래서 사용자가 더하는 태그([MoodTag.custom])도 묶음을 반드시 정해야 한다.
+/// 묶음 없는 태그는 안전 판정에서 보이지 않게 된다.
 enum MoodGroup {
   /// 감정적 부정 — 안전 안내 판정의 대상.
   negative,
@@ -29,6 +29,40 @@ enum MoodGroup {
 /// 감정 태그 하나.
 final class MoodTag {
   const MoodTag({required this.id, required this.label, required this.group});
+
+  /// 사용자가 더한 태그. **id가 묶음과 문구를 그대로 담는다**
+  /// (`custom:<묶음>:<문구>`) — 따로 적어 둔 목록 없이 id만으로 태그를 되찾을 수
+  /// 있어서, 입력 화면에서 항목을 빼거나 백업을 다른 기기로 옮겨도 지난 기록이
+  /// 고아가 되지 않는다.
+  factory MoodTag.custom({required String label, required MoodGroup group}) =>
+      MoodTag(
+        id: '$customPrefix${group.name}:$label',
+        label: label,
+        group: group,
+      );
+
+  static const String customPrefix = 'custom:';
+
+  /// [MoodTag.custom]이 만든 id면 그 태그, 아니면 null.
+  static MoodTag? tryParseCustom(String id) {
+    if (!id.startsWith(customPrefix)) {
+      return null;
+    }
+    final rest = id.substring(customPrefix.length);
+    final split = rest.indexOf(':');
+    if (split <= 0 || split == rest.length - 1) {
+      return null;
+    }
+    final groupName = rest.substring(0, split);
+    for (final group in MoodGroup.values) {
+      if (group.name == groupName) {
+        return MoodTag(id: id, label: rest.substring(split + 1), group: group);
+      }
+    }
+    return null;
+  }
+
+  bool get isCustom => id.startsWith(customPrefix);
 
   /// 저장 키. [label]과 분리한 이유는 표시 문구를 고쳐도 기존 기록이
   /// 고아가 되지 않게 하기 위함이다.
@@ -202,12 +236,14 @@ abstract final class DefaultMoodTags {
   static List<MoodTag> ofGroup(MoodGroup group) =>
       everything.where((tag) => tag.group == group).toList();
 
+  /// 저장된 id의 태그. 기본 태그가 아니면 사용자가 더한 태그로 읽어 본다
+  /// ([MoodTag.tryParseCustom]).
   static MoodTag? byId(String id) {
     for (final tag in everything) {
       if (tag.id == id) {
         return tag;
       }
     }
-    return null;
+    return MoodTag.tryParseCustom(id);
   }
 }

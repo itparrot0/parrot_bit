@@ -6,6 +6,7 @@ import '../app/format.dart';
 import '../app/router.dart';
 import '../data/providers.dart';
 import '../domain/domain.dart';
+import '../widgets/clock_time_picker.dart';
 import '../widgets/sleep_target_picker.dart';
 import '../widgets/support_contacts.dart';
 
@@ -125,17 +126,16 @@ class SettingsScreen extends ConsumerWidget {
     CheckInSettings current,
     CheckInSlot slot,
   ) async {
-    final time = current.timeOf(slot);
-    final picked = await showTimePicker(
-      context: context,
-      initialTime: TimeOfDay(hour: time.hour, minute: time.minute),
+    final chosen = await pickClockTime(
+      context,
+      initial: current.timeOf(slot),
       helpText: '${slot.label} 알림 시각',
     );
-    if (picked == null || !context.mounted) {
+    if (chosen == null || !context.mounted) {
       return;
     }
     // 알림으로 연 체크인이 그 시간대로 저장되려면 오전은 14시 전, 오후는 그 뒤여야 한다.
-    final isMorningHour = picked.hour < CheckInSlot.afternoonFromHour;
+    final isMorningHour = chosen.hour < CheckInSlot.afternoonFromHour;
     if (isMorningHour != (slot == CheckInSlot.morning)) {
       _showMessage(
         context,
@@ -145,7 +145,6 @@ class SettingsScreen extends ConsumerWidget {
       );
       return;
     }
-    final chosen = ClockTime(picked.hour, picked.minute);
     await _saveCheckIn(
       context,
       ref,

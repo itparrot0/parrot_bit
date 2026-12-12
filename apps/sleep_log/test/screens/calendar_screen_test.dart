@@ -1,11 +1,14 @@
+import 'package:core_storage/core_storage.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sleep_log/data/phone_dialer.dart';
 import 'package:sleep_log/data/providers.dart';
+import 'package:sleep_log/data/settings_repository.dart';
 import 'package:sleep_log/domain/domain.dart';
 import 'package:sleep_log/screens/calendar_screen.dart';
 
+import '../support/fake_check_in_reminder.dart';
 import '../support/fake_phone_dialer.dart';
 
 void main() {
@@ -55,17 +58,27 @@ void main() {
   });
 
   group('CalendarView.monthsBackFor', () {
-    test('기록이 없어도 지난달까지는 갈 수 있다', () {
-      expect(CalendarView.monthsBackFor(earliest: null, today: today), 1);
+    test('기록이 없어도 1년 전 달까지는 갈 수 있다', () {
+      expect(CalendarView.monthsBackFor(earliest: null, today: today), 12);
     });
 
-    test('이번 달 기록만 있어도 최소 1', () {
+    test('이번 달 기록만 있어도 최소 12', () {
       expect(
         CalendarView.monthsBackFor(
           earliest: const DiaryDate(2026, 11, 1),
           today: today,
         ),
-        1,
+        12,
+      );
+    });
+
+    test('1년 안의 기록만 있어도 최소 12', () {
+      expect(
+        CalendarView.monthsBackFor(
+          earliest: const DiaryDate(2026, 8, 15),
+          today: today,
+        ),
+        12,
       );
     });
 
@@ -85,7 +98,7 @@ void main() {
           earliest: const DiaryDate(2027, 1, 1),
           today: today,
         ),
-        1,
+        12,
       );
     });
   });
@@ -111,6 +124,8 @@ void main() {
                 CheckInSettings(enabled: checkInEnabled),
               ),
             ),
+            // 권유 창은 아래 '생각 돌아보기 권유 창' 묶음에서 따로 본다.
+            checkInPromptProvider.overrideWith(_NoCheckInPrompt.new),
             checkInsProvider.overrideWith((ref) => Stream.value(checkIns)),
             clockProvider.overrideWithValue(() => DateTime(2026, 11, 5, 9)),
             phoneDialerProvider.overrideWithValue(dialer ?? FakePhoneDialer()),
@@ -278,6 +293,138 @@ void main() {
       expect(find.text('오전의 생각 돌아보기 · 남겼어요'), findsOneWidget);
     });
   });
+
+  group('생각 돌아보기 권유 창', () {
+    const promptTitle = '생각 돌아보기를 켤까요?';
+    const dontAskAgain = Key('checkInPrompt.dontAskAgain');
+
+    late InMemoryKeyValueStore store;
+    late FakeCheckInReminder reminder;
+
+    setUp(() {
+      store = InMemoryKeyValueStore();
+      reminder = FakeCheckInReminder();
+    });
+
+    /// 앱을 한 번 연다 — 같은 저장소로 다시 부르면 다음 실행이다.
+    Future<void> launch(WidgetTester tester) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          key: UniqueKey(),
+          overrides: [
+            todayProvider.overrideWithValue(today),
+            diaryEntriesProvider.overrideWith((ref) => Stream.value(const [])),
+            sleepTargetProvider.overrideWithValue(target),
+            safetyBannerProvider.overrideWith(
+              () => _FixedBanner(SafetyAdvice.none),
+            ),
+            keyValueStoreProvider.overrideWithValue(store),
+            checkInReminderProvider.overrideWithValue(reminder),
+            checkInsProvider.overrideWith((ref) => Stream.value(const [])),
+            clockProvider.overrideWithValue(() => DateTime(2026, 11, 5, 9)),
+            phoneDialerProvider.overrideWithValue(FakePhoneDialer()),
+          ],
+          child: const MaterialApp(home: CalendarScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    Future<bool> enabled() async =>
+        (await SettingsRepository(store).loadCheckInSettings()).enabled;
+
+    testWidgets('기능이 꺼져 있으면 앱을 열 때 묻는다', (tester) async {
+      await launch(tester);
+
+      expect(find.text(promptTitle), findsOneWidget);
+      expect(find.text('다시 보지 않기'), findsOneWidget);
+    });
+
+    testWidgets('기능이 켜져 있으면 묻지 않는다', (tester) async {
+      await SettingsRepository(
+        store,
+      ).saveCheckInSettings(CheckInSettings(enabled: true));
+
+      await launch(tester);
+
+      expect(find.text(promptTitle), findsNothing);
+    });
+
+    testWidgets('켜기를 누르면 기능이 켜지고 알림 권한을 묻는다', (tester) async {
+      await launch(tester);
+
+      await tester.tap(find.text('켜기'));
+      await tester.pumpAndSettle();
+
+      expect(find.text(promptTitle), findsNothing);
+      expect(await enabled(), isTrue);
+      expect(reminder.calls.single.askPermission, isTrue);
+      expect(find.text('오전의 생각 돌아보기'), findsOneWidget);
+    });
+
+    testWidgets('알림이 허용되지 않으면 켜 둔 채로 안내한다', (tester) async {
+      reminder.permissionGranted = false;
+      await launch(tester);
+
+      await tester.tap(find.text('켜기'));
+      await tester.pumpAndSettle();
+
+      expect(await enabled(), isTrue);
+      expect(find.textContaining('알림이 허용되지 않았어요'), findsOneWidget);
+    });
+
+    testWidgets('나중에를 누르면 꺼진 채로 두고, 다음 실행 때 다시 묻는다', (tester) async {
+      await launch(tester);
+      await tester.tap(find.text('나중에'));
+      await tester.pumpAndSettle();
+
+      expect(find.text(promptTitle), findsNothing);
+      expect(await enabled(), isFalse);
+      expect(reminder.calls, isEmpty);
+
+      await launch(tester);
+      expect(find.text(promptTitle), findsOneWidget);
+    });
+
+    testWidgets('다시 보지 않기를 체크하면 다음 실행부터 묻지 않는다', (tester) async {
+      await launch(tester);
+      await tester.tap(find.byKey(dontAskAgain));
+      await tester.pump();
+      await tester.tap(find.text('나중에'));
+      await tester.pumpAndSettle();
+
+      expect(await enabled(), isFalse);
+
+      await launch(tester);
+      expect(find.text(promptTitle), findsNothing);
+    });
+
+    testWidgets('다시 보지 않기를 체크하고 켰다가 나중에 꺼도 묻지 않는다', (tester) async {
+      await launch(tester);
+      await tester.tap(find.byKey(dontAskAgain));
+      await tester.pump();
+      await tester.tap(find.text('켜기'));
+      await tester.pumpAndSettle();
+      expect(await enabled(), isTrue);
+
+      await SettingsRepository(store).saveCheckInSettings(CheckInSettings());
+      await launch(tester);
+      expect(find.text(promptTitle), findsNothing);
+    });
+
+    testWidgets('창 밖을 눌러 닫으면 이번에만 넘어간다', (tester) async {
+      await launch(tester);
+      await tester.tap(find.byKey(dontAskAgain));
+      await tester.pump();
+      await tester.tapAt(const Offset(5, 5));
+      await tester.pumpAndSettle();
+
+      expect(find.text(promptTitle), findsNothing);
+
+      await launch(tester);
+      expect(find.text(promptTitle), findsOneWidget);
+    });
+  });
 }
 
 /// 저장소를 거치지 않고 정해진 안내를 내놓는 배너.
@@ -288,6 +435,11 @@ class _FixedBanner extends SafetyBanner {
 
   @override
   Future<SafetyAdvice> build() async => advice;
+}
+
+class _NoCheckInPrompt extends CheckInPrompt {
+  @override
+  Future<bool> build() async => false;
 }
 
 class _FixedCheckInSettings extends CheckInSettingsNotifier {

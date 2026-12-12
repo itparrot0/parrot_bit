@@ -15,7 +15,8 @@ abstract final class RestSleepReport {
   /// 개운함과 수면을 둘 다 남긴 날이 이만큼 쌓이기 전에는 보여 주지 않는다.
   static const int minimumDays = 7;
 
-  /// [RestFeeling] 순서대로. 개운함이나 수면이 없는 날은 세지 않는다.
+  /// [RestFeeling.values] 순서대로, 사용자가 더한 항목은 그 뒤에 처음 쓴 순으로.
+  /// 개운함이나 수면이 없는 날은 세지 않는다.
   static List<RestSleepStat> build(Iterable<DiaryEntry> entries) {
     final minutes = <RestFeeling, List<int>>{};
     for (final entry in entries) {
@@ -26,7 +27,7 @@ abstract final class RestSleepReport {
       }
     }
     return [
-      for (final feeling in RestFeeling.values)
+      for (final feeling in {...RestFeeling.values, ...minutes.keys})
         if (minutes[feeling] case final list?)
           (
             feeling: feeling,

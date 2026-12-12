@@ -61,22 +61,56 @@ final class DiaryEntry {
       'rested: ${rested?.name})';
 }
 
-/// 일어났을 때의 개운함 (3단계). 판정이 아니라 체감이다.
-enum RestFeeling {
-  rested('개운했어요'),
-  soso('그저 그랬어요'),
-  unrested('덜 풀렸어요');
+/// 일어났을 때의 개운함. 판정이 아니라 체감이다.
+///
+/// 기본은 3단계([values])이고, 사용자가 자기 말로 더할 수 있다
+/// ([RestFeeling.custom]). 흐름 분석("잠은 충분했는데 덜 풀린 날")은 기본
+/// 단계만 본다 — 더한 항목이 어느 쪽인지 앱이 짐작하지 않는다.
+final class RestFeeling {
+  const RestFeeling._(this.name, this.label);
 
-  const RestFeeling(this.label);
+  /// 사용자가 더한 항목. 저장 키가 문구를 그대로 담아(`custom:<문구>`), 입력
+  /// 화면에서 항목을 빼도 지난 기록에서 되찾을 수 있다.
+  factory RestFeeling.custom(String label) =>
+      RestFeeling._('$customPrefix$label', label);
+
+  static const rested = RestFeeling._('rested', '개운했어요');
+  static const soso = RestFeeling._('soso', '그저 그랬어요');
+  static const unrested = RestFeeling._('unrested', '덜 풀렸어요');
+
+  /// 기본 3단계.
+  static const List<RestFeeling> values = [rested, soso, unrested];
+
+  static const String customPrefix = 'custom:';
+
+  /// 저장 키.
+  final String name;
 
   final String label;
 
+  bool get isCustom => name.startsWith(customPrefix);
+
   static RestFeeling? tryParse(String? name) {
+    if (name == null) {
+      return null;
+    }
     for (final value in values) {
       if (value.name == name) {
         return value;
       }
     }
+    if (name.startsWith(customPrefix) && name.length > customPrefix.length) {
+      return RestFeeling._(name, name.substring(customPrefix.length));
+    }
     return null;
   }
+
+  @override
+  bool operator ==(Object other) => other is RestFeeling && other.name == name;
+
+  @override
+  int get hashCode => name.hashCode;
+
+  @override
+  String toString() => 'RestFeeling($name)';
 }

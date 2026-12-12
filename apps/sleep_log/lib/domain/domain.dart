@@ -5,9 +5,11 @@
 /// 상수이므로, 조정은 문서가 아니라 여기서 한다.
 library;
 
+export 'calendar_view_mode.dart';
 export 'diary_date.dart';
 export 'developer_letters.dart';
 export 'diary_entry.dart';
+export 'entry_palette.dart';
 export 'mood_tag.dart';
 export 'pace_sleep_report.dart';
 export 'period_review.dart';

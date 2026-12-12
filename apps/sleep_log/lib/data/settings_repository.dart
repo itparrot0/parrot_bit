@@ -15,6 +15,10 @@ final class SettingsRepository {
   static const String checkInMorningKey = 'sleep_log.check_in_morning_minute';
   static const String checkInAfternoonKey =
       'sleep_log.check_in_afternoon_minute';
+  static const String entryPaletteKey = 'sleep_log.entry_palette';
+  static const String calendarViewModeKey = 'sleep_log.calendar_view_mode';
+  static const String checkInPromptHiddenKey =
+      'sleep_log.check_in_prompt_hidden';
 
   final KeyValueStore _store;
 
@@ -78,6 +82,30 @@ final class SettingsRepository {
       settings.afternoonTime.totalMinutes,
     );
   }
+
+  /// 생각 돌아보기 권유 창에서 "다시 보지 않기"를 골랐는가. 기본 false.
+  ///
+  /// 이 기기에서 한 선택이라 백업에는 담지 않는다.
+  Future<bool> loadCheckInPromptHidden() async =>
+      await _store.getBool(checkInPromptHiddenKey) ?? false;
+
+  Future<void> saveCheckInPromptHidden(bool hidden) =>
+      _store.setBool(checkInPromptHiddenKey, hidden);
+
+  /// 홈 달력의 보기 단위. 고른 적이 없거나 읽을 수 없으면 월 단위.
+  Future<CalendarViewMode> loadCalendarViewMode() async =>
+      CalendarViewMode.tryParse(await _store.getString(calendarViewModeKey)) ??
+      CalendarViewMode.defaultMode;
+
+  Future<void> saveCalendarViewMode(CalendarViewMode mode) =>
+      _store.setString(calendarViewModeKey, mode.name);
+
+  /// 입력 화면의 항목 구성(더한·뺀 항목, 순서). 정한 적이 없으면 기본 구성.
+  Future<EntryPalette> loadEntryPalette() async =>
+      EntryPalette.decode(await _store.getString(entryPaletteKey));
+
+  Future<void> saveEntryPalette(EntryPalette palette) =>
+      _store.setString(entryPaletteKey, palette.encode());
 
   static ClockTime? _clock(int? minutes) =>
       minutes == null || minutes < 0 || minutes >= 24 * 60

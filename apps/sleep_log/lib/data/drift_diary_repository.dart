@@ -101,7 +101,7 @@ final class DriftDiaryRepository implements DiaryRepository {
 
   /// 행을 도메인 기록으로. 읽을 수 없는 날짜면 null — 그 줄은 건너뛴다.
   ///
-  /// 모르는 태그 id(이후 버전의 커스텀 태그 등)는 버린다. 수면 시각이 같은
+  /// 읽을 수 없는 태그 id는 버린다(사용자가 더한 태그는 id만으로 읽힌다). 수면 시각이 같은
   /// 값이면(정의할 수 없는 수면) 수면 없이 태그만 남긴다. 기록 하나가 깨졌다고
   /// 달력 전체를 못 띄우게 하지 않는다.
   DiaryEntry? _toEntry(DiaryEntryRow row, Iterable<String> tagIds) {

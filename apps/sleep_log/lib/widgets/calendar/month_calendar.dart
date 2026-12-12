@@ -15,8 +15,13 @@ class MonthCalendar extends StatefulWidget {
     this.onDateTap,
     this.monthsBack = 24,
     this.firstWeekday = DateTime.sunday,
+    this.initialMonth,
     super.key,
   });
+
+  /// 처음 열 달. 없으면 이번 달. 해 보기에서 달을 눌러 올 때 쓴다. 넘길 수
+  /// 있는 범위 밖이면 가장 가까운 끝으로 연다.
+  final CalendarMonth? initialMonth;
 
   /// 오늘. 시계를 위젯이 읽지 않고 받는다 — 테스트가 날짜를 고정할 수 있어야 한다.
   final DiaryDate today;
@@ -42,18 +47,20 @@ class MonthCalendar extends StatefulWidget {
 
 class _MonthCalendarState extends State<MonthCalendar> {
   late final CalendarMonth _currentMonth = CalendarMonth.of(widget.today);
+  late final int _initialPage = switch (widget.initialMonth) {
+    null => widget.monthsBack,
+    final month => (widget.monthsBack - _currentMonth.monthsSince(month)).clamp(
+      0,
+      widget.monthsBack,
+    ),
+  };
+
   late final PageController _controller = PageController(
-    initialPage: widget.monthsBack,
+    initialPage: _initialPage,
   );
 
   /// 이번 달이 마지막 페이지다.
-  int _pageIndex = 0;
-
-  @override
-  void initState() {
-    super.initState();
-    _pageIndex = widget.monthsBack;
-  }
+  late int _pageIndex = _initialPage;
 
   @override
   void dispose() {

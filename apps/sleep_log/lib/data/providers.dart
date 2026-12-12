@@ -191,6 +191,79 @@ class CheckInSettingsNotifier extends AsyncNotifier<CheckInSettings> {
   }
 }
 
+/// 홈 달력의 보기 단위 (년·월·주·일). 왼쪽 메뉴에서 바꾼다.
+final calendarViewModeProvider =
+    AsyncNotifierProvider<CalendarViewModeNotifier, CalendarViewMode>(
+      CalendarViewModeNotifier.new,
+    );
+
+class CalendarViewModeNotifier extends AsyncNotifier<CalendarViewMode> {
+  @override
+  Future<CalendarViewMode> build() =>
+      ref.watch(settingsRepositoryProvider).loadCalendarViewMode();
+
+  /// 바로 바꾸고 저장한다. 저장하지 못해도 이번 실행에서는 바뀐 채로 둔다.
+  Future<void> set(CalendarViewMode mode) async {
+    state = AsyncData(mode);
+    try {
+      await ref.read(settingsRepositoryProvider).saveCalendarViewMode(mode);
+    } on Object {
+      // 다음 실행에 월 단위로 돌아갈 뿐이다.
+    }
+  }
+}
+
+/// 입력 화면의 항목 구성 (더한·뺀 항목, 순서).
+final entryPaletteProvider =
+    AsyncNotifierProvider<EntryPaletteNotifier, EntryPalette>(
+      EntryPaletteNotifier.new,
+    );
+
+class EntryPaletteNotifier extends AsyncNotifier<EntryPalette> {
+  @override
+  Future<EntryPalette> build() =>
+      ref.watch(settingsRepositoryProvider).loadEntryPalette();
+
+  Future<void> set(EntryPalette palette) async {
+    // 처음 읽는 중이면 끝나기를 기다린다 — 아니면 늦게 도착한 옛 값이 방금
+    // 넣은 값을 덮는다(백업 가져오기처럼 화면을 열기 전에 바꿀 때).
+    try {
+      await future;
+    } on Object {
+      // 읽지 못했어도 새 값은 저장한다.
+    }
+    state = AsyncData(palette);
+    await ref.read(settingsRepositoryProvider).saveEntryPalette(palette);
+  }
+}
+
+/// 생각 돌아보기를 켤지 지금 물어볼지. 기능이 꺼져 있고 "다시 보지 않기"를
+/// 고른 적이 없으면 true.
+///
+/// **앱을 열 때 한 번 정한다.** 설정은 watch하지 않고 저장소에서 읽기만 한다 —
+/// 쓰는 도중 설정에서 기능을 껐다고 창이 뜨면 안 된다.
+final checkInPromptProvider = AsyncNotifierProvider<CheckInPrompt, bool>(
+  CheckInPrompt.new,
+);
+
+class CheckInPrompt extends AsyncNotifier<bool> {
+  @override
+  Future<bool> build() async {
+    final settings = ref.watch(settingsRepositoryProvider);
+    if (await settings.loadCheckInPromptHidden()) {
+      return false;
+    }
+    return !(await settings.loadCheckInSettings()).enabled;
+  }
+
+  /// 창을 띄웠다. 이번 실행 동안 다시 묻지 않는다.
+  void markShown() => state = const AsyncData(false);
+
+  /// "다시 보지 않기" — 다음 실행부터도 묻지 않는다.
+  Future<void> hideForever() =>
+      ref.read(settingsRepositoryProvider).saveCheckInPromptHidden(true);
+}
+
 /// 생각 돌아보기 알림. 테스트는 가짜로 바꿔 끼운다.
 final checkInReminderProvider = Provider<CheckInReminder>(
   (ref) => LocalCheckInReminder(),

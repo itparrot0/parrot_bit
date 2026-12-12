@@ -266,5 +266,79 @@ void main() {
       expect((await diary.find(day))!.tags, contains(DefaultMoodTags.calm));
       expect((await diary.find(day.addDays(1)))!.tags, {DefaultMoodTags.proud});
     });
+
+    test('기록 화면의 항목 구성과 더한 항목을 고른 기록도 옮긴다', () async {
+      final bath = MoodTag.custom(label: '반신욕', group: MoodGroup.lifestyle);
+      final nightmare = RestFeeling.custom('악몽을 꿨어요');
+      final palette = EntryPalette.empty
+          .withSlot(
+            'lifestyle',
+            PaletteSlot.empty
+                .add(bath.id, isDefault: false)
+                .remove('caffeine', isDefault: true)
+                .withOrder(['nap', bath.id]),
+          )
+          .withSlot(
+            EntryPalette.restedKey,
+            PaletteSlot.empty.add(nightmare.name, isDefault: false),
+          );
+      final oldPhone = device(
+        entries: [
+          DiaryEntry(date: day, tags: {bath}, rested: nightmare),
+        ],
+        store: InMemoryKeyValueStore({
+          SettingsRepository.entryPaletteKey: palette.encode(),
+        }),
+      );
+      final bytes = await oldPhone
+          .read(backupServiceProvider)
+          .export('pw-123456');
+
+      final newStore = InMemoryKeyValueStore();
+      final newPhone = device(store: newStore);
+      await newPhone
+          .read(backupServiceProvider)
+          .restore(await BackupCodec.decode(bytes, 'pw-123456'));
+
+      final entry = await newPhone.read(diaryRepositoryProvider).find(day);
+      expect(entry!.tags, {bath});
+      expect(entry.rested, nightmare);
+
+      final restored = await SettingsRepository(newStore).loadEntryPalette();
+      final lifestyle = restored.slot('lifestyle');
+      expect(lifestyle.custom, [bath.id]);
+      expect(lifestyle.hidden, {'caffeine'});
+      expect(lifestyle.order, ['nap', bath.id]);
+      expect(restored.slot(EntryPalette.restedKey).custom, [nightmare.name]);
+      // 화면이 읽는 Provider에도 바로 반영된다.
+      expect(
+        (await newPhone.read(
+          entryPaletteProvider.future,
+        )).slot('lifestyle').hidden,
+        {'caffeine'},
+      );
+    });
+
+    test('항목 구성이 없던 때의 백업을 가져오면 지금 구성을 그대로 둔다', () async {
+      final current = EntryPalette.empty.withSlot(
+        'lifestyle',
+        PaletteSlot.empty.remove('alcohol', isDefault: true),
+      );
+      final store = InMemoryKeyValueStore({
+        SettingsRepository.entryPaletteKey: current.encode(),
+      });
+      final newPhone = device(store: store);
+      expect(sample.entryPalette, isNull);
+      expect(sample.toJson().toString(), isNot(contains('entryPalette')));
+
+      await newPhone.read(backupServiceProvider).restore(sample);
+
+      expect(
+        (await SettingsRepository(
+          store,
+        ).loadEntryPalette()).slot('lifestyle').hidden,
+        {'alcohol'},
+      );
+    });
   });
 }

@@ -25,6 +25,7 @@ final class BackupService {
       target: _ref.read(savedSleepTargetProvider),
       safetyNoticeEnabled: await settings.loadSafetyNoticeEnabled(),
       checkInSettings: await settings.loadCheckInSettings(),
+      entryPalette: await settings.loadEntryPalette(),
     );
   }
 
@@ -39,7 +40,8 @@ final class BackupService {
   /// - 같은 날짜(체크인은 같은 날짜·시간대)는 백업 내용으로 바뀐다.
   /// - 백업에 없는 날짜의 기록은 그대로 남는다 — 새 기기에서 며칠 쓰다가
   ///   옮겨 와도 그 며칠을 잃지 않는다.
-  /// - 설정(목표 수면시간, 안전 안내, 생각 돌아보기와 알림 시각)은 백업을 따른다.
+  /// - 설정(목표 수면시간, 안전 안내, 생각 돌아보기와 알림 시각, 기록 화면의
+  ///   항목 구성)은 백업을 따른다.
   Future<RestoreSummary> restore(BackupContents contents) async {
     final diary = _ref.read(diaryRepositoryProvider);
     for (final entry in contents.entries) {
@@ -60,6 +62,10 @@ final class BackupService {
     await _ref
         .read(checkInSettingsProvider.notifier)
         .set(contents.checkInSettings, askPermission: false);
+    // 기록 화면의 항목 구성. 이 값이 없던 때의 백업이면 지금 구성을 그대로 둔다.
+    if (contents.entryPalette case final palette?) {
+      await _ref.read(entryPaletteProvider.notifier).set(palette);
+    }
     return (
       entries: contents.entries.length,
       checkIns: contents.checkIns.length,
