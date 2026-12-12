@@ -135,6 +135,7 @@ const Map<String, String> ko = {
   'exitYes': '종료',
   'exitNo': '취소',
   'tapToStart': '탭해서 시작',
+  'play': '플레이',
   'tutorial_wave':
       '아래 물방울을 탭하세요.\n같은 색 싹(밝은 칸)에서 꽃이 한 바퀴씩 퍼지고,\n숫자만큼 피우면 물방울이 사라집니다.\n핀 꽃은 주변 8칸의 씨앗을 깨워요.',
   'tutorial_lanes':
@@ -288,6 +289,7 @@ const Map<String, String> en = {
   'exitYes': 'Quit',
   'exitNo': 'Cancel',
   'tapToStart': 'Tap to start',
+  'play': 'Play',
   'tutorial_wave':
       'Tap a drop below.\nFlowers bloom ring by ring from sprouts of the same color,\nand the drop is used up after its number of blooms.\nEach bloom wakes the 8 seeds around it.',
   'tutorial_lanes':

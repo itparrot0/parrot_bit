@@ -143,6 +143,13 @@ void main() {
     final g = game(tester);
     expect(g.level.id, 'tut_checker');
     final limit = g.stage.limit;
+    // [플레이] 전: 씨앗 색이 보이고 [플레이] 버튼 (2026-12-10). 누르면 흙이 덮이고 남은 물이 보인다
+    expect(g.awaitingPlay, isTrue);
+    expect(find.text('남은 물 $limit'), findsNothing);
+    await tester.tap(byKey('btn-play'));
+    await advance(tester, 1000);
+    expect(g.awaitingPlay, isFalse);
+    expect(byKey('btn-play'), findsNothing);
     expect(find.text('남은 물 $limit'), findsOneWidget);
     final c = floodPaths['tut_checker']!.first;
     final other = 1 - c;

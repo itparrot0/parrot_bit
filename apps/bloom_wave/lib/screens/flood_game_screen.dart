@@ -20,6 +20,10 @@ import 'game_screen.dart' show difficultyAlert;
 import 'lives_panel.dart';
 import 'settings_panel.dart';
 
+/// 흙덩이 색 (2026-12-10): 그림이 없을 때 흙덩이, 알갱이·금·부스러기
+const _soilCover = Color(0xFF8A6A4C);
+const _soilDark = Color(0xFF5A4030);
+
 /// 한 걸음 퍼지는 데 걸리는 시간
 const double floodStepMs = 90;
 
@@ -142,7 +146,33 @@ class FloodGameScreenState extends State<FloodGameScreen>
       _intro.add('diff:${diff.name}');
     }
     if (app.strings.has('tutorial_${level.id}')) _intro.add('tut:${level.id}');
-    _nextIntro();
+    if (!_nextIntro()) _fx.sowStart = now;
+  }
+
+  /// [플레이] 전: 씨앗 색이 보인다
+  bool get awaitingPlay => _fx.coverStart == null;
+
+  /// [플레이]: 흙을 덮는다. 처음부터 꽃에 맞닿은 덩어리는 흙이 다 덮인 뒤 봉오리가 돋는다
+  void play() {
+    if (!awaitingPlay || _ended) return;
+    _fx.sowStart ??= now - 1e4;
+    _fx.coverStart = now;
+    for (final r in _fx.thawAt.keys.toList()) {
+      _fx.thawAt[r] = now + _Fx.coverTotalMs;
+    }
+    _after(_Fx.coverTotalMs, app.sfx.thaw);
+    app.sfx.click();
+    setState(() {});
+  }
+
+  /// 흙이 덮이는 중에 물을 주면 바로 다 덮는다
+  void _finishCover() {
+    final s = _fx.coverStart;
+    if (s == null || now - s >= _Fx.coverTotalMs) return;
+    _fx.coverStart = now - _Fx.coverTotalMs;
+    for (final MapEntry(key: r, value: at) in _fx.thawAt.entries.toList()) {
+      if (at > now) _fx.thawAt[r] = now;
+    }
   }
 
   void _begin() {
@@ -178,6 +208,8 @@ class FloodGameScreenState extends State<FloodGameScreen>
   /// 고른 색을 한 번 더 누르면 그 색으로 물을 준다 (물 주기 버튼은 없다)
   void pick(int c) {
     if (_ended || _panel != _Panel.none || game.spent(c)) return;
+    // [플레이] 전에 색을 누르면 [플레이]도 함께 누른 것으로 친다
+    if (awaitingPlay) play();
     if (color == c) {
       water();
       return;
@@ -190,6 +222,7 @@ class FloodGameScreenState extends State<FloodGameScreen>
     final c = color;
     // 앞 물주기 연출이 끝나지 않아도 바로 줄 수 있다 (큰 판에서 기다리지 않게)
     if (c == null || _ended) return;
+    _finishCover();
     final out = game.water(c);
     if (out.isEmpty) {
       app.sfx.deny();
@@ -199,7 +232,8 @@ class FloodGameScreenState extends State<FloodGameScreen>
     app.sfx.bloom();
     app.haptics.light();
     final t0 = now;
-    final sproutMs = sproutPlayMs(CellSprites.instance.sproutOf(_skin));
+    // 물을 받는 덩어리는 이미 봉오리가 돋아 있어 바로 꽃이 열린다 (2026-12-10)
+    const sproutMs = 0.0;
     final bloomMs = CellSprites.instance.bloomOf(_skin)?.durationMs ?? 250;
     // 한 걸음 시간: 기본 floodStepMs, 걸음이 많은 큰 덩어리는 전체가 1.5초 안에 퍼지게
     final steps = out.fold(0, (m, o) => math.max(m, o.$2));
@@ -239,7 +273,7 @@ class FloodGameScreenState extends State<FloodGameScreen>
       _busyUntil,
       t0 + delay + last * stepMs + sproutMs + bloomMs,
     );
-    // 새로 핀 꽃에 맞닿은 얼음 덩어리는, 맞닿은 꽃이 떡잎을 내미는 순간 깨지며 녹는다
+    // 새로 핀 꽃에 맞닿은 흙 덩어리는, 맞닿은 꽃이 열리는 순간 흙이 갈라지며 덩어리 전체에 봉오리가 돋는다
     var firstThaw = double.infinity;
     for (var r = 0; r < game.rColor.length; r++) {
       if (_fx.thawAt.containsKey(r) || !game.thawed(r)) continue;
@@ -251,7 +285,7 @@ class FloodGameScreenState extends State<FloodGameScreen>
         }
       }
       if (!at.isFinite) at = t0;
-      at += sproutMs * 0.5;
+      at += bloomMs * 0.3;
       _fx.thawAt[r] = at;
       firstThaw = math.min(firstThaw, at);
     }
@@ -290,6 +324,7 @@ class FloodGameScreenState extends State<FloodGameScreen>
     _timers.clear();
     setState(() {
       _begin();
+      _fx.sowStart = now; // 다시 하기: 씨앗부터 다시 뿌리고 [플레이]를 기다린다
       _panel = _Panel.none;
     });
     return true;
@@ -411,7 +446,7 @@ class FloodGameScreenState extends State<FloodGameScreen>
 
   void _resume() {
     setState(() => _panel = _Panel.none);
-    _nextIntro();
+    if (!_nextIntro()) _fx.sowStart ??= now;
   }
 
   void _showPause() {
@@ -544,19 +579,33 @@ class FloodGameScreenState extends State<FloodGameScreen>
                       ),
                     ),
                   ),
-                  At(
-                    x: kW / 2,
-                    y: top + 260,
-                    w: 1040,
-                    h: 110,
-                    child: _fadeOut(
-                      _WaterLeft(
-                        text: app.t('waterLeft', {'n': game.movesLeft}),
-                        left: game.movesLeft,
-                        limit: stage.limit,
+                  if (awaitingPlay)
+                    At(
+                      x: kW / 2,
+                      y: top + 260,
+                      w: 600,
+                      h: 170,
+                      child: PillButton(
+                        app.t('play'),
+                        key: const ValueKey('btn-play'),
+                        w: 520,
+                        onTap: play,
+                      ),
+                    )
+                  else
+                    At(
+                      x: kW / 2,
+                      y: top + 260,
+                      w: 1040,
+                      h: 110,
+                      child: _fadeOut(
+                        _WaterLeft(
+                          text: app.t('waterLeft', {'n': game.movesLeft}),
+                          left: game.movesLeft,
+                          limit: stage.limit,
+                        ),
                       ),
                     ),
-                  ),
                   At(
                     x: kW / 2,
                     y: kH - bottom - (twoRows ? 250 : 210),
@@ -918,9 +967,42 @@ class _Fx {
   final Map<int, double> bloomAt = {};
   final List<_Burst> bursts = [];
 
-  /// 덩어리의 얼음이 깨지기 시작한 시각 (없으면 아직 얼음)
+  /// 덩어리의 흙덩이가 갈라지며 봉오리가 돋기 시작한 시각 (없으면 아직 흙 아래).
+  /// 2026-12-10: 얼음 대신 흙. 핀 꽃에 맞닿은 덩어리는 덩어리 전체에 칸 색 봉오리가 돋는다
   final Map<int, double> thawAt = {};
   static const double meltMs = 380, shardMs = 520;
+
+  // ───── 씨앗 뿌리기 → [플레이] → 흙 덮기 (2026-12-10, PR #5 의 기획을 덩어리 개화 규칙에) ─────
+  // 안내창이 닫히면 그림 칸마다 그 색 씨앗이 떨어져 멈춘다 (색 덩어리를 볼 수 있는 유일한 때).
+  // [플레이](또는 색 동그라미)를 누르면 위 줄부터 흙덩이가 덮어 씨앗을 가린다.
+
+  /// 씨앗 뿌리기 시작 시각 (null: 아직 안내창이 떠 있다)
+  double? sowStart;
+
+  /// 흙 덮기 시작 시각 (null: [플레이] 전)
+  double? coverStart;
+  static const double sowSpreadMs = 520, seedFallMs = 220;
+  static const double coverSweepMs = 520, coverCellMs = 240;
+  static const double coverTotalMs = coverSweepMs + 60 + coverCellMs;
+
+  /// 씨앗이 떨어진 정도 0~1
+  double seedFall(int i, double t) {
+    final s = sowStart;
+    if (s == null) return 0;
+    return ((t - s - _BoardPainter._hash(i * 31 + 7) * sowSpreadMs) /
+            seedFallMs)
+        .clamp(0.0, 1.0);
+  }
+
+  /// 흙이 덮인 정도 0~1 (위 줄부터)
+  double cover(int i, int w, int h, double t) {
+    final s = coverStart;
+    if (s == null) return 0;
+    final at =
+        coverSweepMs * (i ~/ w) / math.max(1, h - 1) +
+        _BoardPainter._hash(i * 13 + 5) * 60;
+    return ((t - s - at) / coverCellMs).clamp(0.0, 1.0);
+  }
 
   /// 마무리 연출: 시작 시각, 보드 자리(전 → 후), 칸별 만개 시작 시각
   double? finaleStart;
@@ -933,6 +1015,7 @@ class _Fx {
     bloomAt.clear();
     bursts.clear();
     thawAt.clear();
+    sowStart = coverStart = null;
     finaleStart = null;
     finaleFrom = finaleTarget = null;
     fullAt.clear();
@@ -1052,52 +1135,22 @@ class _BoardPainter extends CustomPainter {
       canvas.translate(math.sin((t - fa) / 25) * 12 * (1 - (t - fa) / 500), 0);
     }
 
-    // 흙 (2026-12-03): 핀 칸 = 일반 흙, 꽃에 맞닿은 덩어리 = 녹은 색 흙,
-    // 나머지 = 색 위에 옅은 얼음. 꽃이 닿으면 얼음이 깨지며 녹는다
-    final pulse = 0.5 + 0.5 * math.sin(t / 160);
+    // 흙 (2026-12-10, 얼음 대신 흙덩이): [플레이] 전에는 그림 칸마다 그 색 씨앗이 보이고,
+    // [플레이]를 누르면 위 줄부터 흙덩이가 덮어 색을 가린다. 핀 꽃에 맞닿은 덩어리는
+    // 흙덩이가 갈라지며 덩어리 전체에 칸 색 봉오리가 돋는다 (꽃 층에서 그린다). 핀 칸은 일반 흙
     final tilled = Color.lerp(C.boardBg, Colors.white, 0.09)!;
     final fill = Paint();
     final grain = Paint();
-    // 녹지 않은 얼음은 한 번에 그린다 (큰 판에서 그리기 호출 줄이기)
-    final iceFill = Path();
-    final iceGlint = Path();
-    final iceEdge = Path();
     final small = cs < 26;
-    final melting = <(Rect, double)>[];
     final tilledPath = Path();
-    // 칸 색 표시: 흙 가운데 그 색 씨앗 (꽃이 나면 사라진다). 회색 씨앗에 칸 색을 곱해 한 번에
+    // 칸 색 씨앗: 떨어져 내려앉고 흙이 다 덮으면 사라진다. 회색 씨앗에 칸 색을 곱해 한 번에
     final seedXf = <double>[], seedRect = <double>[];
     final seedCol = <int>[];
     final seedScale = art == null ? 0.0 : cs * 0.5 / art.seed.width;
-    // 아직 얼어 있는 칸 (얼음 테는 얼음 덩어리 바깥 둘레에만)
-    bool frozen(int i) {
-      if (i < 0 || i >= st.seeds.length || st.seeds[i] < 0) return false;
-      final at = fx.bloomAt[i];
-      if (at != null && t >= at) return false;
-      final th = fx.thawAt[game.region[i]];
-      return th == null || t < th;
-    }
-
-    // 얼음 덮개 그림의 서리 테 조각 (그림 칸, 화면 칸)
-    final rims = <(Rect, Rect)>[];
-    final glassPaint = art == null
-        ? null
-        : (Paint()
-            ..filterQuality = FilterQuality.medium
-            ..shader = ImageShader(
-              art.glass,
-              TileMode.mirror,
-              TileMode.mirror,
-              (Matrix4.identity()
-                    ..translateByDouble(outer.left, outer.top, 0, 1)
-                    ..scaleByDouble(
-                      cs * 3 / art.glass.width,
-                      cs * 3 / art.glass.width,
-                      1,
-                      1,
-                    ))
-                  .storage,
-            ));
+    // 흙덩이 (칸, 크기 0~1.06, 불투명도)
+    final clods = <(int, double, double)>[];
+    // 갈라지는 중인 흙덩이 (칸, 진행 0~1)
+    final cracking = <(int, double)>[];
 
     if (soilPaint != null) {
       // 그림 칸만 화단 흙 (기본 흙색 하나)
@@ -1113,64 +1166,47 @@ class _BoardPainter extends CustomPainter {
       final col = st.palette[sc];
       final at = fx.bloomAt[i];
       final open = at != null && t >= at;
-      if (soilPaint != null) {
-        if (open) continue;
-        final sw = art!.seed.width * seedScale,
-            sh = art.seed.height * seedScale;
-        seedXf.addAll([
-          seedScale,
-          0,
-          r.center.dx - sw / 2,
-          r.center.dy - sh / 2,
-        ]);
-        seedRect.addAll([0, 0, art.seed.width + 0.0, art.seed.height + 0.0]);
-        seedCol.add(col.toARGB32());
-      }
-      // 꽃이 나면 흙 색이 빠지며 일반 흙이 된다
-      final base = open
-          ? Color.lerp(col, tilled, ((t - at) / 300).clamp(0.0, 1.0))!
-          : col;
-      if (soilPaint != null) {
-        // 흙은 아래에서 한 번에
-      } else if (small) {
-        fill.color = base;
-        canvas.drawRect(r.inflate(0.5), fill);
-      } else {
-        fill.color = base;
-        canvas.drawRect(r.inflate(0.5), fill);
-        grain.color = _shade(base, 0.8);
-        for (var k = 0; k < 3; k++) {
-          canvas.drawCircle(
-            Offset(
-              r.left + cs * (0.12 + 0.76 * _hash(i * 5 + k)),
-              r.top + cs * (0.12 + 0.76 * _hash(i * 11 + k * 3)),
-            ),
-            cs * 0.04,
-            grain,
-          );
+      final cov = open ? 0.0 : fx.cover(i, w, st.h, t);
+      if (art != null && !open && cov < 1) {
+        final f = fx.seedFall(i, t);
+        if (f > 0) {
+          final k = 1 - (1 - f) * (1 - f);
+          final s = seedScale * (0.7 + 0.3 * k);
+          final sw = art.seed.width * s, sh = art.seed.height * s;
+          final cy = r.center.dy - (1 - k) * cs * 0.9;
+          seedXf.addAll([s, 0, r.center.dx - sw / 2, cy - sh / 2]);
+          seedRect.addAll([0, 0, art.seed.width + 0.0, art.seed.height + 0.0]);
+          seedCol.add(col.withValues(alpha: f).toARGB32());
         }
       }
-      if (open) continue;
+      if (soilPaint == null) {
+        // 그림이 없을 때(테스트 등): 칸을 색으로 칠한다. 흙이 덮이면 흙색
+        final base = open
+            ? Color.lerp(col, tilled, ((t - at) / 300).clamp(0.0, 1.0))!
+            : Color.lerp(col, tilled, cov)!;
+        fill.color = base;
+        canvas.drawRect(r.inflate(0.5), fill);
+        if (!small) {
+          grain.color = _shade(base, 0.8);
+          for (var k = 0; k < 3; k++) {
+            canvas.drawCircle(
+              Offset(
+                r.left + cs * (0.12 + 0.76 * _hash(i * 5 + k)),
+                r.top + cs * (0.12 + 0.76 * _hash(i * 11 + k * 3)),
+              ),
+              cs * 0.04,
+              grain,
+            );
+          }
+        }
+      }
+      if (open || cov <= 0) continue;
       final th = fx.thawAt[game.region[i]];
       if (th == null || t < th) {
-        if (art == null) {
-          _icePaths(r, iceFill, iceGlint, iceEdge);
-        } else {
-          // 한 장으로 이어진 얼음: 유리는 칸 무늬 없이, 서리 테는 언 땅의 둘레에만
-          iceFill.addRect(r.inflate(0.5));
-          final x = i % w;
-          _iceRim(
-            r,
-            art.ice,
-            up: !frozen(i - w),
-            down: !frozen(i + w),
-            left: x == 0 || !frozen(i - 1),
-            right: x == w - 1 || !frozen(i + 1),
-            out: rims,
-          );
-        }
+        final k = cov < 1 ? _outBackSoft(cov) : 1.0;
+        clods.add((i, 0.55 + 0.45 * k, math.min(1.0, cov * 1.6)));
       } else if (t - th < _Fx.meltMs) {
-        melting.add((r, (t - th) / _Fx.meltMs));
+        cracking.add((i, (t - th) / _Fx.meltMs));
       }
     }
     if (seedCol.isNotEmpty) {
@@ -1184,7 +1220,31 @@ class _BoardPainter extends CustomPainter {
         Paint()..filterQuality = FilterQuality.medium,
       );
     }
+    final clodPaint = art == null ? null : texture(art.soil);
+    for (final (i, k, a) in clods) {
+      _clod(canvas, cell(i), i, k, a, clodPaint);
+    }
+    for (final (i, p) in cracking) {
+      // 갈라지는 중: 흙덩이가 살짝 부풀며 옅어지고 금이 간다
+      final a = 1 - Curves.easeIn.transform(p);
+      _clod(canvas, cell(i), i, 1 + 0.08 * p, a, clodPaint);
+      final r = cell(i), c = r.center;
+      canvas.drawPath(
+        Path()
+          ..moveTo(r.left + cs * 0.15, r.top + cs * 0.3)
+          ..lineTo(c.dx - cs * 0.06, c.dy)
+          ..lineTo(c.dx + cs * 0.1, c.dy + cs * 0.06)
+          ..lineTo(r.right - cs * 0.18, r.bottom - cs * 0.15)
+          ..moveTo(c.dx - cs * 0.06, c.dy)
+          ..lineTo(c.dx - cs * 0.03, r.bottom - cs * 0.12),
+        Paint()
+          ..color = _soilDark.withValues(alpha: 0.8 * (1 - p))
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = math.max(1.0, cs * 0.05),
+      );
+    }
     if (preview.isNotEmpty) {
+      final pulse = 0.5 + 0.5 * math.sin(t / 160);
       final pv = Path();
       for (final i in preview) {
         pv.addRect(cell(i));
@@ -1194,83 +1254,64 @@ class _BoardPainter extends CustomPainter {
         Paint()..color = Colors.white.withValues(alpha: 0.12 + 0.24 * pulse),
       );
     }
-    if (glassPaint != null) {
-      canvas.drawPath(iceFill, glassPaint);
-      final rp = Paint()..filterQuality = FilterQuality.medium;
-      for (final (src, dst) in rims) {
-        canvas.drawImageRect(art!.ice, src, dst, rp);
-      }
-    } else {
-      _drawIce(canvas, iceFill, iceGlint, iceEdge, 1);
-    }
-    for (final (r, p) in melting) {
-      // 깨지는 중: 금이 가고 얼음이 옅어진다
-      final a = 1 - Curves.easeIn.transform(p);
-      if (glassPaint != null) {
-        canvas.drawRect(
-          r.inflate(0.5),
-          glassPaint..color = Colors.white.withValues(alpha: a),
-        );
-        glassPaint.color = Colors.white;
-      } else {
-        final f = Path(), g = Path(), e = Path();
-        _icePaths(r, f, g, e);
-        _drawIce(canvas, f, g, e, a);
-      }
-      final crack = Paint()
-        ..color = Colors.white.withValues(alpha: 0.9 * (1 - p))
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = math.max(1.0, cs * 0.05);
-      final c = r.center;
-      canvas.drawPath(
-        Path()
-          ..moveTo(r.left + cs * 0.1, r.top + cs * 0.3)
-          ..lineTo(c.dx - cs * 0.08, c.dy)
-          ..lineTo(c.dx + cs * 0.1, c.dy + cs * 0.05)
-          ..lineTo(r.right - cs * 0.15, r.bottom - cs * 0.1)
-          ..moveTo(c.dx - cs * 0.08, c.dy)
-          ..lineTo(c.dx - cs * 0.05, r.bottom - cs * 0.08)
-          ..moveTo(c.dx + cs * 0.1, c.dy + cs * 0.05)
-          ..lineTo(r.right - cs * 0.1, r.top + cs * 0.2),
-        crack,
-      );
-    }
-
     if (art != null) _outlineFence(canvas, art);
 
-    // 꽃: 발아 → 개화 (→ 마무리 만개). 윗줄부터 그려 아랫줄 꽃이 앞에 오게
+    // 꽃: 봉오리 → 개화 (→ 마무리 만개). 윗줄부터 그려 아랫줄 꽃이 앞에 오게.
+    // 꽃에 맞닿은 덩어리는 흙이 갈라지며 발아 시트를 끝(칸 색 봉오리)까지 틀고 그대로 멈춘다.
+    // 물을 받으면 봉오리에서 바로 꽃이 열린다 (발아를 다시 틀지 않는다)
     final sprites = CellSprites.instance;
     final sprout = sprites.sproutOf(skinId);
     final bloom = sprites.bloomOf(skinId);
     final full = sprites.fullOf(skinId);
     final sproutMs = sproutPlayMs(sprout);
+    final covered = fx.coverStart != null;
     for (var y = 0; y < st.h; y++) {
       final sb = sprout == null ? null : _Batch(sprout);
       final bb = bloom == null ? null : _Batch(bloom);
       final fb = full == null ? null : _Batch(full);
       for (var x = 0; x < w; x++) {
         final i = y * w + x;
+        if (st.seeds[i] < 0) continue;
         final at = fx.bloomAt[i];
-        if (at == null || t < at) continue;
+        final open = at != null && t >= at;
+        final th = fx.thawAt[game.region[i]];
+        final bud = !open && covered && th != null && t >= th;
+        if (!open && !bud) continue;
         final col = st.palette[st.seeds[i]];
         final c = cell(i).center;
-        final e = t - at;
+        if (bud) {
+          final e = t - th;
+          if (sb != null) {
+            final scale = cs * spriteCellScale / sprout!.size;
+            final f = e < sproutMs
+                ? sproutFrameAt(sprout, e)
+                : sprout.frames - 1;
+            sb.add(c, scale, f, col);
+          } else {
+            final k = (e / 250).clamp(0.0, 1.0);
+            canvas.drawCircle(c, cs * 0.2 * k, Paint()..color = col);
+          }
+          continue;
+        }
+        final e = t - at!;
         if (bb == null) {
           final k = (e / 250).clamp(0.0, 1.0);
           canvas.drawCircle(c, cs * 0.45 * k, Paint()..color = col);
           continue;
         }
+        // 봉오리가 있던 칸(흙이 갈라진 뒤 핀 칸)은 발아를 건너뛴다
+        final sMs = th != null && th <= at ? 0.0 : sproutMs;
         final scale = cs * spriteCellScale / bloom!.size;
         final ft = fx.fullAt[i];
         if (fb != null && ft != null && t >= ft) {
           fb.add(c, scale, full!.frameAt(t - ft), col);
-        } else if (sb != null && e < sproutMs) {
+        } else if (sb != null && e < sMs) {
           sb.add(c, scale, sproutFrameAt(sprout!, e), col);
         } else {
           // 꽃이 열리며 살짝 튀어 올랐다 가라앉는다
-          final k = ((e - sproutMs) / 320).clamp(0.0, 1.0);
+          final k = ((e - sMs) / 320).clamp(0.0, 1.0);
           final pop = 1 + 0.25 * math.sin(math.pi * k);
-          bb.add(c, scale * pop, bloom.frameAt(e - sproutMs), col);
+          bb.add(c, scale * pop, bloom.frameAt(e - sMs), col);
         }
       }
       sb?.draw(canvas);
@@ -1278,16 +1319,16 @@ class _BoardPainter extends CustomPainter {
       fb?.draw(canvas);
     }
 
-    // 얼음 조각: 깨진 덩어리에서 튀어 올랐다 떨어진다 (꽃 위에)
+    // 흙 부스러기: 갈라진 덩어리에서 튀어 올랐다 떨어진다 (봉오리 위에)
     final shard = Paint();
     for (final MapEntry(key: reg, value: th) in fx.thawAt.entries) {
       final dt = t - th;
-      if (dt < 0 || dt > _Fx.shardMs) continue;
+      if (!covered || dt < 0 || dt > _Fx.shardMs) continue;
       final p = dt / _Fx.shardMs;
       final cells = game.rCells[reg];
       final every = math.max(1, cells.length ~/ 14);
       final ss = math.max(cs, 36.0);
-      shard.color = const Color(0xFFE8F6FF).withValues(alpha: 1 - p * p);
+      shard.color = _soilDark.withValues(alpha: 1 - p * p);
       for (var n = 0; n < cells.length; n += every) {
         final c = cell(cells[n]).center;
         for (var j = 0; j < 2; j++) {
@@ -1297,22 +1338,14 @@ class _BoardPainter extends CustomPainter {
             math.cos(ang) * sp * p,
             math.sin(ang) * sp * p - ss * 0.5 * p + ss * 0.9 * p * p,
           );
-          canvas.save();
-          canvas.translate(pos.dx, pos.dy);
-          canvas.rotate(ang + p * 6);
-          canvas.drawPath(
-            Path()
-              ..moveTo(0, -ss * 0.09)
-              ..lineTo(ss * 0.07, ss * 0.05)
-              ..lineTo(-ss * 0.06, ss * 0.06)
-              ..close(),
+          canvas.drawCircle(
+            pos,
+            ss * (0.035 + 0.03 * _hash(cells[n] + j)),
             shard,
           );
-          canvas.restore();
         }
       }
     }
-
     // 덩어리가 다 피는 순간: 반짝임 + 꽃잎
     for (final b in fx.bursts) {
       final dt = t - b.at;
@@ -1476,106 +1509,53 @@ class _BoardPainter extends CustomPainter {
     }
   }
 
-  /// 언 칸의 서리 테: 얼지 않은 쪽 변마다 얼음 그림의 테 조각을, 두 변이 만나는 바깥 모서리엔 모서리 조각을
-  void _iceRim(
-    Rect r,
-    ui.Image ice, {
-    required bool up,
-    required bool down,
-    required bool left,
-    required bool right,
-    required List<(Rect, Rect)> out,
-  }) {
-    if (!(up || down || left || right)) return;
-    final iw = ice.width.toDouble(), ih = ice.height.toDouble();
-    const rim = BedArt.iceRim, low = BedArt.iceRim + 12; // 아래 테는 고드름까지
-    final th = math.max(3.0, cs * 0.22), tb = th * low / rim;
-    if (up) {
-      out.add((
-        Rect.fromLTRB(rim, 0, iw - rim, rim),
-        Rect.fromLTWH(r.left, r.top, cs, th),
-      ));
+  /// 흙덩이 한 칸: 흙 질감 둥근 덩이 + 어둡게 + 위쪽 밝은 결 + 칸마다 다른 알갱이 2개
+  void _clod(Canvas canvas, Rect r, int i, double k, double a, Paint? soil) {
+    if (a <= 0) return;
+    final size = cs * k;
+    final rr = RRect.fromRectAndRadius(
+      Rect.fromCenter(
+        center: r.center,
+        width: size * 0.96,
+        height: size * 0.96,
+      ),
+      Radius.circular(size * 0.28),
+    );
+    if (soil != null) {
+      canvas.drawRRect(rr, soil..color = Colors.white.withValues(alpha: a));
+      soil.color = Colors.white;
+      canvas.drawRRect(
+        rr,
+        Paint()..color = _soilDark.withValues(alpha: 0.32 * a),
+      );
+    } else {
+      canvas.drawRRect(rr, Paint()..color = _soilCover.withValues(alpha: a));
     }
-    if (down) {
-      out.add((
-        Rect.fromLTRB(rim, ih - low, iw - rim, ih),
-        Rect.fromLTWH(r.left, r.bottom - tb, cs, tb),
-      ));
-    }
-    if (left) {
-      out.add((
-        Rect.fromLTRB(0, rim, rim, ih - low),
-        Rect.fromLTWH(r.left, r.top, th, cs),
-      ));
-    }
-    if (right) {
-      out.add((
-        Rect.fromLTRB(iw - rim, rim, iw, ih - low),
-        Rect.fromLTWH(r.right - th, r.top, th, cs),
-      ));
-    }
-    if (up && left) {
-      out.add((
-        Rect.fromLTRB(0, 0, rim, rim),
-        Rect.fromLTWH(r.left, r.top, th, th),
-      ));
-    }
-    if (up && right) {
-      out.add((
-        Rect.fromLTRB(iw - rim, 0, iw, rim),
-        Rect.fromLTWH(r.right - th, r.top, th, th),
-      ));
-    }
-    if (down && left) {
-      out.add((
-        Rect.fromLTRB(0, ih - low, rim, ih),
-        Rect.fromLTWH(r.left, r.bottom - tb, th, tb),
-      ));
-    }
-    if (down && right) {
-      out.add((
-        Rect.fromLTRB(iw - rim, ih - low, iw, ih),
-        Rect.fromLTWH(r.right - th, r.bottom - tb, th, tb),
-      ));
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(
+          rr.left + size * 0.14,
+          rr.top + size * 0.1,
+          size * 0.56,
+          size * 0.14,
+        ),
+        Radius.circular(size * 0.07),
+      ),
+      Paint()..color = Colors.white.withValues(alpha: 0.14 * a),
+    );
+    if (cs < 26) return;
+    final dot = Paint()..color = _soilDark.withValues(alpha: 0.9 * a);
+    for (var n = 0; n < 2; n++) {
+      final dx = (_hash(i * 7 + 2 + n) - 0.5) * size * 0.55;
+      final dy = (_hash(i * 9 + 4 + n) - 0.3) * size * 0.5;
+      canvas.drawCircle(r.center + Offset(dx, dy), size * 0.045, dot);
     }
   }
 
-  /// 얼음 한 칸: 옅은 하늘빛 막 + 대각선 반짝임 + 위쪽 밝은 테
-  void _icePaths(Rect r, Path fill, Path glint, Path edge) {
-    fill.addRect(r);
-    glint
-      ..moveTo(r.left + cs * 0.2, r.bottom - cs * 0.22)
-      ..lineTo(r.right - cs * 0.22, r.top + cs * 0.2);
-    if (cs >= 26) {
-      glint
-        ..moveTo(r.left + cs * 0.5, r.bottom - cs * 0.14)
-        ..lineTo(r.right - cs * 0.14, r.top + cs * 0.5);
-    }
-    edge
-      ..moveTo(r.left + cs * 0.06, r.top + cs * 0.07)
-      ..lineTo(r.right - cs * 0.06, r.top + cs * 0.07);
-  }
-
-  void _drawIce(Canvas canvas, Path fill, Path glint, Path edge, double a) {
-    canvas.drawPath(
-      fill,
-      Paint()..color = const Color(0xFFD8EEFA).withValues(alpha: 0.24 * a),
-    );
-    canvas.drawPath(
-      glint,
-      Paint()
-        ..color = Colors.white.withValues(alpha: 0.5 * a)
-        ..style = PaintingStyle.stroke
-        ..strokeCap = StrokeCap.round
-        ..strokeWidth = math.max(1.0, cs * 0.07),
-    );
-    canvas.drawPath(
-      edge,
-      Paint()
-        ..color = Colors.white.withValues(alpha: 0.7 * a)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = math.max(1.0, cs * 0.05),
-    );
+  /// 흙덩이가 살짝 부풀었다 자리 잡는 곡선 (0→1, 최대 약 1.06)
+  static double _outBackSoft(double t) {
+    const c1 = 0.9, c3 = c1 + 1;
+    return 1 + c3 * math.pow(t - 1, 3) + c1 * math.pow(t - 1, 2);
   }
 
   static double _hash(int n) {
