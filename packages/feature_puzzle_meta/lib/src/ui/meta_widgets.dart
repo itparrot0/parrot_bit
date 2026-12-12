@@ -122,9 +122,11 @@ class ItemButton extends StatelessWidget {
     required this.onTap,
     this.enabled = true,
     this.size = 170,
+    this.labelColor = C.inkSoft,
   });
   final IconData icon;
   final String label;
+  final Color labelColor;
   final int count;
   final VoidCallback onTap;
   final bool enabled;
@@ -187,7 +189,7 @@ class ItemButton extends StatelessWidget {
                 label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: textStyle(34, color: C.inkSoft, weight: FontWeight.w600),
+                style: textStyle(34, color: labelColor, weight: FontWeight.w600),
               ),
             ],
           ),

@@ -2,14 +2,19 @@
 // 키 하나에 JSON 한 덩어리로 둔다 (shared_preferences, 테스트는 메모리). 키 이름은 앱이 정한다.
 // schema 필드는 업데이트 때 마이그레이션을 위해 꼭 유지한다.
 //  - schema 1 (2026-12-12): stage(다음 스테이지), noAds, gold, settings, lives, items, orders, extra(앱 전용)
+//  - schema 2 (2026-12-12): skins — 스킨별 모은 퍼즐 조각(pieces), 장착한 스킨(equipped), 무료 뽑기(adPullDay, freePulls).
+//    해금 여부는 따로 저장하지 않고 "조각을 모두 모았나"로 계산한다. schema 1 저장은 스킨 없음으로 읽는다
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../economy/gacha.dart';
 import '../economy/items.dart';
 import '../economy/lives.dart';
+import '../economy/skins.dart';
 
-const metaSchema = 1;
+const metaSchema = 2;
 
 /// 지급한 주문 id 를 몇 개까지 기억하나
 const maxOrders = 100;
@@ -45,10 +50,15 @@ class MetaData {
     Map<String, int>? items,
     List<String>? orders,
     Map<String, dynamic>? extra,
+    Map<String, Set<int>>? skinPieces,
+    this.equippedSkin = '',
+    this.adPullDay = '',
+    this.freePulls = 0,
   }) : lives = lives ?? Lives(),
        items = items ?? <String, int>{},
        orders = orders ?? <String>[],
-       extra = extra ?? <String, dynamic>{};
+       extra = extra ?? <String, dynamic>{},
+       skinPieces = skinPieces ?? <String, Set<int>>{};
 
   /// 다음에 할 스테이지 번호 (1부터, 끝이 없다)
   int stage;
@@ -69,7 +79,34 @@ class MetaData {
   /// 앱 전용 값 (JSON 으로 바꿀 수 있는 것만)
   final Map<String, dynamic> extra;
 
+  /// 스킨 id → 모은 퍼즐 조각 번호
+  final Map<String, Set<int>> skinPieces;
+
+  /// 장착한 스킨 id ('' = 기본 스킨)
+  String equippedSkin;
+
+  /// 광고로 무료 뽑기 기회를 받은 날 ([adDayKey]). 오늘 키와 같으면 오늘은 이미 받았다
+  String adPullDay;
+
+  /// 받아 둔 무료 뽑기 기회 (광고를 보면 +1, 뽑으면 -1)
+  int freePulls;
+
+  bool adPullAvailable(DateTime now) => adPullDay != adDayKey(now);
+
   int itemCount(String id) => items[id] ?? 0;
+
+  /// 해금된 스킨인가 (기본 스킨이거나 조각을 모두 모음)
+  bool isUnlocked(SkinDef s) =>
+      s.isDefault || (skinPieces[s.id]?.length ?? 0) >= s.pieces;
+
+  /// 장착한 스킨 (없거나 해금 안 된 값이면 기본 스킨, 기본도 없으면 첫 스킨). [skins] 가 비면 null
+  SkinDef? skinOf(List<SkinDef> skins) {
+    if (skins.isEmpty) return null;
+    for (final s in skins) {
+      if (s.id == equippedSkin && isUnlocked(s)) return s;
+    }
+    return skins.firstWhere((s) => s.isDefault, orElse: () => skins.first);
+  }
 
   Map<String, dynamic> toJson() => {
     'schema': metaSchema,
@@ -81,6 +118,14 @@ class MetaData {
     'items': items,
     'orders': orders,
     'extra': extra,
+    'skins': {
+      'pieces': {
+        for (final e in skinPieces.entries) e.key: (e.value.toList()..sort()),
+      },
+      'equipped': equippedSkin,
+    },
+    'adPullDay': adPullDay,
+    'freePulls': freePulls,
   };
 }
 
@@ -90,6 +135,7 @@ MetaData migrateMeta(
   Object? raw, {
   String lang = 'ko',
   List<ItemDef> itemDefs = const [],
+  List<SkinDef> skins = const [],
 }) {
   final d = MetaData(
     settings: Settings(lang: lang),
@@ -132,6 +178,29 @@ MetaData migrateMeta(
   if (extra is Map) {
     extra.forEach((k, v) => d.extra['$k'] = v);
   }
+  // schema 1 → 2: 스킨 없음. 모르는 스킨·범위 밖 조각은 버린다
+  SkinDef? byId(Object? id) => skins.where((s) => s.id == id).firstOrNull;
+  final sk = raw['skins'];
+  if (sk is Map) {
+    final pieces = sk['pieces'];
+    if (pieces is Map) {
+      pieces.forEach((k, v) {
+        final def = byId('$k');
+        if (def == null || def.isDefault || v is! List) return;
+        final set = {
+          for (final i in v)
+            if (i is int && i >= 0 && i < def.pieces) i,
+        };
+        if (set.isNotEmpty) d.skinPieces[def.id] = set;
+      });
+    }
+    final eq = sk['equipped'];
+    if (eq is String && byId(eq) != null) d.equippedSkin = eq;
+  }
+  final apd = raw['adPullDay'];
+  if (apd is String) d.adPullDay = apd;
+  final fp = raw['freePulls'];
+  if (fp is num && fp > 0) d.freePulls = fp.floor().clamp(0, maxFreePulls);
   return d;
 }
 
@@ -159,12 +228,18 @@ class MemoryStore implements KeyValueStore {
 }
 
 class MetaStore {
-  MetaStore(this._kv, {required this.key, this.itemDefs = const []});
+  MetaStore(
+    this._kv, {
+    required this.key,
+    this.itemDefs = const [],
+    this.skins = const [],
+  });
   final KeyValueStore _kv;
 
   /// 저장 키 (앱마다 다르게)
   final String key;
   final List<ItemDef> itemDefs;
+  final List<SkinDef> skins;
   MetaData data = MetaData();
 
   Future<MetaData> load({String lang = 'ko'}) async {
@@ -174,9 +249,10 @@ class MetaStore {
         raw == null ? null : jsonDecode(raw),
         lang: lang,
         itemDefs: itemDefs,
+        skins: skins,
       );
     } catch (_) {
-      data = migrateMeta(null, lang: lang, itemDefs: itemDefs);
+      data = migrateMeta(null, lang: lang, itemDefs: itemDefs, skins: skins);
     }
     return data;
   }
@@ -256,6 +332,33 @@ class MetaStore {
     if (!data.lives.adAvailable(now) || data.lives.full) return false;
     data.lives.gain(now, adLifeGain);
     data.lives.adDay = adDayKey(now);
+    await save();
+    return true;
+  }
+
+  /// 스킨 한 번 뽑기 (받아 둔 무료 기회가 있으면 그것부터). 뽑을 수 없으면 StateError
+  Future<PullResult> pullSkin(math.Random rng) async {
+    final free = data.freePulls > 0;
+    final r = pull(skins, data, rng, free: free);
+    if (free) data.freePulls--;
+    await save();
+    return r;
+  }
+
+  /// 광고를 끝까지 본 뒤: 무료 뽑기 기회 +1 (하루 1번). 오늘 이미 받았으면 false
+  Future<bool> grantAdPull(DateTime now) async {
+    if (!data.adPullAvailable(now)) return false;
+    if (data.freePulls < maxFreePulls) data.freePulls++;
+    data.adPullDay = adDayKey(now);
+    await save();
+    return true;
+  }
+
+  /// 해금한 스킨 장착. 없거나 잠긴 스킨이면 false
+  Future<bool> equipSkin(String id) async {
+    final s = skins.where((s) => s.id == id).firstOrNull;
+    if (s == null || !data.isUnlocked(s)) return false;
+    data.equippedSkin = id;
     await save();
     return true;
   }

@@ -1,5 +1,5 @@
 // 꽃 아이콘 8종 (2026-12-12, 임시 그림): 색과 모양이 모두 달라 색을 못 가려도 구분된다.
-// bloom_triple 타일과 bloom_sort 화분이 함께 쓴다. 전용 그림이 오면 이 파일만 바꾼다.
+// bloom_triple 타일과 sort_for_what 화분이 함께 쓴다. 전용 그림이 오면 이 파일만 바꾼다.
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';

@@ -1,9 +1,9 @@
 # Bloom Triple
 
 겹겹이 쌓인 꽃 타일을 바구니로 집어, 같은 꽃 세 송이씩 꽃다발로 모으는 퍼즐 (2026-12-12 시작).
-bloom_wave를 보류하고 만든 새 게임 두 개 중 하나 (다른 하나는 `apps/bloom_sort`).
+bloom_wave를 보류하고 만든 새 게임 두 개 중 하나 (다른 하나는 `apps/sort_for_what`).
 하트·골드·아이템·상점·광고·결제·설정은 [`packages/feature_puzzle_meta`](../../packages/feature_puzzle_meta/).
-처음 기획 프로토타입(브라우저, C=이 게임 · D=bloom_sort)은 [`design/prototype_c_d.html`](design/prototype_c_d.html).
+처음 기획 프로토타입(브라우저, C=이 게임 · D=sort_for_what)은 [`design/prototype_c_d.html`](design/prototype_c_d.html).
 
 ## 규칙
 

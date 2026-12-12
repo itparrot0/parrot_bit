@@ -8,6 +8,7 @@ import '../meta_app.dart';
 import '../ui/meta_widgets.dart';
 import '../ui/theme.dart';
 import '../ui/widgets.dart';
+import 'gacha_screen.dart';
 import 'lives_panel.dart';
 import 'settings_panel.dart';
 import 'shop_screen.dart';
@@ -201,10 +202,37 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
+                    if (app.info.hasSkins) ...[
+                      PillButton(
+                        app.t('skinGacha'),
+                        key: const ValueKey('btn-gacha'),
+                        w: 290,
+                        h: 150,
+                        size: 40,
+                        color: C.accent,
+                        leading: const Icon(
+                          Icons.auto_awesome_rounded,
+                          size: 52,
+                          color: Colors.white,
+                        ),
+                        onClick: app.sfx.click,
+                        onTap: () => Navigator.of(context)
+                            .push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => const GachaScreen(),
+                              ),
+                            )
+                            .then((_) {
+                              if (mounted) setState(() {});
+                            }),
+                      ),
+                      const SizedBox(width: 24),
+                    ],
                     PillButton(
                       app.t('shop'),
                       key: const ValueKey('btn-shop'),
-                      w: 380,
+                      w: app.info.hasSkins ? 270 : 380,
+                      size: app.info.hasSkins ? 40 : 46,
                       h: 150,
                       color: C.gold,
                       textColor: C.ink,
@@ -224,11 +252,12 @@ class _HomeScreenState extends State<HomeScreen> {
                             if (mounted) setState(() {});
                           }),
                     ),
-                    const SizedBox(width: 40),
+                    SizedBox(width: app.info.hasSkins ? 24 : 40),
                     PillButton(
                       app.t('settings'),
                       key: const ValueKey('btn-settings'),
-                      w: 380,
+                      w: app.info.hasSkins ? 270 : 380,
+                      size: app.info.hasSkins ? 40 : 46,
                       h: 150,
                       color: C.panel,
                       textColor: C.ink,

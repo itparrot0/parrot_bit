@@ -3,7 +3,7 @@
   "configurations": [
     { "name": "bloom_triple", "type": "dart", "request": "launch", "cwd": "apps/bloom_triple", "program": "lib/main.dart" },
     { "name": "bloom_triple (web)", "type": "dart", "request": "launch", "cwd": "apps/bloom_triple", "program": "lib/main.dart", "deviceId": "chrome" },
-    { "name": "bloom_sort", "type": "dart", "request": "launch", "cwd": "apps/bloom_sort", "program": "lib/main.dart" },
-    { "name": "bloom_sort (web)", "type": "dart", "request": "launch", "cwd": "apps/bloom_sort", "program": "lib/main.dart", "deviceId": "chrome" }
+    { "name": "sort_for_what", "type": "dart", "request": "launch", "cwd": "apps/sort_for_what", "program": "lib/main.dart" },
+    { "name": "sort_for_what (web)", "type": "dart", "request": "launch", "cwd": "apps/sort_for_what", "program": "lib/main.dart", "deviceId": "chrome" }
   ]
 }

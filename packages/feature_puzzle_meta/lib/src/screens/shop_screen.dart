@@ -1,13 +1,16 @@
-// 상점: 골드 구매(소모성 4개 — economy/gold_packs.dart), 아이템(골드로 사기), 광고 제거.
-// (bloom_wave 상점에서 스킨 부분을 아이템으로 바꿔 옮겨 옴, 2026-12-12)
+// 상점: 골드 구매(소모성 4개 — economy/gold_packs.dart), 아이템(골드로 사기), 테마(앱에 있으면), 광고 제거.
+// (bloom_wave 상점에서 옮겨 옴, 2026-12-12)
 import 'package:flutter/material.dart';
 
 import '../economy/gold_packs.dart';
 import '../economy/items.dart';
+import '../economy/skins.dart';
 import '../meta_app.dart';
 import '../platform/billing.dart';
+import '../ui/skin_card.dart';
 import '../ui/theme.dart';
 import '../ui/widgets.dart';
+import 'gacha_screen.dart';
 
 class ShopScreen extends StatefulWidget {
   const ShopScreen({super.key});
@@ -194,6 +197,62 @@ class _ShopScreenState extends State<ShopScreen> {
     app.changed();
   }
 
+  Future<void> _equip(MetaServices app, SkinDef s) async {
+    if (await app.save.equipSkin(s.id)) {
+      app.sfx.coin();
+      app.changed();
+      setState(() {});
+    }
+  }
+
+  /// 테마 한 칸: 카드 + 이름 + 조각 + 쓰기 버튼
+  Widget _skinTile(MetaServices app, SkinDef s) {
+    final d = app.save.data;
+    final unlocked = d.isUnlocked(s);
+    final owned = {...?d.skinPieces[s.id]};
+    final equipped = app.skin?.id == s.id;
+    final lang = d.settings.lang;
+    return Container(
+      key: ValueKey('skin-${s.id}'),
+      width: 460,
+      padding: const EdgeInsets.fromLTRB(30, 34, 30, 30),
+      decoration: BoxDecoration(
+        color: C.panel,
+        borderRadius: BorderRadius.circular(44),
+        border: equipped ? Border.all(color: C.accent, width: 8) : null,
+      ),
+      child: Column(
+        children: [
+          SkinCard(skin: s, art: app.info.skinArt!, owned: owned, size: 280),
+          const SizedBox(height: 22),
+          Text(s.name(lang), style: textStyle(44)),
+          const SizedBox(height: 6),
+          Text(
+            unlocked
+                ? (s.isDefault
+                      ? ''
+                      : app.t('pieces', {'n': s.pieces, 'total': s.pieces}))
+                : app.t('pieces', {'n': owned.length, 'total': s.pieces}),
+            style: textStyle(34, color: C.inkSoft, weight: FontWeight.w600),
+          ),
+          const SizedBox(height: 18),
+          PillButton(
+            unlocked ? app.t(equipped ? 'equipped' : 'equip') : app.t('locked'),
+            key: ValueKey('btn-equip-${s.id}'),
+            w: 360,
+            h: 110,
+            size: 40,
+            color: unlocked && !equipped ? C.accent : C.bgDeep,
+            textColor: unlocked && !equipped ? Colors.white : C.inkSoft,
+            enabled: unlocked && !equipped,
+            onClick: app.sfx.click,
+            onTap: () => _equip(app, s),
+          ),
+        ],
+      ),
+    );
+  }
+
   /// 아이템 한 칸: 아이콘 + 이름 + 설명 + 가진 개수 + 골드 버튼
   Widget _itemTile(MetaServices app, ItemDef def) => Container(
     key: ValueKey('shop-item-${def.id}'),
@@ -302,6 +361,49 @@ class _ShopScreenState extends State<ShopScreen> {
                     ),
                     const SizedBox(height: 36),
                     for (final def in app.info.items) _itemTile(app, def),
+                    if (app.info.hasSkins) ...[
+                      const SizedBox(height: 60),
+                      Text(app.t('skinsTitle'), style: textStyle(56)),
+                      const SizedBox(height: 8),
+                      Text(
+                        app.t('skinsSub'),
+                        style: textStyle(
+                          36,
+                          color: C.inkSoft,
+                          weight: FontWeight.w500,
+                        ),
+                      ),
+                      const SizedBox(height: 36),
+                      Wrap(
+                        spacing: 40,
+                        runSpacing: 40,
+                        children: [
+                          for (final s in app.info.skins) _skinTile(app, s),
+                        ],
+                      ),
+                      const SizedBox(height: 50),
+                      Center(
+                        child: PillButton(
+                          app.t('goGacha'),
+                          key: const ValueKey('btn-shop-gacha'),
+                          w: 960,
+                          h: 150,
+                          size: 50,
+                          color: C.gold,
+                          textColor: C.ink,
+                          onClick: app.sfx.click,
+                          onTap: () => Navigator.of(context)
+                              .push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => const GachaScreen(),
+                                ),
+                              )
+                              .then((_) {
+                                if (mounted) setState(() {});
+                              }),
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: 60),
                     Text(app.t('removeAds'), style: textStyle(56)),
                     const SizedBox(height: 30),

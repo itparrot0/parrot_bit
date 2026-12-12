@@ -4,6 +4,8 @@
 //  - 화면이 열리면 하트 1개를 쓰고, 완성하면 돌려받는다 (실패·그만두기는 1개를 잃는다). 디버그 판은 하트·진행·골드 없음.
 //  - 완성: 골드 보상 → 완성 패널 [홈] [다음 스테이지] → 전면 광고(광고 제거 구매자는 없음) → 이동.
 //  - 실패: [다시 하기](하트 1개) [홈], 게임이 허락하면 "아이템으로 이어 하기".
+//    게임은 실패 패널이 뜨기 전에 끝 연출을 할 시간을 [StageShellState.fail] 의 delayMs 로 정한다.
+//  - 테마: 게임이 [StageShell.background] (화면 전체 뒤) 와 글자색을 넘길 수 있다.
 //  - 아이템: 남아 있으면 바로 쓰고 1개 줄인다. 다 썼으면 골드로 사는 패널.
 // 게임은 [StageShellState.clear] / [StageShellState.fail] 로 끝을 알린다.
 import 'package:flutter/material.dart';
@@ -40,6 +42,9 @@ class StageShell extends StatefulWidget {
     this.debug = false,
     this.status = '',
     this.rescueItems = const {},
+    this.background,
+    this.textColor = C.ink,
+    this.softTextColor = C.inkSoft,
   });
   final int stage;
   final bool debug;
@@ -59,6 +64,12 @@ class StageShell extends StatefulWidget {
 
   /// 실패 뒤 "아이템으로 이어 하기"를 보여 줄 아이템
   final Set<String> rescueItems;
+
+  /// 화면 전체 뒤 그림 (테마). 없으면 기본 배경색
+  final Widget? background;
+
+  /// 위 줄 스테이지·상태, 아이템 이름 글자색 (어두운 테마는 밝게)
+  final Color textColor, softTextColor;
 
   @override
   State<StageShell> createState() => StageShellState();
@@ -124,15 +135,15 @@ class StageShellState extends State<StageShell> {
     if (_earned > 0) app.sfx.coin();
   }
 
-  /// 실패. 제목·설명 문구 키
-  void fail(String titleKey, String subKey) {
+  /// 실패. 제목·설명 문구 키. [delayMs] 뒤에 실패 패널 (게임의 끝 연출 시간)
+  void fail(String titleKey, String subKey, {int delayMs = 500}) {
     if (_ended) return;
     _ended = true;
     _failTitle = app.t(titleKey);
     _failSub = app.t(subKey);
     app.sfx.fail();
     app.haptics.fail();
-    Future<void>.delayed(const Duration(milliseconds: 500), () {
+    Future<void>.delayed(Duration(milliseconds: delayMs), () {
       if (mounted && _ended) setState(() => _panel = _Panel.fail);
     });
   }
@@ -450,7 +461,10 @@ class StageShellState extends State<StageShell> {
       },
       child: Scaffold(
         body: _withBanner(
-          LogicalCanvas(
+          _withBackground(LogicalCanvas(
+            background: widget.background == null
+                ? C.bg
+                : const Color(0x00000000),
             builder: (context, top, bottom) {
               final board = Rect.fromLTRB(
                 24,
@@ -490,6 +504,7 @@ class StageShellState extends State<StageShell> {
                       app.t('stage', {'n': widget.stage}),
                       key: const ValueKey('stage-label'),
                       size: 56,
+                      color: widget.textColor,
                     ),
                   ),
                   At(
@@ -501,7 +516,7 @@ class StageShellState extends State<StageShell> {
                       widget.status,
                       key: const ValueKey('stage-status'),
                       size: 38,
-                      color: C.inkSoft,
+                      color: widget.softTextColor,
                       weight: FontWeight.w600,
                     ),
                   ),
@@ -527,6 +542,7 @@ class StageShellState extends State<StageShell> {
                               label: app.t('item_${it.id}'),
                               count: d.itemCount(it.id),
                               enabled: !blocked,
+                              labelColor: widget.softTextColor,
                               onTap: () => _useItem(it),
                             ),
                           ),
@@ -537,9 +553,21 @@ class StageShellState extends State<StageShell> {
                 ],
               );
             },
-          ),
+          )),
         ),
       ),
+    );
+  }
+
+  Widget _withBackground(Widget canvas) {
+    final bg = widget.background;
+    if (bg == null) return canvas;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        RepaintBoundary(child: bg),
+        canvas,
+      ],
     );
   }
 }

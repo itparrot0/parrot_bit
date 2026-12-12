@@ -1,7 +1,7 @@
 # feature_puzzle_meta
 
 캐주얼 퍼즐 앱의 **메타 게임**: 하트·골드·아이템·상점·광고·결제·설정·저장, 그리고 홈과 스테이지 화면 틀.
-bloom_wave(보류, 2026-12-12)에서 게임과 상관없는 부분을 꺼내 `bloom_triple` · `bloom_sort`가 함께 쓴다.
+bloom_wave(보류, 2026-12-12)에서 게임과 상관없는 부분을 꺼내 `bloom_triple` · `sort_for_what`가 함께 쓴다.
 도메인(재화·하트)을 알기 때문에 `core_*`가 아니라 `feature_*` 패키지다 (docs/04-package-boundaries.md).
 
 ## 앱이 넘기는 것
@@ -13,9 +13,13 @@ Future<void> main() => runPuzzleApp(info: info, adUnits: AdUnits.test, home: Hom
 
 - `ItemDef`: 아이템 id·아이콘·골드 가격·묶음 개수·처음 개수. 문구 키는 `item_<id>`, `itemInfo_<id>`.
 - 게임 문구: `title`, `subtitle`, `status`, `failTitle`, `failSub` 등. 패키지 문구와 키가 같으면 앱 쪽이 이긴다.
+- 테마(선택): `GameInfo.skins`(`SkinDef` 목록, 기본 1개 + 뽑기용)와 `skinArt`(카드 그림). 넘기면 홈에 [테마 뽑기],
+  상점에 테마 칸이 생긴다. 지금 쓰는 테마는 `MetaServices.skin`. 뽑기 규칙은 `lib/src/economy/gacha.dart`
+  (100골드, 조각마다 같은 확률, 중복은 10골드 반환, 광고 보면 하루 1번 무료 기회). bloom_wave에서 옮겨 왔다.
 - 스테이지 화면은 `StageShell`로 감싼다: 판(`board`), 아이템(`StageItem`: 지금 쓸 수 있나 + 쓰면 할 일),
   `onRestart`, 다음 스테이지 빌더, 위 줄 상태 문구, 실패 뒤 이어 하기를 허락할 아이템(`rescueItems`).
-  게임은 `StageShellState.clear()` / `fail(titleKey, subKey)`로 끝을 알린다.
+  게임은 `StageShellState.clear()` / `fail(titleKey, subKey, delayMs:)`로 끝을 알린다 (delayMs = 끝 연출 시간).
+  테마 배경(`background`)과 글자색(`textColor`, `softTextColor`)도 넘길 수 있다.
 
 ## 흐름 (StageShell)
 
@@ -34,6 +38,7 @@ Future<void> main() => runPuzzleApp(info: info, adUnits: AdUnits.test, home: Hom
 | 골드 인앱 상품 | `lib/src/economy/gold_packs.dart` |
 | 광고 주기·배너 자리 높이 | `lib/src/platform/ads.dart` (`AdConfig`) |
 | 꽃 아이콘 8종 (임시 그림) | `lib/src/ui/flower_icon.dart` |
+| 테마 뽑기 가격·반환·무료 기회 | `lib/src/economy/gacha.dart` |
 
 ## 출시 전
 

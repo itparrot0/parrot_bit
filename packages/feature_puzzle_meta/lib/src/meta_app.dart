@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 
 import 'economy/gold_packs.dart';
 import 'economy/items.dart';
+import 'economy/skins.dart';
 import 'i18n/strings.dart';
 import 'platform/ads.dart';
 import 'platform/billing.dart';
@@ -25,6 +26,8 @@ class GameInfo {
     required this.items,
     this.ko = const {},
     this.en = const {},
+    this.skins = const [],
+    this.skinArt,
   });
 
   /// 앱 이름 (제목·개인정보처리방침)
@@ -38,6 +41,14 @@ class GameInfo {
 
   /// 게임 문구 (패키지 문구에 더한다)
   final Map<String, String> ko, en;
+
+  /// 테마(스킨). 비어 있으면 뽑기·테마 화면이 없다
+  final List<SkinDef> skins;
+
+  /// 테마 카드 그림 (뽑기·상점)
+  final SkinArt? skinArt;
+
+  bool get hasSkins => skins.isNotEmpty && skinArt != null;
 }
 
 class MetaServices extends ChangeNotifier {
@@ -92,6 +103,9 @@ class MetaServices extends ChangeNotifier {
       strings.t(key, vars);
 
   ItemDef item(String id) => info.items.firstWhere((i) => i.id == id);
+
+  /// 지금 쓰는 테마 (테마가 없는 앱은 null)
+  SkinDef? get skin => save.data.skinOf(info.skins);
 
   /// 설정·골드 등 화면에 보이는 값이 바뀌었을 때
   void changed() => notifyListeners();
@@ -154,7 +168,12 @@ Future<void> runPuzzleApp({
 }) async {
   WidgetsFlutterBinding.ensureInitialized();
   await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
-  final save = MetaStore(PrefsStore(), key: info.saveKey, itemDefs: info.items);
+  final save = MetaStore(
+    PrefsStore(),
+    key: info.saveKey,
+    itemDefs: info.items,
+    skins: info.skins,
+  );
   final lang = PlatformDispatcher.instance.locale.languageCode == 'ko'
       ? 'ko'
       : 'en';

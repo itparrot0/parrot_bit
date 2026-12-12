@@ -8,7 +8,14 @@ import 'theme.dart';
 /// 화면 전체에 배경을 깔고, 논리 해상도 캔버스를 비율 유지로 가운데 맞춘다.
 /// builder 는 노치·내비게이션 바를 논리 좌표로 환산한 여백을 받는다.
 class LogicalCanvas extends StatelessWidget {
-  const LogicalCanvas({super.key, required this.builder});
+  const LogicalCanvas({
+    super.key,
+    required this.builder,
+    this.background = C.bg,
+  });
+
+  /// 바탕색 (뒤에 테마 그림을 깔 때는 투명)
+  final Color background;
   final Widget Function(BuildContext context, double safeTop, double safeBottom)
   builder;
 
@@ -16,7 +23,7 @@ class LogicalCanvas extends StatelessWidget {
   Widget build(BuildContext context) {
     final mq = MediaQuery.of(context);
     return ColoredBox(
-      color: C.bg,
+      color: background,
       child: LayoutBuilder(
         builder: (context, box) {
           final s = math.min(box.maxWidth / kW, box.maxHeight / kH);
