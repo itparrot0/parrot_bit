@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bloom Wave 새 규칙 프로토타입</title>
+<meta name="claude:search" content="두 가지 꽃 퍼즐 규칙을 직접 해 보며 비교하는 프로토타입. 물길 조각을 탭해 돌려 물뿌리개에서 모든 꽃까지 물길을 잇는 게임과, 화살표가 달린 봉오리를 탭해 꽃을 연쇄로 피우는 게임이 휴대폰 모양 화면 안에 들어 있다. 파이프 회전 퍼즐, 연쇄 반응 퍼즐과 비슷하다.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Dodum&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#2f5a3a,#13241a);--ink:light-dark(#fdfaf2,#e6ede4);--card:light-dark(#fbf6ea,#20342a);--cink:light-dark(#2c2418,#eef0e8);--mut:light-dark(#6b5d4a,#a9b8a8);--acc:#f26b8a;--line:light-dark(#e2d7bf,#355042)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Gowun Dodum",system-ui,sans-serif;overflow-x:clip}
+main{max-width:1100px;margin:0 auto;padding:24px 16px 48px;display:grid;grid-template-columns:minmax(0,420px) minmax(0,1fr);gap:32px;align-items:start}
+header{grid-column:1/-1}
+h1{font:400 40px/1.05 Jua,sans-serif;margin:0 0 8px}
+header p{margin:0;max-width:62ch;opacity:.9}
+nav{display:flex;gap:8px;margin-top:18px;flex-wrap:wrap}
+nav a{font:400 19px Jua,sans-serif;color:var(--ink);text-decoration:none;padding:10px 18px;border-radius:999px;border:2px solid color-mix(in srgb,var(--ink) 40%,transparent);min-height:44px}
+nav a[aria-current]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.phone{background:var(--card);color:var(--cink);border-radius:32px;padding:16px 14px 12px;box-shadow:0 20px 50px #0005;display:flex;flex-direction:column;gap:10px}
+.top{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+.top b{font:400 24px Jua,sans-serif}
+#stat{color:var(--mut);font-size:15px}
+.lv{display:flex;gap:6px;flex-wrap:wrap}
+.lv button,.ctrl button,.over button{font:inherit;border:0;border-radius:12px;cursor:pointer}
+.lv button{width:34px;height:34px;background:var(--line);color:var(--cink);font-size:14px}
+.lv button.on{background:var(--acc);color:#fff}
+.lv button.r{width:auto;padding:0 10px}
+.board{position:relative;height:440px;display:grid;place-items:center;background:#4b6b3a;border-radius:18px;overflow:hidden}
+canvas{display:block;touch-action:manipulation;cursor:pointer}
+.over{position:absolute;inset:0;display:none;place-content:center;justify-items:center;gap:12px;background:#0007;color:#fff;text-align:center;padding:16px}
+.over.show{display:grid}
+.over b{font:400 34px Jua,sans-serif}
+.over button,.ctrl button{min-height:44px;padding:0 20px;background:var(--acc);color:#fff;font-size:17px}
+.ctrl{display:flex;gap:8px;justify-content:center}
+.ctrl button.g{background:var(--line);color:var(--cink)}
+.ad{height:50px;border:2px dashed var(--mut);border-radius:6px;display:grid;place-items:center;color:var(--mut);font-size:13px;margin:0 auto;width:min(320px,100%)}
+aside h2{font:400 28px/1.1 Jua,sans-serif;margin:0 0 10px}
+aside h3{font:400 20px Jua,sans-serif;margin:22px 0 6px}
+aside ul{margin:0;padding-inline-start:1.2em}
+aside li{margin:4px 0}
+aside [data-g]{display:none}
+aside [data-g].on{display:block}
+small{opacity:.75}
+button:focus-visible,a:focus-visible{outline:3px solid #ffd84a;outline-offset:2px}
+@media(max-width:760px){main{grid-template-columns:minmax(0,1fr)}.phone{max-width:420px;width:100%;margin:0 auto}}
+</style></head><body>
+<main>
+<header>
+<h1>Bloom Wave 새 규칙 프로토타입</h1>
+<p>두 규칙을 직접 해 보고 비교해 보세요. 판은 모두 생성기가 그 자리에서 만들고(1~10판은 고정 시드), 화면 맨 아래에는 배너 광고 자리를 비워 두었어요.</p>
+<nav><a href="#water" id="t-water">A. 물길 잇기</a><a href="#chain" id="t-chain">B. 연쇄 개화</a></nav>
+</header>
+<section class="phone">
+<div class="top"><b id="name">물길 잇기</b><span id="stat"></span></div>
+<div class="lv" id="lv"></div>
+<div class="board" id="board"><canvas id="cv"></canvas><div class="over" id="over"><b id="ot"></b><span id="os"></span><button id="ob">다음 판</button></div></div>
+<div class="ctrl"><button class="g" id="reset">처음부터</button><button id="rand">무작위 판</button></div>
+<div class="ad">광고 배너 자리 (320×50)</div>
+</section>
+<aside>
+<div data-g="water">
+<h2>A. 물길 잇기</h2>
+<ul>
+<li>조각을 <b>탭하면 시계 방향으로 90°</b> 돌아요.</li>
+<li>가운데 물뿌리개에서 물이 이어진 길만 파랗게 차고, 물길 끝의 봉오리가 꽃으로 피어요.</li>
+<li>모든 조각이 이어지면 물길 전체를 따라 <b>꽃이 파도처럼</b> 피어요.</li>
+<li>오른쪽 위 숫자는 돌린 횟수와 기준 횟수예요(별 3개 = 기준 이하).</li>
+</ul>
+<h3>생성기</h3>
+<ul>
+<li>가운데에서 무작위로 가지를 뻗어 길을 짠 뒤(신장 트리), 조각마다 무작위로 돌려 놓아요.</li>
+<li>항상 풀리고, 판 크기만 정하면 몇 ms 만에 나와요. 난이도는 판 크기(4×4 → 7×7)로 올려요.</li>
+</ul>
+<h3>봐야 할 점</h3>
+<ul><li>탭이 손에 붙는지, 7×7에서도 칸이 충분히 큰지, 다 이었을 때 시원한지.</li></ul>
+</div>
+<div data-g="chain">
+<h2>B. 연쇄 개화</h2>
+<ul>
+<li>봉오리를 <b>탭하면</b> 피면서 꽃가루가 화살표 방향으로 날아가요.</li>
+<li>꽃가루는 빈 흙과 이미 핀 꽃을 지나, 처음 만나는 봉오리를 피우고 그 봉오리의 화살표 방향으로 계속 날아가요.</li>
+<li>정해진 <b>탭 횟수 안에 모두 피우면</b> 완성이에요. 탭을 다 쓰면 처음부터 다시 해요.</li>
+</ul>
+<h3>생성기</h3>
+<ul>
+<li>정답 연쇄를 먼저 그리며 봉오리를 놓아서 반드시 풀려요.</li>
+<li>판이 작아 모든 탭 순서를 끝까지 계산해, <b>더 적은 탭으로는 안 풀리고 정답이 거의 하나뿐인 판</b>만 남겨요.</li>
+</ul>
+<h3>봐야 할 점</h3>
+<ul><li>시작점을 찾는 고민이 재미있는지, 아니면 아무 데나 눌러 보게 되는지. 연쇄가 터질 때 쾌감이 있는지.</li></ul>
+</div>
+<p><small>그림은 모두 코드로 그린 임시 그림이에요. 소리와 진동은 없어요.</small></p>
+</aside>
+</main>
+<script>
+{
+const $=id=>document.getElementById(id);
+const cv=$('cv'),cx=cv.getContext('2d');
+const DX=[0,1,0,-1],DY=[-1,0,1,0],PI=Math.PI;
+const COLS=['#f26b8a','#f7b538','#a77cf0','#ef4b4b','#ff9ec0','#f08a24','#fdfdfd'];
+const rng=s=>()=>{s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+const hash=i=>{const x=Math.sin(i*127.1+11.7)*43758.5453;return x-Math.floor(x)};
+const back=p=>{const c=1.70158,q=p-1;return 1+(c+1)*q*q*q+c*q*q};
+const now=()=>performance.now();
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let cs=40;
+
+function soil(x,y,i){cx.fillStyle='#6e4f36';cx.fillRect(x,y,cs,cs);cx.fillStyle='#86664a';cx.fillRect(x+2,y+2,cs-4,cs-4);cx.fillStyle='#5f4430';for(let k=0;k<3;k++)cx.fillRect(x+4+hash(i*7+k)*(cs-10),y+4+hash(i*13+k)*(cs-10),2,2)}
+function flower(x,y,r,col,p){
+ if(p<=0){cx.fillStyle='#4f9a4c';cx.beginPath();cx.arc(x,y,r*.46,0,7);cx.fill();cx.fillStyle=col;cx.beginPath();cx.arc(x,y-r*.06,r*.26,0,7);cx.fill();return}
+ const s=p<1?back(p):1;cx.fillStyle=col;cx.strokeStyle='#0003';cx.lineWidth=1;
+ for(let k=0;k<5;k++){const a=k*1.2566-1.5708;cx.beginPath();cx.arc(x+Math.cos(a)*r*.5*s,y+Math.sin(a)*r*.5*s,r*.4*s,0,7);cx.fill();cx.stroke()}
+ cx.fillStyle='#ffd84a';cx.beginPath();cx.arc(x,y,r*.28*s,0,7);cx.fill();
+}
+const rot=(m,k)=>{for(;k>0;k--)m=((m<<1)|(m>>3))&15;return m};
+const bits=m=>(m&1)+(m>>1&1)+(m>>2&1)+(m>>3&1);
+
+/* ───── A. 물길 잇기 ───── */
+const Water={
+ name:'물길 잇기',
+ levels:[[4,101],[4,102],[5,103],[5,104],[5,105],[6,106],[6,107],[6,108],[7,109],[7,110]],
+ load(n,seed){
+  const R=rng(seed),N=n*n,src=(n>>1)*n+(n>>1),m=new Uint8Array(N),got=new Uint8Array(N),fr=[];
+  const add=i=>{for(let d=0;d<4;d++){const x=i%n+DX[d],y=(i/n|0)+DY[d];if(x>=0&&y>=0&&x<n&&y<n)fr.push([i,d,y*n+x])}};
+  got[src]=1;add(src);
+  while(fr.length){const k=R()*fr.length|0,[i,d,j]=fr[k];fr[k]=fr[fr.length-1];fr.pop();if(got[j])continue;got[j]=1;m[i]|=1<<d;m[j]|=1<<((d+2)%4);add(j)}
+  const cur=new Uint8Array(N);let par=0;
+  for(let i=0;i<N;i++){cur[i]=rot(m[i],R()*4|0);for(let k=0;k<4;k++)if(rot(cur[i],k)==m[i]){par+=k;break}}
+  this.s={n,src,cur,par,moves:0,ang:new Float64Array(N).fill(-1e9),wetAt:new Float64Array(N).fill(Infinity),dist:new Int16Array(N),
+   leaf:[...m].map((v,i)=>i!=src&&bits(v)==1),col:[...m].map(()=>COLS[R()*COLS.length|0]),won:false,winAt:0};
+  this.flow();
+ },
+ cols(){return this.s.n},rows(){return this.s.n},
+ flow(){
+  const s=this.s,n=s.n,N=n*n,d=new Int16Array(N).fill(-1),q=[s.src];d[s.src]=0;
+  for(let h=0;h<q.length;h++){const i=q[h];for(let k=0;k<4;k++){if(!(s.cur[i]>>k&1))continue;const x=i%n+DX[k],y=(i/n|0)+DY[k];if(x<0||y<0||x>=n||y>=n)continue;const j=y*n+x;if(d[j]<0&&(s.cur[j]>>((k+2)%4)&1)){d[j]=d[i]+1;q.push(j)}}}
+  const t=now();let base=Infinity;
+  for(let i=0;i<N;i++)if(d[i]>=0&&s.wetAt[i]==Infinity)base=Math.min(base,d[i]);
+  for(let i=0;i<N;i++){if(d[i]<0)s.wetAt[i]=Infinity;else if(s.wetAt[i]==Infinity)s.wetAt[i]=t+60+(d[i]-base)*45}
+  s.dist=d;
+  if(q.length==N&&!s.won){s.won=true;s.winAt=t+350;let md=0;for(const v of d)md=Math.max(md,v);setTimeout(()=>this.end(),350+md*60+700)}
+ },
+ tap(i){const s=this.s;if(s.won)return;s.cur[i]=rot(s.cur[i],1);s.moves++;s.ang[i]=now();this.flow()},
+ stat(){const s=this.s;let f=0,b=0;for(let i=0;i<s.leaf.length;i++)if(s.leaf[i]){f++;if(s.dist[i]>=0)b++}return `꽃 ${b}/${f} · 돌림 ${s.moves} (기준 ${s.par})`},
+ end(){const s=this.s,st=s.moves<=s.par?3:s.moves<=s.par*1.5?2:1;showOver('다 피었어요!','★'.repeat(st)+'☆'.repeat(3-st)+`  ${s.moves}번 돌림 · 기준 ${s.par}번`,'다음 판',next)},
+ draw(t){
+  const s=this.s,n=s.n,N=n*n,h=cs/2,w=cs*.3;
+  for(let i=0;i<N;i++)soil(i%n*cs,(i/n|0)*cs,i);
+  for(let layer=0;layer<3;layer++)for(let i=0;i<N;i++){
+   const a=Math.min(1,(t-s.ang[i])/150),e=1-(1-a)**3,wet=t>=s.wetAt[i];
+   cx.save();cx.translate(i%n*cs+h,(i/n|0)*cs+h);cx.rotate(-(1-e)*PI/2);
+   const col=layer==0?'#3b2a1c':layer==1?(wet?'#3aa6e8':'#cdbb9c'):'#bfe8ff',lw=layer==0?w+5:layer==1?w:w*.22;
+   if(layer==2&&!wet){cx.restore();continue}
+   cx.strokeStyle=col;cx.lineWidth=lw;cx.lineCap='butt';cx.beginPath();
+   for(let k=0;k<4;k++)if(s.cur[i]>>k&1){cx.moveTo(0,0);cx.lineTo(DX[k]*h,DY[k]*h)}
+   cx.stroke();if(layer<2){cx.fillStyle=col;cx.beginPath();cx.arc(0,0,lw/2,0,7);cx.fill()}
+   cx.restore();
+  }
+  for(let i=0;i<N;i++){
+   const x=i%n*cs+h,y=(i/n|0)*cs+h;
+   if(i==s.src){cx.fillStyle='#e9f6ff';cx.beginPath();cx.arc(x,y,cs*.4,0,7);cx.fill();
+    cx.fillStyle='#3d84c6';cx.fillRect(x-cs*.22,y-cs*.12,cs*.36,cs*.3);
+    cx.strokeStyle='#3d84c6';cx.lineWidth=cs*.07;cx.lineCap='round';cx.beginPath();cx.moveTo(x+cs*.12,y+cs*.06);cx.lineTo(x+cs*.3,y-cs*.16);cx.stroke();
+    cx.beginPath();cx.arc(x-cs*.04,y-cs*.12,cs*.12,PI,0);cx.stroke()}
+   else if(s.leaf[i]){const p=t>=s.wetAt[i]?Math.min(1,(t-s.wetAt[i])/320):0;flower(x,y,cs*.44,s.col[i],p)}
+   else if(s.won){const st=s.winAt+s.dist[i]*60;if(t>st)flower(x,y,cs*.28,s.col[i],Math.min(1,(t-st)/300))}
+  }
+ }
+};
+
+/* ───── B. 연쇄 개화 ───── */
+function fire(w,h,dir,bl,start){
+ const pts=[[start%w,start/w|0,start]];let p=start;
+ for(;;){bl[p]=1;const d=dir[p];let x=p%w,y=p/w|0;
+  for(;;){x+=DX[d];y+=DY[d];if(x<0||y<0||x>=w||y>=h){pts.push([x,y,-1]);return pts}
+   const j=y*w+x;if(dir[j]>=0&&!bl[j]){p=j;pts.push([x,y,j]);break}}}
+}
+/* 남은 탭 안에 다 피우는 탭 순서의 수 (cap을 넘으면 멈춘다) */
+function count(w,h,dir,buds,bl,left,cap){
+ const rem=buds.filter(b=>!bl[b]);if(!rem.length)return 1;if(!left)return 0;
+ let n=0;for(const b of rem){const c=bl.slice();fire(w,h,dir,c,b);n+=count(w,h,dir,buds,c,left-1,cap-n);if(n>cap)return n}return n;
+}
+function genChain(w,h,K,lo,hi,seed){
+ const N=w*h,fact=[1,1,2,6][K];let best=null;
+ for(let a=0;a<400;a++){
+  const R=rng(seed*977+a),dir=new Int8Array(N).fill(-1),blk=new Uint8Array(N),pick=v=>v[R()*v.length|0];
+  const total=lo+(R()*(hi-lo+1)|0),taps=[];let placed=0;
+  const ray=(p,d,f)=>{let x=p%w,y=p/w|0;for(;;){x+=DX[d];y+=DY[d];if(x<0||y<0||x>=w||y>=h)return;if(f(y*w+x)===false)return}};
+  for(let k=0;k<K;k++){
+   const want=Math.round(total*(k+1)/K)-placed,free=[];
+   for(let i=0;i<N;i++)if(dir[i]<0&&!blk[i])free.push(i);
+   if(!free.length)break;
+   let p=pick(free);taps.push(p);dir[p]=0;placed++;
+   for(let m=1;;m++){
+    if(m<want){const ds=[];
+     for(let d=0;d<4;d++){const c=[];ray(p,d,j=>{if(dir[j]<0&&!blk[j])c.push(j)});if(c.length)ds.push([d,c])}
+     if(ds.length){const [d,c]=pick(ds),nx=R()<.6?c[0]:pick(c);dir[p]=d;
+      ray(p,d,j=>{if(j==nx)return false;if(dir[j]<0)blk[j]=1});p=nx;dir[p]=0;placed++;continue}}
+    let bd=0,bc=1e9;for(const d of [0,1,2,3].sort(()=>R()-.5)){let c=0;ray(p,d,j=>{if(dir[j]<0&&!blk[j])c++});if(c<bc){bc=c;bd=d}}
+    dir[p]=bd;ray(p,bd,j=>{if(dir[j]<0)blk[j]=1});break;
+   }
+  }
+  const buds=[];for(let i=0;i<N;i++)if(dir[i]>=0)buds.push(i);
+  if(buds.length<3)continue;
+  if(K>1&&count(w,h,dir,buds,new Uint8Array(N),K-1,0)>0)continue;
+  const sol=count(w,h,dir,buds,new Uint8Array(N),K,40),score=sol+(buds.length<lo?100:0);
+  if(!best||score<best.score)best={w,h,dir,score};
+  if(sol<=fact&&buds.length>=lo)break;
+ }
+ return best;
+}
+const STEP=reduce?30:85;
+const Chain={
+ name:'연쇄 개화',
+ levels:[[4,5,1,5,6,201],[5,5,1,7,8,202],[5,6,1,9,10,203],[5,6,2,9,11,204],[6,6,2,11,13,205],[6,7,2,13,15,206],[6,7,1,11,13,207],[6,8,3,14,17,208],[6,8,2,15,18,209],[6,8,3,17,20,210]],
+ load(w,h,K,lo,hi,seed){
+  const B=genChain(w,h,K,lo,hi,seed),R=rng(seed+5),N=w*h;
+  this.s={...B,K,left:K,bl:new Uint8Array(N),bloomAt:new Float64Array(N).fill(Infinity),trails:[],busy:0,over:false,col:Array.from({length:N},()=>COLS[R()*COLS.length|0])};
+ },
+ cols(){return this.s.w},rows(){return this.s.h},
+ tap(i){
+  const s=this.s,t=now();
+  if(s.over||t<s.busy||s.dir[i]<0||s.bl[i]||!s.left)return;
+  s.left--;const pts=fire(s.w,s.h,s.dir,s.bl,i);let cum=0;s.bloomAt[i]=t;
+  for(let k=1;k<pts.length;k++){cum+=Math.abs(pts[k][0]-pts[k-1][0])+Math.abs(pts[k][1]-pts[k-1][1]);if(pts[k][2]>=0)s.bloomAt[pts[k][2]]=t+cum*STEP}
+  s.trails.push({pts,t0:t,len:cum});s.busy=t+cum*STEP;
+  setTimeout(()=>{ui();const [b,f]=this.tally();
+   if(b==f){s.over=true;setTimeout(()=>showOver('다 피었어요!',`탭 ${s.K-s.left}번으로 꽃 ${f}송이`,'다음 판',next),350)}
+   else if(!s.left){s.over=true;setTimeout(()=>showOver('탭을 다 썼어요',`꽃 ${b}/${f} · 시작할 봉오리를 다시 골라 보세요`,'다시 하기',restart),350)}
+  },cum*STEP+120);
+ },
+ tally(){const s=this.s;let b=0,f=0;for(let i=0;i<s.dir.length;i++)if(s.dir[i]>=0){f++;if(s.bl[i])b++}return [b,f]},
+ stat(){const s=this.s,[b,f]=this.tally();return `꽃 ${b}/${f} · 탭 ${s.left}번 남음`},
+ draw(t){
+  const s=this.s,w=s.w,N=w*s.h,h=cs/2;
+  for(let i=0;i<N;i++)soil(i%w*cs,(i/w|0)*cs,i);
+  for(let i=0;i<N;i++){if(s.dir[i]<0)continue;
+   const x=i%w*cs+h,y=(i/w|0)*cs+h,p=t>=s.bloomAt[i]?Math.min(1,(t-s.bloomAt[i])/320):0;
+   flower(x,y,cs*.46,s.col[i],p);
+   cx.save();cx.translate(x,y);cx.rotate(s.dir[i]*PI/2);cx.globalAlpha=1-p*.75;
+   cx.fillStyle='#fff';cx.strokeStyle='#26361c';cx.lineWidth=2;cx.beginPath();cx.moveTo(0,-cs*.47);cx.lineTo(cs*.15,-cs*.29);cx.lineTo(-cs*.15,-cs*.29);cx.closePath();cx.fill();cx.stroke();cx.restore();
+  }
+  for(const tr of s.trails){
+   const u=(t-tr.t0)/STEP;if(u>tr.len+2)continue;
+   let rest=Math.min(u,tr.len+1),px=tr.pts[0][0],py=tr.pts[0][1];
+   for(let k=1;k<tr.pts.length&&rest>0;k++){const [ax,ay]=tr.pts[k-1],[bx,by]=tr.pts[k],L=Math.abs(bx-ax)+Math.abs(by-ay),f=Math.min(1,rest/L);px=ax+(bx-ax)*f;py=ay+(by-ay)*f;rest-=L}
+   cx.save();cx.globalAlpha=u>tr.len?Math.max(0,1-(u-tr.len)):1;cx.shadowColor='#fff6a8';cx.shadowBlur=cs*.5;cx.fillStyle='#fff6a8';
+   cx.beginPath();cx.arc(px*cs+h,py*cs+h,cs*.13,0,7);cx.fill();cx.restore();
+  }
+ }
+};
+
+/* ───── 화면 ───── */
+const games={water:Water,chain:Chain},lv={water:0,chain:0};
+let cur='water',seed=null;
+function showOver(t,s,b,f){$('ot').textContent=t;$('os').textContent=s;$('ob').textContent=b;$('ob').onclick=f;$('over').classList.add('show')}
+function start(){
+ const g=games[cur];$('over').classList.remove('show');
+ if(seed==null){const L=g.levels[lv[cur]];g.load(...L)}
+ else if(cur=='water')g.load(4+(seed%4),seed);
+ else{const L=Chain.levels[4+seed%6];Chain.load(L[0],L[1],L[2],L[3],L[4],seed)}
+ layout();ui();
+}
+function next(){if(seed!=null)seed=Date.now()%1e6;else lv[cur]=(lv[cur]+1)%10;start()}
+function restart(){start()}
+function ui(){
+ const g=games[cur];$('name').textContent=g.name+(seed==null?` ${lv[cur]+1}판`:' 무작위');$('stat').textContent=g.stat();
+ $('lv').innerHTML=g.levels.map((_,i)=>`<button data-i="${i}" class="${seed==null&&i==lv[cur]?'on':''}" aria-label="${i+1}판">${i+1}</button>`).join('');
+}
+function layout(){
+ const g=games[cur],W=g.cols(),H=g.rows(),b=$('board');
+ cs=Math.floor(Math.min((b.clientWidth-16)/W,(b.clientHeight-16)/H));
+ const d=devicePixelRatio||1;cv.style.width=cs*W+'px';cv.style.height=cs*H+'px';cv.width=cs*W*d;cv.height=cs*H*d;cx.setTransform(d,0,0,d,0,0);
+}
+function route(){
+ cur=location.hash=='#chain'?'chain':'water';seed=null;
+ for(const k in games)$('t-'+k).toggleAttribute('aria-current',k==cur);
+ for(const e of document.querySelectorAll('aside [data-g]'))e.classList.toggle('on',e.dataset.g==cur);
+ start();
+}
+$('lv').addEventListener('click',e=>{const i=e.target.closest('button')?.dataset.i;if(i==null)return;seed=null;lv[cur]=+i;start()});
+$('reset').onclick=restart;
+$('rand').onclick=()=>{seed=Date.now()%1e6;start()};
+cv.addEventListener('pointerdown',e=>{
+ const r=cv.getBoundingClientRect(),g=games[cur],x=Math.floor((e.clientX-r.left)/cs),y=Math.floor((e.clientY-r.top)/cs);
+ if(x<0||y<0||x>=g.cols()||y>=g.rows())return;g.tap(y*g.cols()+x);ui();
+});
+addEventListener('hashchange',route);
+const ro=new ResizeObserver(()=>{if(games[cur].s)layout()});ro.observe($('board'));
+const frame=()=>{const g=games[cur];if(g.s){cx.clearRect(0,0,cv.width,cv.height);g.draw(now())}requestAnimationFrame(frame)};
+route();requestAnimationFrame(frame);
+}
+</script>
+</body></html>

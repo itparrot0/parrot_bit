@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bloom Wave 새 규칙 프로토타입 2</title>
+<meta name="claude:search" content="두 가지 꽃 퍼즐 규칙을 직접 해 보며 비교하는 프로토타입. 겹겹이 쌓인 꽃 타일을 탭해 바구니에 넣고 같은 꽃 세 송이를 모으는 트리플 매칭 게임과, 화분 사이로 꽃을 옮겨 같은 색끼리 모으는 분류 퍼즐이 휴대폰 모양 화면 안에 들어 있다. 타일 매칭, 볼 소트 게임과 비슷하다.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Dodum&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#2f5a3a,#13241a);--ink:light-dark(#fdfaf2,#e6ede4);--card:light-dark(#fbf6ea,#20342a);--cink:light-dark(#2c2418,#eef0e8);--mut:light-dark(#6b5d4a,#a9b8a8);--acc:#f26b8a;--line:light-dark(#e2d7bf,#355042)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Gowun Dodum",system-ui,sans-serif;overflow-x:clip}
+main{max-width:1100px;margin:0 auto;padding:24px 16px 48px;display:grid;grid-template-columns:minmax(0,420px) minmax(0,1fr);gap:32px;align-items:start}
+header{grid-column:1/-1}
+h1{font:400 40px/1.05 Jua,sans-serif;margin:0 0 8px}
+header p{margin:0;max-width:62ch;opacity:.9}
+nav{display:flex;gap:8px;margin-top:18px;flex-wrap:wrap}
+nav a{font:400 19px Jua,sans-serif;color:var(--ink);text-decoration:none;padding:10px 18px;border-radius:999px;border:2px solid color-mix(in srgb,var(--ink) 40%,transparent);min-height:44px}
+nav a[aria-current]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.phone{background:var(--card);color:var(--cink);border-radius:32px;padding:16px 14px 12px;box-shadow:0 20px 50px #0005;display:flex;flex-direction:column;gap:10px}
+.top{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+.top b{font:400 24px Jua,sans-serif}
+#stat{color:var(--mut);font-size:15px}
+.lv{display:flex;gap:6px;flex-wrap:wrap}
+button{font:inherit;border:0;border-radius:12px;cursor:pointer}
+.lv button{width:34px;height:34px;background:var(--line);color:var(--cink);font-size:14px}
+.lv button.on{background:var(--acc);color:#fff}
+.lv button.r{width:auto;padding:0 10px}
+.board{position:relative;height:460px;background:#4b6b3a;border-radius:18px;overflow:hidden;padding:6px}
+canvas{display:block;touch-action:manipulation;cursor:pointer}
+.over{position:absolute;inset:0;display:none;place-content:center;justify-items:center;gap:12px;background:#0008;color:#fff;text-align:center;padding:16px}
+.over.show{display:grid}
+.over b{font:400 34px Jua,sans-serif}
+.over div{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.over button,.ctrl button{min-height:44px;padding:0 16px;background:var(--acc);color:#fff;font-size:16px}
+.ctrl{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.ctrl button.g,.over button.g{background:var(--line);color:var(--cink)}
+.ctrl button:disabled{opacity:.4;cursor:default}
+.ad{height:50px;border:2px dashed var(--mut);border-radius:6px;display:grid;place-items:center;color:var(--mut);font-size:13px;margin:0 auto;width:min(320px,100%)}
+aside h2{font:400 28px/1.1 Jua,sans-serif;margin:0 0 10px}
+aside h3{font:400 20px Jua,sans-serif;margin:22px 0 6px}
+aside ul{margin:0;padding-inline-start:1.2em}
+aside li{margin:4px 0}
+aside [data-g]{display:none}
+aside [data-g].on{display:block}
+small{opacity:.75}
+button:focus-visible,a:focus-visible{outline:3px solid #ffd84a;outline-offset:2px}
+@media(max-width:760px){main{grid-template-columns:minmax(0,1fr)}.phone{max-width:420px;width:100%;margin:0 auto}}
+</style></head><body>
+<main>
+<header>
+<h1>Bloom Wave 새 규칙 프로토타입 2</h1>
+<p>C와 D를 직접 해 보고 비교해 보세요. 판은 모두 생성기가 그 자리에서 만들고 풀리는지 검사해요(1~10판은 고정 시드). 화면 맨 아래에는 배너 광고 자리를 비워 두었어요.</p>
+<nav><a href="#tri" id="t-tri">C. 꽃 세 송이 모으기</a><a href="#sort" id="t-sort">D. 화분 정리</a></nav>
+</header>
+<section class="phone">
+<div class="top"><b id="name"></b><span id="stat"></span></div>
+<div class="lv" id="lv"></div>
+<div class="board" id="board"><canvas id="cv"></canvas><div class="over" id="over"><b id="ot"></b><span id="os"></span><div id="ob"></div></div></div>
+<div class="ctrl" id="ctrl"></div>
+<div class="ad">광고 배너 자리 (320×50)</div>
+</section>
+<aside>
+<div data-g="tri">
+<h2>C. 꽃 세 송이 모으기</h2>
+<ul>
+<li>위에 드러난 꽃 타일을 <b>탭하면</b> 아래 바구니(7칸)로 들어가요. 어둡게 가려진 타일은 아직 못 집어요.</li>
+<li>바구니에서 <b>같은 꽃 3송이가 모이면</b> 꽃다발로 묶여 사라져요.</li>
+<li>바구니 7칸이 다 차면 실패예요. 화단의 꽃을 모두 모으면 완성이에요.</li>
+<li>아이템(판마다 1번씩, 실제 게임에선 광고 보상 자리): <b>되돌리기</b>, <b>꺼내기</b>(바구니 앞 3개를 위 줄로 빼 둠), <b>섞기</b>.</li>
+</ul>
+<h3>생성기</h3>
+<ul>
+<li>좌우 대칭으로 겹겹이 타일 자리를 깐 뒤, 위에서부터 하나씩 집어 가는 순서를 무작위로 정해요.</li>
+<li>그 순서대로 3개씩 같은 꽃을 넣고, 가까운 것끼리 조금씩 섞어 난이도를 올려요. 섞는 폭이 넓을수록 어려워요.</li>
+<li>마지막에 자동 풀이기로 바구니 7칸 안에서 풀리는지 확인해요.</li>
+</ul>
+</div>
+<div data-g="sort">
+<h2>D. 화분 정리</h2>
+<ul>
+<li>화분을 <b>탭해 고르고</b>, 옮길 화분을 <b>다시 탭하면</b> 맨 위 꽃이 옮겨 가요. 같은 꽃이 붙어 있으면 한꺼번에 옮겨요.</li>
+<li><b>빈 화분이나 같은 꽃 위에만</b> 놓을 수 있어요.</li>
+<li>한 화분이 같은 꽃 4송이로 차면 완성돼요. 모든 꽃을 정리하면 끝이에요.</li>
+<li>아이템: <b>되돌리기</b>(5번), <b>화분 추가</b>(1번).</li>
+</ul>
+<h3>생성기</h3>
+<ul>
+<li>꽃을 무작위로 섞어 화분에 채우고 빈 화분 2개를 더해요.</li>
+<li>풀이기가 끝까지 탐색해서 풀리는 판만 남겨요. 난이도는 꽃 종류 수(3 → 8)로 올려요.</li>
+</ul>
+</div>
+<h3>봐야 할 점</h3>
+<ul><li>몇 판 하고 나서 "한 판 더" 하고 싶어지는지, 손이 바쁜 쪽(C)과 생각하는 쪽(D) 중 어느 쪽이 맞는지.</li></ul>
+<p><small>그림은 모두 코드로 그린 임시 그림이에요. 소리와 진동은 없어요.</small></p>
+</aside>
+</main>
+<script>
+{
+const $=id=>document.getElementById(id);
+const cv=$('cv'),cx=cv.getContext('2d');
+const PI=Math.PI;
+const rng=s=>()=>{s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+const now=()=>performance.now();
+const shuffle=(a,R)=>{for(let i=a.length-1;i>0;i--){const j=R()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+let cw=300,ch=400;
+
+function rr(x,y,w,h,r,fill,stroke,lw){cx.beginPath();cx.moveTo(x+r,y);cx.arcTo(x+w,y,x+w,y+h,r);cx.arcTo(x+w,y+h,x,y+h,r);cx.arcTo(x,y+h,x,y,r);cx.arcTo(x,y,x+w,y,r);cx.closePath();if(fill){cx.fillStyle=fill;cx.fill()}if(stroke){cx.strokeStyle=stroke;cx.lineWidth=lw||1;cx.stroke()}}
+
+/* 꽃 8종: 색과 모양이 모두 다르다 */
+const TYPES=[{c:'#e8424f',s:'round'},{c:'#f7c22e',s:'daisy'},{c:'#8f5fe0',s:'four'},{c:'#ff7fae',s:'tulip'},{c:'#3d8de0',s:'star'},{c:'#f27f1b',s:'six'},{c:'#ffffff',s:'daisy'},{c:'#2fb59a',s:'bell'}];
+function icon(t,x,y,r){
+ const T=TYPES[t];cx.fillStyle=T.c;cx.strokeStyle='#0005';cx.lineWidth=1.2;
+ const pet=(n,d,rad,tan)=>{for(let k=0;k<n;k++){const a=k*2*PI/n-PI/2;cx.beginPath();cx.ellipse(x+Math.cos(a)*d,y+Math.sin(a)*d,rad,tan,a,0,7);cx.fill();cx.stroke()}};
+ const mid=(q,c)=>{cx.fillStyle=c;cx.beginPath();cx.arc(x,y,q,0,7);cx.fill();cx.stroke()};
+ switch(T.s){
+  case 'round':pet(5,r*.48,r*.42,r*.4);mid(r*.3,'#ffd84a');break;
+  case 'daisy':pet(12,r*.55,r*.42,r*.13);mid(r*.3,T.c=='#ffffff'?'#f7c22e':'#8a5a1c');break;
+  case 'four':pet(4,r*.48,r*.5,r*.36);mid(r*.22,'#fff3b0');break;
+  case 'six':pet(6,r*.5,r*.44,r*.26);mid(r*.26,'#ffe27a');break;
+  case 'tulip':cx.beginPath();cx.moveTo(x-r*.62,y-r*.55);cx.lineTo(x-r*.3,y-r*.18);cx.lineTo(x,y-r*.68);cx.lineTo(x+r*.3,y-r*.18);cx.lineTo(x+r*.62,y-r*.55);
+   cx.quadraticCurveTo(x+r*.7,y+r*.6,x,y+r*.65);cx.quadraticCurveTo(x-r*.7,y+r*.6,x-r*.62,y-r*.55);cx.fill();cx.stroke();break;
+  case 'star':cx.beginPath();for(let k=0;k<10;k++){const a=k*PI/5-PI/2,q=k%2?r*.4:r*.85;cx.lineTo(x+Math.cos(a)*q,y+Math.sin(a)*q)}cx.closePath();cx.fill();cx.stroke();mid(r*.2,'#fff');break;
+  case 'bell':cx.beginPath();cx.arc(x,y-r*.05,r*.62,PI,0);cx.lineTo(x+r*.62,y+r*.35);for(let k=0;k<3;k++)cx.arc(x+r*.41-k*r*.41,y+r*.35,r*.205,0,PI);cx.closePath();cx.fill();cx.stroke();
+   cx.fillStyle='#fff8';cx.beginPath();cx.ellipse(x-r*.25,y-r*.25,r*.12,r*.2,-.5,0,7);cx.fill();break;
+ }
+}
+
+/* ───── C. 꽃 세 송이 모으기 ───── */
+function triSolve(blk,type,n,budget){
+ const gone=new Uint8Array(n),cnt=new Int8Array(8);let nodes=0;
+ const free=i=>!gone[i]&&blk[i].every(j=>gone[j]);
+ const rec=(left,tn)=>{
+  if(!left)return true;if(++nodes>budget)return false;
+  const c=[];for(let i=0;i<n;i++)if(free(i))c.push(i);
+  c.sort((a,b)=>cnt[type[b]]-cnt[type[a]]);
+  const seen=new Set();let tried=0;
+  for(const i of c){const tp=type[i];if(seen.has(tp)&&cnt[tp]==0)continue;seen.add(tp);if(++tried>4)break;
+   gone[i]=1;cnt[tp]++;let m=tn+1;const full=cnt[tp]==3;if(full){cnt[tp]=0;m-=3}
+   if(m<7&&rec(left-1,m))return true;
+   if(full)cnt[tp]=3;cnt[tp]--;gone[i]=0}
+  return false};
+ return rec(n,0);
+}
+const Tri={
+ name:'꽃 세 송이 모으기',
+ levels:[[4,3,1,3,1,0,301],[4,4,2,4,.85,3,302],[5,4,2,5,.85,4,303],[5,5,2,5,.85,5,304],[5,5,3,6,.8,6,305],[6,6,3,6,.75,6,306],[6,6,3,7,.8,7,307],[6,6,4,7,.75,8,308],[6,6,4,8,.8,8,309],[6,6,5,8,.75,9,310]],
+ rand(seed){return [...this.levels[5+seed%5].slice(0,6),seed]},
+ load(c,r,L,T,dens,W,seed){
+  const R=rng(seed);let pos,blk,type,n;
+  for(let a=0;a<60;a++){
+   pos=[];
+   for(let l=0;l<L;l++){const o=l%2,cc=c-o,rw=r-o,d=l==0?Math.max(dens,.9):dens-l*.08;
+    for(let y=0;y<rw;y++)for(let x=0;x<Math.ceil(cc/2);x++)if(R()<d){pos.push({x:2*x+o,y:2*y+o,l});const mx=cc-1-x;if(mx!=x)pos.push({x:2*mx+o,y:2*y+o,l})}}
+   while(pos.length%3){let top=0;for(const p of pos)top=Math.max(top,p.l);const ids=pos.map((p,i)=>p.l==top?i:-1).filter(i=>i>=0);pos.splice(ids[R()*ids.length|0],1)}
+   n=pos.length;if(n<6)continue;
+   blk=pos.map(p=>pos.map((q,j)=>q.l>p.l&&Math.abs(q.x-p.x)<2&&Math.abs(q.y-p.y)<2?j:-1).filter(j=>j>=0));
+   const gone=new Uint8Array(n),order=[];
+   for(let k=0;k<n;k++){const f=[];for(let i=0;i<n;i++)if(!gone[i]&&blk[i].every(j=>gone[j]))f.push(i);const i=f[R()*f.length|0];gone[i]=1;order.push(i)}
+   const gt=shuffle(Array.from({length:n/3},(_,g)=>g%T),R);type=new Array(n);
+   order.forEach((i,k)=>type[i]=gt[k/3|0]);
+   const ok0=type.slice();
+   if(W>0)for(let s=0;s<n;s++){const i=R()*n|0,j=i+1+(R()*W|0);if(j<n){const A=order[i],B=order[j];[type[A],type[B]]=[type[B],type[A]]}}
+   if(W==0||triSolve(blk,type,n,20000))break;
+   type=ok0;
+  }
+  const tp=shuffle([0,1,2,3,4,5,6,7],R);
+  this.s={c,r,n,blk,tray:[],held:[],hist:[],items:{undo:1,out:1,mix:1},over:false,
+   tiles:pos.map((p,i)=>({...p,i,t:tp[type[i]],st:'b',px:null,py:null,pz:0,goneAt:0,k:0}))};
+  this.layout();
+ },
+ layout(){const s=this.s;if(!s)return;
+  s.slot=Math.min((cw-16)/7,54);s.trayY=ch-s.slot-12;s.heldY=s.trayY-s.slot-10;
+  const avail=s.heldY-6;s.ts=Math.min((cw-8)/(s.c+.3),avail/(s.r+.3));s.x0=(cw-s.c*s.ts)/2;s.y0=(avail-s.r*s.ts)/2+2;
+ },
+ target(t){const s=this.s;
+  if(t.st=='b')return [s.x0+(t.x+1)*s.ts/2,s.y0+(t.y+1)*s.ts/2-t.l*2,s.ts];
+  if(t.st=='h')return [cw/2+(s.held.indexOf(t.i)-1)*s.slot*1.05,s.heldY+s.slot/2,s.slot*.92];
+  const k=t.st=='t'?s.tray.indexOf(t.i):t.k;return [(cw-7*s.slot)/2+(k+.5)*s.slot,s.trayY+s.slot/2,s.slot*.92];
+ },
+ free(i){const s=this.s;return s.blk[i].every(j=>s.tiles[j].st!='b')},
+ snap(){const s=this.s;s.hist.push({st:s.tiles.map(t=>t.st),tray:s.tray.slice(),held:s.held.slice()})},
+ pick(i){
+  const s=this.s,t=s.tiles[i];this.snap();
+  if(t.st=='h')s.held=s.held.filter(j=>j!=i);
+  t.st='t';let k=-1;for(let q=s.tray.length-1;q>=0;q--)if(s.tiles[s.tray[q]].t==t.t){k=q;break}
+  if(k<0)s.tray.push(i);else s.tray.splice(k+1,0,i);
+  const same=s.tray.filter(j=>s.tiles[j].t==t.t);
+  if(same.length==3){const at=now()+220;for(const j of same){const u=s.tiles[j];u.k=s.tray.indexOf(j);u.st='g';u.goneAt=at}s.tray=s.tray.filter(j=>s.tiles[j].st=='t')}
+  this.check();
+ },
+ check(){const s=this.s;
+  if(s.tiles.every(t=>t.st=='g')){s.over=true;setTimeout(()=>showOver('다 모았어요!',`꽃 ${s.n}송이를 꽃다발 ${s.n/3}개로`,[['다음 판',next]]),700);return}
+  if(s.tray.length>=7){s.over=true;const b=[['다시 하기',start]];if(s.items.undo||s.items.out)b.push(['아이템으로 살리기',()=>{s.over=false;hideOver()},'g']);setTimeout(()=>showOver('바구니가 가득 찼어요','되돌리기나 꺼내기로 이어 갈 수 있어요 (광고 보상 자리)',b),300)}
+ },
+ tap(px,py){
+  const s=this.s;if(s.over||s.tray.length>=7)return;
+  for(const i of s.held){const [x,y,z]=this.target(s.tiles[i]);if(Math.abs(px-x)<z/2&&Math.abs(py-y)<z/2){this.pick(i);return}}
+  const ids=s.tiles.map((t,i)=>i).filter(i=>s.tiles[i].st=='b').sort((a,b)=>s.tiles[b].l-s.tiles[a].l);
+  for(const i of ids){const [x,y,z]=this.target(s.tiles[i]);if(Math.abs(px-x)<z/2&&Math.abs(py-y)<z/2){if(this.free(i))this.pick(i);return}}
+ },
+ items(){const s=this.s,it=s.items;return [['undo',`되돌리기 ${it.undo}`,it.undo&&s.hist.length],['out',`꺼내기 ${it.out}`,it.out&&!s.held.length&&s.tray.length],['mix',`섞기 ${it.mix}`,it.mix]]},
+ use(k){const s=this.s;s.items[k]--;
+  if(k=='undo'){const h=s.hist.pop();s.tiles.forEach((t,i)=>{t.st=h.st[i]});s.tray=h.tray;s.held=h.held}
+  if(k=='out'){s.held=s.tray.splice(0,3);for(const i of s.held)s.tiles[i].st='h'}
+  if(k=='mix'){const b=s.tiles.filter(t=>t.st=='b'),ts=shuffle(b.map(t=>t.t),rng(Date.now()|0));b.forEach((t,i)=>t.t=ts[i])}
+  s.over=false;hideOver();
+ },
+ stat(){const s=this.s,g=s.tiles.filter(t=>t.st=='g').length;return `꽃다발 ${g/3|0}/${s.n/3} · 바구니 ${s.tray.length}/7`},
+ draw(t,f){
+  const s=this.s,tw=7*s.slot+10,tx=(cw-tw)/2;
+  rr(tx,s.trayY-5,tw,s.slot+10,14,'#7a4e2b');
+  for(let k=0;k<7;k++)rr(tx+5+k*s.slot+2,s.trayY+2,s.slot-4,s.slot-4,9,'#9a6a40');
+  if(s.held.length)rr(cw/2-s.slot*1.65,s.heldY-3,s.slot*3.3,s.slot+6,12,'#ffffff22');
+  s.tiles.forEach((u,i)=>u.i=i);
+  const list=s.tiles.filter(u=>u.st=='b').sort((a,b)=>a.l-b.l).concat(s.tiles.filter(u=>u.st!='b'));
+  for(const u of list){
+   const [x,y,z]=this.target(u);
+   if(u.px==null){u.px=x;u.py=y;u.pz=z}
+   u.px+=(x-u.px)*f;u.py+=(y-u.py)*f;u.pz+=(z-u.pz)*f;
+   let a=1,sc=1;
+   if(u.st=='g'){const p=(t-u.goneAt)/260;if(p>=1)continue;if(p>0){sc=1+p*.5;a=1-p}}
+   const h=u.pz*.47*sc;cx.globalAlpha=a;
+   rr(u.px-h,u.py-h+3,2*h,2*h,h*.32,'#a88c63');
+   rr(u.px-h,u.py-h,2*h,2*h,h*.32,'#fff8ea','#c9b48f',1.5);
+   icon(u.t,u.px,u.py,h*.78);
+   if(u.st=='b'&&!this.free(u.i))rr(u.px-h,u.py-h,2*h,2*h+3,h*.32,'rgba(35,25,15,.5)');
+   cx.globalAlpha=1;
+  }
+ }
+};
+
+/* ───── D. 화분 정리 ───── */
+function sortSolve(pots,cap,limit){
+ const seen=new Set();let nodes=0;
+ const full=p=>p.length==cap&&p.every(c=>c==p[0]);
+ const key=ps=>ps.map(p=>p.join('')).sort().join('|');
+ const rec=ps=>{
+  if(ps.every(p=>!p.length||full(p)))return true;
+  if(++nodes>limit)return false;const k=key(ps);if(seen.has(k))return false;seen.add(k);
+  const mv=[];
+  for(let i=0;i<ps.length;i++){const a=ps[i];if(!a.length||full(a))continue;const c=a[a.length-1];
+   for(let j=0;j<ps.length;j++){if(i==j)continue;const b=ps[j];if(b.length==cap||(b.length&&b[b.length-1]!=c))continue;if(!b.length&&a.every(x=>x==c))continue;mv.push([i,j,b.length?0:1])}}
+  mv.sort((p,q)=>p[2]-q[2]);
+  for(const [i,j] of mv){const a=ps[i],b=ps[j],c=a[a.length-1];let run=1;while(run<a.length&&a[a.length-1-run]==c)run++;const m=Math.min(run,cap-b.length);
+   const n=ps.slice();n[i]=a.slice(0,a.length-m);n[j]=b.concat(Array(m).fill(c));if(rec(n))return true}
+  return false};
+ return rec(pots);
+}
+const Sort={
+ name:'화분 정리',
+ levels:[[3,4,2,401],[4,4,2,402],[5,4,2,403],[5,4,2,404],[6,4,2,405],[6,4,2,406],[7,4,2,407],[7,4,2,408],[8,4,2,409],[8,4,2,410]],
+ rand(seed){return [6+seed%3,4,2,seed]},
+ load(nc,cap,emp,seed){
+  const R=rng(seed);let pots;
+  for(let a=0;a<80;a++){
+   const f=shuffle(Array.from({length:nc*cap},(_,i)=>i%nc),R);
+   pots=[];for(let p=0;p<nc;p++)pots.push(f.slice(p*cap,p*cap+cap));for(let e=0;e<emp;e++)pots.push([]);
+   if(pots.some(p=>p.length&&p.every(c=>c==p[0])))continue;
+   if(sortSolve(pots,cap,150000))break;
+  }
+  const tp=shuffle([0,1,2,3,4,5,6,7],R);
+  this.s={cap,nc,sel:-1,moves:0,hist:[],items:{undo:5,pot:1},over:false,doneAt:[],shake:[-1,0],
+   pots:pots.map(p=>p.map(c=>({t:tp[c],px:null,py:null})))};
+  this.layout();
+ },
+ layout(){const s=this.s;if(!s)return;
+  const P=s.pots.length,rows=P>5?2:1,per=Math.ceil(P/rows),colW=cw/per;
+  const pw=Math.min(colW*.74,60,ch/(rows*(s.cap*.82+.45)+(rows-1)*.9+.6)),sh=pw*.82,potH=s.cap*sh+pw*.45,gap=sh*1.1;
+  const total=rows*potH+(rows-1)*gap,top=(ch-total)/2+sh*.6;
+  s.pw=pw;s.sh=sh;s.geo=s.pots.map((_,i)=>{const row=i/per|0,col=i%per,n=Math.min(per,P-row*per);return {x:cw/2+(col-(n-1)/2)*colW,yb:top+row*(potH+gap)+s.cap*sh}});
+ },
+ full(p){return p.length==this.s.cap&&p.every(f=>f.t==p[0].t)},
+ run(p){let r=1;while(r<p.length&&p[p.length-1-r].t==p[p.length-1].t)r++;return r},
+ canMove(i,j){const s=this.s,a=s.pots[i],b=s.pots[j];return i!=j&&a.length&&!this.full(a)&&b.length<s.cap&&(!b.length||b[b.length-1].t==a[a.length-1].t)},
+ tap(px,py){
+  const s=this.s;if(s.over)return;
+  const i=s.geo.findIndex(g=>Math.abs(px-g.x)<s.pw*.75&&py>g.yb-s.cap*s.sh-s.sh&&py<g.yb+s.pw*.5);
+  if(i<0){s.sel=-1;return}
+  if(s.sel<0){if(s.pots[i].length&&!this.full(s.pots[i]))s.sel=i;return}
+  if(i==s.sel){s.sel=-1;return}
+  if(!this.canMove(s.sel,i)){s.shake=[i,now()];s.sel=s.pots[i].length&&!this.full(s.pots[i])?i:-1;return}
+  s.hist.push(s.pots.map(p=>p.slice()));
+  const a=s.pots[s.sel],b=s.pots[i],m=Math.min(this.run(a),s.cap-b.length);
+  b.push(...a.splice(a.length-m,m));s.moves++;s.sel=-1;
+  if(this.full(b))s.doneAt[i]=now();
+  this.check();
+ },
+ check(){const s=this.s;
+  if(s.pots.every(p=>!p.length||this.full(p))){s.over=true;setTimeout(()=>showOver('다 정리했어요!',`${s.moves}번 옮겨서 꽃 ${s.nc}종류를 모두 모았어요`,[['다음 판',next]]),700);return}
+  let any=false;for(let i=0;i<s.pots.length&&!any;i++)for(let j=0;j<s.pots.length;j++)if(this.canMove(i,j)){any=true;break}
+  if(!any){s.over=true;const b=[['다시 하기',start]];if(s.items.undo||s.items.pot)b.push(['아이템으로 살리기',()=>{s.over=false;hideOver()},'g']);setTimeout(()=>showOver('더 옮길 수 없어요','되돌리기나 화분 추가로 이어 갈 수 있어요',b),300)}
+ },
+ items(){const s=this.s;return [['undo',`되돌리기 ${s.items.undo}`,s.items.undo&&s.hist.length],['pot',`화분 추가 ${s.items.pot}`,s.items.pot]]},
+ use(k){const s=this.s;s.items[k]--;
+  if(k=='undo'){s.pots=s.hist.pop();s.doneAt=s.pots.map((p,i)=>this.full(p)?(s.doneAt[i]||0):undefined)}
+  if(k=='pot'){s.pots.push([]);this.layout()}
+  s.sel=-1;s.over=false;hideOver();
+ },
+ stat(){const s=this.s,d=s.pots.filter(p=>this.full(p)).length;return `완성 ${d}/${s.nc} · ${s.moves}번 옮김`},
+ draw(t,f){
+  const s=this.s,{pw,sh,cap}=s;
+  s.pots.forEach((p,i)=>{
+   let {x,yb}=s.geo[i];
+   if(s.shake[0]==i&&t-s.shake[1]<300)x+=Math.sin((t-s.shake[1])/25)*5*(1-(t-s.shake[1])/300);
+   const done=this.full(p),da=s.doneAt[i];
+   rr(x-pw/2,yb-cap*sh-8,pw,cap*sh+8,pw*.28,'rgba(255,255,255,.16)',s.sel==i?'#ffd84a':'rgba(255,255,255,.55)',s.sel==i?3:1.5);
+   cx.fillStyle='#c8693c';cx.beginPath();cx.moveTo(x-pw*.62,yb);cx.lineTo(x+pw*.62,yb);cx.lineTo(x+pw*.46,yb+pw*.42);cx.lineTo(x-pw*.46,yb+pw*.42);cx.closePath();cx.fill();
+   rr(x-pw*.66,yb-2,pw*1.32,pw*.14,4,'#a9532d');
+   const r=p.length?this.run(p):0;
+   p.forEach((fl,k)=>{
+    const lift=s.sel==i&&k>=p.length-r?sh*.75:0,tx=x,ty=yb-(k+.5)*sh-4-lift;
+    if(fl.px==null){fl.px=tx;fl.py=ty}
+    fl.px+=(tx-fl.px)*f;fl.py+=(ty-fl.py)*f;
+    let sc=1;if(done&&da!=null){const q=(t-da)/400;if(q>0&&q<1)sc=1+Math.sin(q*PI)*.25}
+    icon(fl.t,fl.px,fl.py,sh*.44*sc);
+   });
+   if(done){cx.fillStyle='#3f9a46';for(const d of [-1,1]){cx.beginPath();cx.ellipse(x+d*pw*.42,yb-cap*sh-6,pw*.26,pw*.12,d*.6,0,7);cx.fill()}}
+  });
+ }
+};
+
+/* ───── 화면 ───── */
+const games={tri:Tri,sort:Sort},lv={tri:0,sort:0};
+let cur='tri',seed=null;
+function showOver(t,sub,btns){$('ot').textContent=t;$('os').textContent=sub;$('ob').innerHTML='';
+ for(const [l,fn,c] of btns){const b=document.createElement('button');b.textContent=l;if(c)b.className=c;b.onclick=fn;$('ob').append(b)}
+ $('over').classList.add('show');ui()}
+function hideOver(){$('over').classList.remove('show');ui()}
+function start(){const g=games[cur];hideOver();g.load(...(seed==null?g.levels[lv[cur]]:g.rand(seed)));ui()}
+function next(){if(seed!=null)seed=Date.now()%1e6;else lv[cur]=(lv[cur]+1)%10;start()}
+function ui(){
+ const g=games[cur];if(!g.s)return;
+ $('name').textContent=g.name+(seed==null?` ${lv[cur]+1}판`:' 무작위');$('stat').textContent=g.stat();
+ $('lv').innerHTML=g.levels.map((_,i)=>`<button data-i="${i}" class="${seed==null&&i==lv[cur]?'on':''}" aria-label="${i+1}판">${i+1}</button>`).join('')+`<button class="r ${seed!=null?'on':''}" data-i="r">무작위</button>`;
+ $('ctrl').innerHTML=`<button class="g" data-k="reset">처음부터</button>`+g.items().map(([k,l,on])=>`<button data-k="${k}" ${on?'':'disabled'}>${l}</button>`).join('');
+}
+function layout(){
+ const b=$('board');cw=b.clientWidth-12;ch=b.clientHeight-12;
+ const d=devicePixelRatio||1;cv.style.width=cw+'px';cv.style.height=ch+'px';cv.width=cw*d;cv.height=ch*d;cx.setTransform(d,0,0,d,0,0);
+ for(const k in games)games[k].layout();
+}
+function route(){
+ cur=location.hash=='#sort'?'sort':'tri';seed=null;
+ for(const k in games)$('t-'+k).toggleAttribute('aria-current',k==cur);
+ for(const e of document.querySelectorAll('aside [data-g]'))e.classList.toggle('on',e.dataset.g==cur);
+ start();
+}
+$('lv').addEventListener('click',e=>{const i=e.target.closest('button')?.dataset.i;if(i==null)return;if(i=='r')seed=Date.now()%1e6;else{seed=null;lv[cur]=+i}start()});
+$('ctrl').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;const k=b.dataset.k;if(k=='reset')start();else{games[cur].use(k);ui()}});
+cv.addEventListener('pointerdown',e=>{const r=cv.getBoundingClientRect();games[cur].tap(e.clientX-r.left,e.clientY-r.top);ui()});
+addEventListener('hashchange',route);
+const ro=new ResizeObserver(layout);ro.observe($('board'));
+let last=now();
+const frame=()=>{const t=now(),dt=Math.min(.05,(t-last)/1000);last=t;const g=games[cur];
+ if(g.s){cx.clearRect(0,0,cw,ch);g.draw(t,1-Math.exp(-dt*16))}requestAnimationFrame(frame)};
+layout();route();requestAnimationFrame(frame);
+}
+</script>
+</body></html>
