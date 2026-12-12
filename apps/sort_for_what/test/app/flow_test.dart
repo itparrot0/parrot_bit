@@ -3,6 +3,8 @@ import 'dart:math' as math;
 import 'package:sort_for_what/domain/sort.dart';
 import 'package:sort_for_what/main.dart';
 import 'package:sort_for_what/screens/sort_screen.dart';
+import 'package:sort_for_what/themes/sea.dart';
+import 'package:sort_for_what/themes/sort_theme.dart';
 import 'package:feature_puzzle_meta/feature_puzzle_meta.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -207,11 +209,20 @@ void main() {
     await _boot(
       tester,
       setup: (save) {
-        save.data.skinPieces['sea'] = {0, 1, 2, 3};
-        save.data.equippedSkin = 'sea';
+        save.data.skinPieces['candy'] = {0, 1, 2, 3};
+        save.data.equippedSkin = 'candy';
       },
     );
     expect(byKey('btn-gacha'), findsOneWidget);
+    expect(byKey('home-art-candy'), findsOneWidget);
+    await tester.tap(byKey('btn-start'));
+    await advance(tester, 300);
+    final s = tester.state<SortScreenState>(find.byType(SortScreen));
+    expect(s.theme.id, 'candy');
+  });
+
+  testWidgets('처음 시작하면 수족관 테마', (tester) async {
+    await _boot(tester);
     expect(byKey('home-art-sea'), findsOneWidget);
     await tester.tap(byKey('btn-start'));
     await advance(tester, 300);
@@ -219,12 +230,16 @@ void main() {
     expect(s.theme.id, 'sea');
   });
 
+  testWidgets('수족관 그림 파일을 모두 읽는다', (tester) async {
+    await tester.runAsync(loadThemeArt);
+    expect(SeaTheme.art.ready, isTrue);
+  });
+
   testWidgets('테마 뽑기: 골드로 뽑으면 조각이 생기고, 상점에서 연 테마를 쓴다', (tester) async {
     final app = await _boot(
       tester,
       setup: (save) {
         save.data.gold = 1000;
-        save.data.skinPieces['candy'] = {0, 1, 2};
       },
     );
     await tester.tap(byKey('btn-gacha'));
@@ -233,8 +248,8 @@ void main() {
     await advance(tester, 3000);
     expect(app.save.data.gold, lessThan(1000));
     final pieces = (app.save.data.skinPieces['candy']?.length ?? 0) +
-        (app.save.data.skinPieces['sea']?.length ?? 0);
-    expect(pieces, 4);
+        (app.save.data.skinPieces['garden']?.length ?? 0);
+    expect(pieces, 1); // 처음 뽑은 조각은 늘 새 조각
     expect(find.byKey(const ValueKey('gacha-title')), findsOneWidget);
   });
 }

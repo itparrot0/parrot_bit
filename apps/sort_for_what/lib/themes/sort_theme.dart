@@ -1,4 +1,4 @@
-// 테마 (2026-12-12): 배경 · 담는 그릇(화분/병/관) · 옮기는 것 8종 · 게임 오버 연출을 테마마다 다르게 그린다.
+// 테마 (2026-12-12): 배경 · 담는 그릇(화분/병/관) · 옮기는 것 7종 · 게임 오버 연출을 테마마다 다르게 그린다.
 // 퍼즐 규칙은 그대로고 그림만 바뀐다. 테마는 뽑기(feature_puzzle_meta 의 테마 뽑기)로 조각을 모아 연다.
 // 테마를 늘리려면: SortTheme 을 하나 더 만들고 [sortThemes] 에 넣는다 (id 는 저장에 남으니 바꾸지 않는다).
 import 'dart:math' as math;
@@ -49,6 +49,9 @@ abstract class SortTheme {
   /// 게임 오버 연출 길이
   int get endingMs;
 
+  /// 그릇이 보통 그릇보다 위로 더 큰 높이 (화분 폭 배수 — 뚜껑 달린 그릇이 쓴다)
+  double get potHeadroom => 0;
+
   /// 화면 전체 배경
   void paintBackground(Canvas canvas, Size size);
 
@@ -61,8 +64,12 @@ abstract class SortTheme {
     double end = 0,
   });
 
-  /// 옮기는 것 한 개 (종류 0~7). [fade] = 끝난 정도 (게임 오버 연출)
-  void paintItem(Canvas canvas, int kind, Offset c, double r, {double fade = 0});
+  /// 움직이는 그림의 시계 (ms). 판 화면이 매 프레임 맞춘다
+  static double animMs = 0;
+
+  /// 옮기는 것 한 개 (종류 0~6, [maxKinds]). [fade] = 끝난 정도 (게임 오버 연출),
+  /// [seed] = 하나하나를 가르는 번호 (움직임이 서로 엇갈리게)
+  void paintItem(Canvas canvas, int kind, Offset c, double r, {double fade = 0, int seed = 0});
 
   /// 게임 오버 연출 중 [pot] 화분의 아래에서 [k]번째의 모습. t = 연출 진행 0~1
   EndPose endPose(
@@ -83,7 +90,10 @@ abstract class SortTheme {
     canvas.clipRect(rect);
     canvas.translate(rect.left, rect.top);
     paintBackground(canvas, rect.size);
-    final pw = rect.width / 4.6, sh = pw * .82;
+    final hr = potHeadroom;
+    final pw = math.min(rect.width / 4.6, rect.height / ((potCap * .82 + hr + .55) * 1.1));
+    final sh = pw * .82;
+    final above = (potCap * .82 + hr) * pw, below = pw * .5;
     const sample = [
       [0, 3, 0],
       [3, 3, 3, 3],
@@ -92,12 +102,12 @@ abstract class SortTheme {
     for (var i = 0; i < 3; i++) {
       final base = Offset(
         rect.width / 2 + (i - 1) * pw * 1.45,
-        rect.height / 2 + potCap * sh / 2,
+        rect.height / 2 + (above - below) / 2,
       );
       final box = (base: base, pw: pw, sh: sh);
       paintPot(canvas, box, selected: false, done: i == 1);
       for (var k = 0; k < sample[i].length; k++) {
-        paintItem(canvas, sample[i][k], itemAt(box, k), sh * .44);
+        paintItem(canvas, sample[i][k], itemAt(box, k), sh * .44, seed: i * 4 + k);
       }
     }
     canvas.restore();
@@ -151,7 +161,11 @@ Path starPath(Offset c, double r, {int points = 5, double inner = .45, double ro
   return p..close();
 }
 
-const List<SortTheme> sortThemes = [GardenTheme(), CandyTheme(), SeaTheme()];
+/// 첫 테마가 기본 (처음 시작하면 수족관)
+const List<SortTheme> sortThemes = [SeaTheme(), GardenTheme(), CandyTheme()];
+
+/// 그림 파일을 쓰는 테마의 그림을 미리 읽는다 (앱 시작 때 한 번). 못 읽으면 코드로 그린 그림을 쓴다
+Future<void> loadThemeArt() => SeaTheme.art.load();
 
 /// 뽑기·저장에 넘기는 테마 목록
 final List<SkinDef> sortSkins = [for (final t in sortThemes) t.def];

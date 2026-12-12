@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sort for What? 아트 컨셉</title>
+<meta name="claude:search" content="모바일 정리 퍼즐 게임 Sort for What?의 그림 방향을 정한 아트 컨셉 문서. 화분·사탕 가게·바닷속 세 테마를 작은 가게 진열장으로 묶고, 테마별 색, 그릇 비율, 8종 그림 규칙, 게임 오버 연출, 그려야 할 에셋 목록을 보여 준다. 게임 아트 가이드, 스타일 가이드, 무드보드에 해당한다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f6f1e7,#1d1a16);--ink:light-dark(#2d2a26,#f3eee4);--soft:light-dark(#6f675d,#b9b0a3);--panel:light-dark(#fffdf8,#28241f);--line:light-dark(#e4dccd,#3a342d);--terra:#c8693c;--gold:#f5b301}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Jua,"Noto Sans KR",sans-serif;font-weight:400;line-height:1.1;margin:0}
+h1{font-size:clamp(34px,5vw,52px)}
+h2{font-size:clamp(26px,3.4vw,36px);margin-bottom:14px}
+h3{font-size:22px;margin-bottom:6px}
+p{margin:0 0 12px;max-width:68ch}
+.band{padding:clamp(28px,4vw,60px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.lead{font-size:18px;color:var(--soft);max-width:60ch}
+.hero{background:var(--terra);color:#fff8ef}
+.hero .lead{color:#fde6d6}
+.shelf{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(8px,2vw,22px);margin-top:26px}
+.win{border-radius:26px;overflow:hidden;background:#fff3;padding:10px 10px 0}
+.win svg{display:block;width:100%;height:auto}
+.win b{display:block;font:22px Jua,sans-serif;text-align:center;padding:8px 0 12px}
+.nav{display:flex;gap:18px;flex-wrap:nowrap;overflow-x:auto;padding:12px max(5vw,16px);border-bottom:1px solid var(--line);background:var(--bg)}
+.nav a{flex:none;color:var(--ink);text-decoration:none;font-weight:600;font-size:15px;padding:8px 0}
+.nav a:hover{color:var(--terra)}
+.rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:18px;margin-top:18px}
+.rule{background:var(--panel);border-radius:22px;padding:20px}
+.rule p{color:var(--soft);margin:0}
+.dd{display:flex;gap:14px;align-items:flex-end;margin-bottom:12px}
+.dd div{text-align:center;font-size:13px;color:var(--soft)}
+.dd svg{display:block;margin:0 auto 4px}
+.slots{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:8px;margin-top:16px}
+.slot{text-align:center;font-size:13px;color:var(--soft)}
+.slot i{display:block;height:46px;border-radius:14px;margin-bottom:6px}
+.trow{display:grid;grid-template-columns:7.5em repeat(8,minmax(0,1fr));gap:6px;align-items:center;margin-top:10px}
+.trow svg{width:100%;height:auto;display:block}
+.trow span{font:18px Jua,sans-serif}
+.themes{display:grid;gap:22px;margin-top:10px}
+.theme{display:grid;grid-template-columns:minmax(0,260px) minmax(0,1fr);gap:24px;background:var(--panel);border-radius:28px;padding:22px}
+.theme .pic{border-radius:20px;overflow:hidden}
+.theme .pic svg{display:block;width:100%;height:auto}
+.sw{display:flex;gap:6px;margin:8px 0 14px;flex-wrap:wrap}
+.sw span{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--soft)}
+.sw i{width:26px;height:26px;border-radius:8px;border:1px solid #0002}
+dl{display:grid;grid-template-columns:6.5em minmax(0,1fr);gap:6px 12px;margin:0}
+dt{font-weight:800}
+dd{margin:0;color:var(--soft)}
+.end{display:flex;gap:10px;align-items:center;margin-top:12px;flex-wrap:wrap}
+.end svg{width:64px;height:64px}
+.end em{font-style:normal;color:var(--terra);font-weight:800}
+.geo{display:grid;grid-template-columns:minmax(0,320px) minmax(0,1fr);gap:28px;align-items:start}
+.geo svg{width:100%;height:auto;background:var(--panel);border-radius:22px}
+table{width:100%;border-collapse:collapse;background:var(--panel);border-radius:18px;overflow:hidden}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top;font-size:15px}
+th{font-size:14px;color:var(--soft)}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:14px;margin-top:14px}
+.step{border-top:6px solid var(--terra);background:var(--panel);border-radius:0 0 18px 18px;padding:16px}
+.step b{font:20px Jua,sans-serif;display:block;margin-bottom:4px}
+.step p{color:var(--soft);margin:0;font-size:15px}
+.note{font-size:14px;color:var(--soft);margin-top:12px}
+@media(max-width:760px){.shelf{grid-template-columns:minmax(0,1fr)}.theme,.geo{grid-template-columns:minmax(0,1fr)}.slots{grid-template-columns:repeat(4,minmax(0,1fr))}.trow{grid-template-columns:repeat(4,minmax(0,1fr))}.trow span{grid-column:1/-1}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--soft)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<section class="band hero">
+<div class="wrap">
+<h1>작은 가게의 진열장 정리</h1>
+<p class="lead">Sort for What?의 모든 테마는 <b>작은 가게 하나</b>다. 꽃집의 화분, 사탕 가게의 유리병, 수족관 가게의 유리관. 플레이어는 문 열기 전 진열장을 정리하는 점원이다. 그림은 두꺼운 외곽선의 <b>말랑한 스티커</b> 스타일로, 손톱만 한 크기에서도 8종이 한눈에 갈린다.</p>
+<div class="shelf" id="shelf"></div>
+</div>
+</section>
+
+<nav class="nav" aria-label="목차">
+<a href="#style">그림 스타일</a><a href="#slots">8종 색 자리</a><a href="#themes">테마 세 개</a><a href="#geometry">그릇 비율</a><a href="#assets">그릴 것 목록</a><a href="#order">작업 순서</a>
+</nav>
+
+<section class="band" id="style">
+<div class="wrap">
+<h2>그림 스타일: 말랑한 스티커</h2>
+<p>판이 작고(하단 배너 때문에 그릇 한 개가 폰에서 손가락 하나 폭) 한 판에 8종이 섞이므로, 예쁜 것보다 <b>작게 봐도 바로 갈리는 것</b>이 먼저다.</p>
+<div class="rules">
+<div class="rule"><h3>두꺼운 외곽선</h3><p>바탕색을 35% 어둡게 한 같은 계열 색, 두께는 그림 폭의 6~8%. 검은 선은 쓰지 않는다.</p></div>
+<div class="rule"><h3>두 단계 명암</h3><p>바탕 + 오른쪽 아래 그림자 면 하나 + 왼쪽 위 흰 반짝임 하나. 빛은 언제나 왼쪽 위에서 온다. 그라데이션은 유리·물에만.</p></div>
+<div class="rule"><h3>실루엣으로 구분</h3><p>8종은 색이 달라도 모양까지 달라야 한다. 흑백으로 바꿔 64px로 줄여도 구분되면 합격 (색약 대비).</p></div>
+<div class="rule"><h3>배경은 조용하게</h3><p>판이 놓이는 가운데 띠는 무늬를 낮은 대비로. 장식은 위·아래 가장자리에 몰고, 그릇과 같은 채도를 쓰지 않는다.</p></div>
+</div>
+<div class="rules">
+<div class="rule"><h3>이렇게</h3><div class="dd" id="do"></div><p>굵은 같은 색 계열 외곽선, 단순한 실루엣, 반짝임 하나.</p></div>
+<div class="rule"><h3>이러지 않게</h3><div class="dd" id="dont"></div><p>가는 선, 세밀한 묘사, 비슷한 동그라미 모양끼리 — 작게 보면 뭉개진다.</p></div>
+</div>
+</div>
+</section>
+
+<section class="band" id="slots" style="background:var(--panel)">
+<div class="wrap">
+<h2>8종은 테마가 바뀌어도 같은 색 자리</h2>
+<p>테마마다 그림은 달라도 <b>0번은 늘 빨강, 1번은 늘 주황</b>처럼 색 자리를 고정한다. 테마를 바꿔도 플레이어 눈이 익힌 색 구분이 그대로 이어진다. 초록·빨강이 붙어 나와도 모양이 달라 헷갈리지 않게 했다.</p>
+<div class="slots" id="hues"></div>
+<div id="table"></div>
+<p class="note">위 그림은 방향을 보여 주는 스케치다. 실제 그림은 아래 스타일 규칙대로 그림자 면과 반짝임을 더한다.</p>
+</div>
+</section>
+
+<section class="band" id="themes">
+<div class="wrap">
+<h2>테마 세 개: 가게마다 다른 끝</h2>
+<p>게임 오버(더 옮길 곳이 없음)는 가게가 문을 닫는 순간이다. 테마마다 2초 남짓한 연출이 다르고, 끝나면 [다시 하기] [홈] 패널이 뜬다. 움직임은 코드가 하므로, 그림은 <b>평소 모습과 끝난 모습 두 장</b>이면 된다.</p>
+<div class="themes" id="themeList"></div>
+</div>
+</section>
+
+<section class="band" id="geometry" style="background:var(--panel)">
+<div class="wrap">
+<h2>그릇은 이 비율에 맞춘다</h2>
+<div class="geo">
+<svg id="geo" viewBox="0 0 320 420" role="img" aria-label="그릇 비율 도면"></svg>
+<div>
+<p>게임은 그릇 폭 <b>W</b>를 화면에 맞춰 정하고, 나머지는 모두 W의 비율로 그린다. 그릇 그림을 이 비율로 그리면 어느 폰에서도 그대로 맞는다.</p>
+<dl>
+<dt>몸통</dt><dd>폭 1 W, 높이 약 3.35 W (한 칸 0.82 W × 4칸 + 여유), 위 모서리 둥글기 0.28 W</dd>
+<dt>받침</dt><dd>몸통 아래로 0.42 W, 폭은 1.32 W까지 넓어도 된다</dd>
+<dt>한 칸</dt><dd>0.82 W 간격. 안에 놓이는 그림은 지름 약 0.72 W</dd>
+<dt>들림</dt><dd>고른 그릇의 맨 위 것들은 0.66 W 위로 뜬다. 몸통 위에 그만큼 빈 공간이 보이므로 뚜껑·장식은 0.25 W 안에서</dd>
+<dt>최대 크기</dt><dd>W는 논리 화면(1080 × 2340)에서 최대 200. 한 판에 그릇이 많으면 두 줄로 줄어든다</dd>
+</dl>
+</div>
+</div>
+</div>
+</section>
+
+<section class="band" id="assets">
+<div class="wrap">
+<h2>그릴 것 목록 (테마 하나 기준)</h2>
+<table class="stack">
+<thead><tr><th>에셋</th><th>개수 · 크기</th><th>상태</th><th>메모</th></tr></thead>
+<tbody id="assetRows"></tbody>
+</table>
+<p class="note">PNG(투명 배경)로 받는다. 원본은 벡터로 그려 두면 크기를 다시 뽑기 쉽다. 테마 하나에 약 30장.</p>
+</div>
+</section>
+
+<section class="band" id="order" style="background:var(--panel)">
+<div class="wrap">
+<h2>작업 순서</h2>
+<div class="steps" id="steps"></div>
+</div>
+</section>
+
+<script>
+{
+const dk=(h,a=.35)=>{const n=parseInt(h.slice(1),16);const f=v=>Math.round(v*(1-a)).toString(16).padStart(2,'0');return '#'+f(n>>16&255)+f(n>>8&255)+f(n&255)};
+const S=(d,c,w=5)=>`<path d="${d}" fill="${c}" stroke="${dk(c)}" stroke-width="${w}" stroke-linejoin="round"/>`;
+const C=(x,y,r,c,w=5)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${c}" stroke="${dk(c)}" stroke-width="${w}"/>`;
+const E=(x,y,rx,ry,c,rot=0,w=5)=>`<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="${c}" stroke="${dk(c)}" stroke-width="${w}" transform="rotate(${rot} ${x} ${y})"/>`;
+const HI=(x,y,rx=7,ry=4)=>`<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="#fff" opacity=".85" transform="rotate(-25 ${x} ${y})"/>`;
+const ring=(n,r,f)=>Array.from({length:n},(_,i)=>f(i*360/n,Math.cos(i*2*Math.PI/n-Math.PI/2)*r,Math.sin(i*2*Math.PI/n-Math.PI/2)*r)).join('');
+const star=(r,ri,n=5)=>{let p='';for(let i=0;i<n*2;i++){const rr=i%2?ri:r,a=-Math.PI/2+i*Math.PI/n;p+=(i?'L':'M')+(Math.cos(a)*rr).toFixed(1)+','+(Math.sin(a)*rr).toFixed(1)}return p+'Z'};
+
+const HUE=['#e5383b','#ff8c1a','#ffc928','#3dbe5a','#3a7bea','#9b4ddb','#ff7eb6','#f4ede0'];
+const HN=['빨강','주황','노랑','초록','파랑','보라','분홍','하양'];
+
+const garden=[
+ c=>ring(5,19,(a,x,y)=>C(x,y,17,c))+C(0,0,11,'#ffd34d',4),
+ c=>S('M-24,-8 L-12,-30 L0,-13 L12,-30 L24,-8 Q24,27 0,29 Q-24,27 -24,-8Z',c)+HI(-10,-2),
+ c=>ring(14,24,(a,x,y)=>E(x,y,6,15,c,a,3))+C(0,0,15,'#7a4b22',4),
+ c=>`<path d="M0,10 Q6,26 2,36" stroke="#2f7d3f" stroke-width="5" fill="none"/>`+ring(4,15,(a,x,y)=>C(x*.9,y*.9-4,15,c)),
+ c=>S(star(32,15),c)+C(0,0,7,'#fff',3),
+ c=>S('M-22,16 Q-27,-28 0,-31 Q27,-28 22,16 L28,25 L13,19 L0,28 L-13,19 L-28,25Z',c)+HI(-9,-14),
+ c=>ring(5,18,(a,x,y)=>E(x,y,13,17,c,a))+C(0,0,8,'#ffd1e3',3),
+ c=>ring(12,22,(a,x,y)=>E(x,y,6,15,c,a,3))+C(0,0,11,'#ffc928',4)];
+const candy=[
+ c=>`<rect x="-3" y="18" width="6" height="22" rx="3" fill="#f5efe4" stroke="#cbbfae" stroke-width="2"/>`+C(0,-4,26,c)+`<path d="M0,-4 m-14,0 a14,14 0 1,1 14,14 a8,8 0 1,1 -8,-8" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/>`,
+ c=>S('M-14,0 L-34,-15 L-34,15Z M14,0 L34,-15 L34,15Z',c)+E(0,0,22,16,c)+HI(-8,-7),
+ c=>S(star(32,16),c)+HI(-8,-6,5,3),
+ c=>S('M-26,20 L-26,2 A26,26 0 0 1 26,2 L26,20Z',c)+[[-10,-8],[8,-14],[14,4],[-4,8]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="2.6" fill="#fff"/>`).join(''),
+ c=>`<rect x="-24" y="-21" width="48" height="42" rx="10" fill="${c}" stroke="${dk(c)}" stroke-width="5"/>`+`<rect x="-16" y="-14" width="16" height="6" rx="3" fill="#fff" opacity=".85"/>`,
+ c=>S('M0,26 C-40,0 -22,-34 0,-13 C22,-34 40,0 0,26Z',c)+HI(-13,-11),
+ c=>`<path d="M0,-28 A28,28 0 1 1 -.1,-28Z M0,-10 A10,10 0 1 0 .1,-10Z" fill-rule="evenodd" fill="${c}" stroke="${dk(c)}" stroke-width="5"/>`+ring(8,19,(a,x,y)=>`<rect x="${x-5}" y="${y-1.5}" width="10" height="3" rx="1.5" fill="${['#fff','#ffe066','#7bd3f7'][Math.round(a/45)%3]}" transform="rotate(${a*2} ${x} ${y})"/>`),
+ c=>`<rect x="-22" y="-18" width="44" height="40" rx="12" fill="${c}" stroke="${dk(c,.25)}" stroke-width="5"/><ellipse cx="0" cy="-16" rx="20" ry="7" fill="#fff" stroke="${dk(c,.25)}" stroke-width="3"/>`];
+const sea=[
+ c=>ring(6,1,()=>'')+[-1,1].map(s=>`<g>${[0,1,2].map(i=>`<line x1="${s*14}" y1="${2+i*6}" x2="${s*32}" y2="${10+i*8}" stroke="${dk(c)}" stroke-width="4" stroke-linecap="round"/>`).join('')}${C(s*24,-20,9,c,4)}</g>`).join('')+E(0,4,22,15,c)+`<circle cx="-7" cy="-9" r="3.5" fill="#fff"/><circle cx="7" cy="-9" r="3.5" fill="#fff"/>`,
+ c=>S('M12,0 L32,-14 L32,14Z',c)+`<clipPath id="cf"><ellipse cx="-4" cy="0" rx="24" ry="16"/></clipPath>`+E(-4,0,24,16,c)+`<rect x="-6" y="-18" width="7" height="36" fill="#fff" clip-path="url(#cf)"/><circle cx="-17" cy="-3" r="3.5" fill="#222"/>`,
+ c=>S('M14,0 L32,-16 L32,16Z',c)+S('M-8,-18 L4,-32 L12,-14Z',c)+E(-2,0,21,22,c)+`<circle cx="-11" cy="-5" r="3.5" fill="#222"/>`,
+ c=>[[-22,-14],[22,-14],[-20,16],[20,16]].map(([x,y])=>E(x,y,9,5,'#9bd67a',0,3)).join('')+C(0,-28,7,'#9bd67a',3)+E(0,0,22,24,c)+`<path d="M0,-10 L9,-4 L9,6 L0,12 L-9,6 L-9,-4Z" fill="none" stroke="${dk(c)}" stroke-width="3"/>`,
+ c=>ring(12,26,(a,x,y)=>`<line x1="${x*.75}" y1="${y*.75}" x2="${x*1.15}" y2="${y*1.15}" stroke="${dk(c)}" stroke-width="4" stroke-linecap="round"/>`)+C(0,0,24,c)+`<ellipse cx="0" cy="10" rx="14" ry="6" fill="#ddeeff"/><circle cx="-8" cy="-5" r="3.5" fill="#222"/><circle cx="8" cy="-5" r="3.5" fill="#222"/>`,
+ c=>[-12,-4,4,12].map((x,i)=>`<path d="M${x},2 q${i%2?5:-5},8 0,14 q${i%2?-5:5},8 0,14" fill="none" stroke="${dk(c)}" stroke-width="4" stroke-linecap="round"/>`).join('')+S('M-26,4 A26,26 0 0 1 26,4Z',c)+HI(-10,-10),
+ c=>S(star(32,15),c)+ring(5,15,(a,x,y)=>`<circle cx="${x}" cy="${y}" r="2.4" fill="#fff"/>`),
+ c=>S('M0,24 L-28,-4 A30,30 0 0 1 28,-4Z',c)+[-2,-1,0,1,2].map(i=>`<line x1="0" y1="22" x2="${i*11}" y2="${-20+Math.abs(i)*4}" stroke="#c9b79f" stroke-width="3" stroke-linecap="round"/>`).join('')];
+
+const item=(set,k,x=0,y=0,s=1,extra='')=>`<g transform="translate(${x} ${y}) scale(${s})" ${extra}>${set[k](HUE[k])}</g>`;
+
+const T=[
+ {id:'garden',name:'꽃집 화분',set:garden,bg:'#f3ecdc',bg2:'#e8dcc3',dom:'#f3ecdc',sup:'#c8693c',acc:'#3f9a46',
+  pot:(x,b,w,sel)=>`<rect x="${x-w/2}" y="${b-w*3.35}" width="${w}" height="${w*3.35}" rx="${w*.28}" fill="#ffffff66" stroke="${sel?'#ffb800':'#a6765066'}" stroke-width="${sel?6:3}"/><path d="M${x-w*.62},${b} H${x+w*.62} L${x+w*.46},${b+w*.42} H${x-w*.46}Z" fill="#c8693c"/><rect x="${x-w*.66}" y="${b-3}" width="${w*1.32}" height="${w*.14}" rx="5" fill="#a9532d"/>`,
+  wall:(w,h)=>`<rect width="${w}" height="${h}" fill="#f3ecdc"/><rect y="${h*.8}" width="${w}" height="${h*.2}" fill="#dcc9a6"/>`+[[.15,.12],[.8,.2],[.5,.06]].map(([a,b])=>`<ellipse cx="${w*a}" cy="${h*b}" rx="${w*.08}" ry="${w*.035}" fill="#46a75822" transform="rotate(30 ${w*a} ${h*b})"/>`).join(''),
+  look:'따뜻한 미색 벽, 아래쪽 나무 선반 띠, 구석에 걸린 잎 몇 장. 유리 화분은 거의 투명하고 테라코타 받침이 색을 잡는다.',
+  pal:[['#f3ecdc','벽'],['#c8693c','테라코타'],['#a9532d','받침 그림자'],['#3f9a46','잎 (완성 표시)']],
+  done:'화분 위로 잎 두 장이 돋는다',
+  end:'위쪽 꽃부터 차례로 갈색으로 시들며 고개를 떨군 뒤, 화분 밖으로 떨어진다. 꽃잎 몇 장이 흩날린다.',
+  endArt:'시든 꽃 8장 (갈색으로 바래고 꽃잎이 처진 모양), 꽃잎 조각 3장',
+  endStyle:'filter:sepia(.9) saturate(.5);transform:rotate(28deg) scaleY(.85)'},
+ {id:'candy',name:'사탕 가게 병',set:candy,bg:'#fde8f0',bg2:'#f9d5e4',dom:'#fde8f0',sup:'#e85d9a',acc:'#ffc928',
+  pot:(x,b,w,sel)=>`<rect x="${x-w/2}" y="${b-w*3.35}" width="${w}" height="${w*3.47}" rx="${w*.26}" fill="#ffffff77" stroke="${sel?'#ffb800':'#c76b9688'}" stroke-width="${sel?6:3}"/><rect x="${x-w*.58}" y="${b-w*3.55}" width="${w*1.16}" height="${w*.24}" rx="${w*.1}" fill="#e85d9a"/><line x1="${x-w*.32}" y1="${b-w*2.9}" x2="${x-w*.32}" y2="${b-w*.5}" stroke="#fff9" stroke-width="${w*.06}" stroke-linecap="round"/>`,
+  wall:(w,h)=>`<rect width="${w}" height="${h}" fill="#fde8f0"/>`+Array.from({length:12},(_,i)=>`<line x1="${i*w/6-h}" y1="${h}" x2="${i*w/6}" y2="0" stroke="#f9d5e4" stroke-width="${w*.045}"/>`).join(''),
+  look:'분홍 사선 줄무늬 포장지 같은 벽. 병은 뚜껑만 진한 분홍이고 몸통은 투명해서 사탕 색이 주인공이다.',
+  pal:[['#fde8f0','벽'],['#f9d5e4','줄무늬'],['#e85d9a','뚜껑'],['#ffc928','리본 (완성 표시)']],
+  done:'뚜껑 위에 노란 리본이 묶인다',
+  end:'사탕이 납작하게 녹아 병 바닥으로 내려앉고, 병 밑으로 분홍 시럽이 뚝뚝 흘러 웅덩이가 생긴다.',
+  endArt:'녹은 사탕 8장 (납작하고 가장자리가 흘러내린 모양), 시럽 방울·웅덩이 2장',
+  endStyle:'filter:saturate(.55) brightness(1.08);transform:scale(1.35,.55) translateY(18px)'},
+ {id:'sea',name:'수족관 가게 유리관',set:sea,bg:'#0b3558',bg2:'#1c6ea8',dom:'#0b3558',sup:'#74d7f2',acc:'#ffd84a',dark:true,
+  pot:(x,b,w,sel)=>`<rect x="${x-w/2}" y="${b-w*3.35}" width="${w}" height="${w*3.35}" rx="${w*.45}" fill="#74d7f244" stroke="${sel?'#ffd84a':'#bfe6ff99'}" stroke-width="${sel?6:3}"/><rect x="${x-w*.62}" y="${b+w*.02}" width="${w*1.25}" height="${w*.38}" rx="${w*.19}" fill="#6e7f8c"/>`,
+  wall:(w,h)=>`<defs><linearGradient id="sg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1c6ea8"/><stop offset="1" stop-color="#07243d"/></linearGradient></defs><rect width="${w}" height="${h}" fill="url(#sg)"/>`+[.2,.55,.85].map(a=>`<path d="M${w*a},0 h${w*.06} l${w*.1},${h*.75} h-${w*.12}Z" fill="#ffffff10"/>`).join('')+`<path d="M0,${h*.9} Q${w*.3},${h*.84} ${w*.6},${h*.9} T${w},${h*.88} V${h} H0Z" fill="#c9a86b"/>`,
+  look:'위에서 빛줄기가 내려오는 깊은 파랑, 바닥엔 모래 언덕. 어두운 테마라 글자는 흰색. 유리관 안 물은 옅은 하늘색.',
+  pal:[['#0b3558','깊은 바다'],['#1c6ea8','윗물'],['#74d7f2','관 속 물'],['#c9a86b','모래'],['#ffd84a','고름 표시']],
+  done:'관 위로 공기방울이 보글보글 오른다',
+  end:'관의 물이 빠지고 친구들이 기운 없이 기울며 색을 잃는다. 마지막에 바다의 불이 꺼진다.',
+  endArt:'기운 없는 모습 8장 (눈을 감고 색이 바랜 모양), 물 빠진 관 1장',
+  endStyle:'filter:grayscale(.75) brightness(.8);transform:rotate(-30deg) translateY(6px)'}];
+
+const scene=(t,W=300,H=360,showSel=true)=>{
+  const w=W/5.2,b=H*.78,picks=[[0,4,0],[3,3,3,3],[6,2]];
+  let g=t.wall(W,H);
+  picks.forEach((p,i)=>{const x=W/2+(i-1)*w*1.5;g+=t.pot(x,b,w,showSel&&i===2);p.forEach((k,j)=>{const lift=showSel&&i===2&&j===p.length-1?w*.66:0;g+=item(t.set,k,x,b-(j+.5)*w*.82-4-lift,w*.72/64)})});
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${t.name} 장면">${g}</svg>`};
+
+document.getElementById('shelf').innerHTML=T.map(t=>`<div class="win">${scene(t)}<b>${t.name}</b></div>`).join('');
+
+const box=(inner,px)=>`<svg width="${px}" height="${px}" viewBox="-40 -40 80 80">${inner}</svg>`;
+document.getElementById('do').innerHTML=[64,40].map(px=>`<div>${box(item(garden,2)+'',px)}${px}px</div>`).join('')+`<div>${box(item(candy,4),40)}40px</div>`;
+const thin=`<g>${ring(20,22,(a,x,y)=>`<ellipse cx="${x}" cy="${y}" rx="3" ry="12" fill="#ffc928" stroke="#b08900" stroke-width="1" transform="rotate(${a} ${x} ${y})"/>`)}<circle r="13" fill="#8a5a2b" stroke="#5a3a1b" stroke-width="1"/>${ring(16,8,(a,x,y)=>`<circle cx="${x}" cy="${y}" r="1.2" fill="#3a2410"/>`)}</g>`;
+document.getElementById('dont').innerHTML=[64,40].map(px=>`<div>${box(thin,px)}${px}px</div>`).join('')+`<div>${box('<circle r="24" fill="#e5383b"/><circle r="24" cx="14" fill="#ff8c1a" opacity=".9"/>',40)}비슷한 원</div>`;
+
+document.getElementById('hues').innerHTML=HUE.map((h,i)=>`<div class="slot"><i style="background:${h};border:1px solid #0002"></i>${i} ${HN[i]}</div>`).join('');
+document.getElementById('table').innerHTML=T.map(t=>`<div class="trow"><span>${t.name.split(' ')[0]}</span>${HUE.map((_,k)=>`<svg viewBox="-40 -40 80 80" role="img" aria-label="${t.name} ${HN[k]}">${item(t.set,k)}</svg>`).join('')}</div>`).join('');
+
+document.getElementById('themeList').innerHTML=T.map((t,i)=>`<article class="theme">
+<div class="pic">${scene(t,260,320,false)}</div>
+<div>
+<h3>${i===0?'기본 · ':'뽑기 · '}${t.name}</h3>
+<p>${t.look}</p>
+<div class="sw">${t.pal.map(([c,n])=>`<span><i style="background:${c}"></i>${n}</span>`).join('')}</div>
+<dl>
+<dt>완성 표시</dt><dd>${t.done}</dd>
+<dt>게임 오버</dt><dd>${t.end}</dd>
+<dt>더 그릴 것</dt><dd>${t.endArt}</dd>
+</dl>
+<div class="end"><svg viewBox="-40 -40 80 80" role="img" aria-label="평소">${item(t.set,0)}</svg> → <svg viewBox="-40 -40 80 80" role="img" aria-label="끝난 모습"><g style="${t.endStyle};transform-origin:center;transform-box:fill-box">${t.set[0](HUE[0])}</g></svg><em>평소 → 끝난 모습</em></div>
+</div></article>`).join('');
+
+{const W=90,x=150,b=300;let g=T[0].pot(x,b,W,false)+[0,1,2,3].map(j=>`<circle cx="${x}" cy="${b-(j+.5)*W*.82-4}" r="${W*.36}" fill="none" stroke="var(--soft)" stroke-dasharray="4 4"/>`).join('');
+const dim=(x1,y1,x2,y2,t,tx,ty)=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="var(--terra)" stroke-width="2"/><text x="${tx}" y="${ty}" fill="var(--terra)" font-size="15" font-weight="800" font-family="Noto Sans KR">${t}</text>`;
+g+=dim(x-W/2,b-W*3.35-18,x+W/2,b-W*3.35-18,'1 W',x-12,b-W*3.35-26)+dim(x+W/2+20,b-W*3.35,x+W/2+20,b,'3.35 W',x+W/2+26,b-W*1.6)+dim(x+W/2+20,b-W*.82,x+W/2+20,b,'',0,0)+`<text x="${x+W/2+26}" y="${b-W*.3}" fill="var(--terra)" font-size="13" font-family="Noto Sans KR">한 칸 0.82 W</text>`+dim(x-W*.62,b+W*.42+16,x+W*.62,b+W*.42+16,'1.32 W',x-22,b+W*.42+34);
+document.getElementById('geo').innerHTML=g}
+
+const A=[
+ ['옮기는 것 8종','8장 · 256×256','평소 / 끝난 모습 (16장)','색 자리 0~7 고정. 가운데 정렬, 가장자리 12% 여백'],
+ ['그릇','1장 · 폭 400','평소 / 고름 / 완성 / 끝','비율은 위 도면. 고름은 테두리 색만, 완성은 장식만 얹는다'],
+ ['그릇 받침','1장 · 폭 528','하나','몸통과 따로 두면 그릇이 두 줄일 때도 맞추기 쉽다'],
+ ['배경','1장 · 1080×2340','하나','가운데 판 자리(위 250 ~ 아래 340 빼고)는 조용하게'],
+ ['끝 연출 조각','2~4장 · 128×128','하나','꽃잎, 시럽 방울, 공기방울 같은 흩날리는 것'],
+ ['테마 카드','1장 · 512×512','하나','뽑기·상점에 쓰는 대표 그림. 84px까지 줄어도 테마가 보이게'],
+ ['홈 그림','1장 · 900×700','하나','테마 카드와 같은 장면을 크게. 지금 쓰는 테마로 바뀐다'],
+ ['앱 아이콘','1장 · 1024×1024','하나','기본(꽃집) 테마로. 화분 하나에 같은 꽃 네 송이']];
+document.getElementById('assetRows').innerHTML=A.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('');
+
+const ST=[
+ ['스타일 시험','꽃 2종을 평소·끝난 모습으로 그려 64px·흑백에서 갈리는지 본다. 여기서 선 두께와 명암을 확정한다.'],
+ ['꽃집 테마 전체','기본 테마이자 bloom_triple 타일과 같은 꽃 8종이다. 한 번 그리면 두 게임에 쓴다.'],
+ ['앱 아이콘 · 홈','꽃집 테마로 아이콘과 홈 그림을 만든다. 스토어 첫인상이다.'],
+ ['사탕 가게 · 바닷속','같은 규칙으로 뽑기 테마 두 개. 이후 테마(빵집, 단추 가게 등)도 같은 틀로 늘린다.']];
+document.getElementById('steps').innerHTML=ST.map(([a,b],i)=>`<div class="step"><b>${i+1}. ${a}</b><p>${b}</p></div>`).join('');
+}
+</script>
+</body>
+</html>

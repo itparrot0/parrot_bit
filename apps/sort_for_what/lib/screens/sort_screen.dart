@@ -30,20 +30,21 @@ class SortScreen extends StatefulWidget {
 
 /// 판 안 자리 계산 (판 크기·화분 수 → 화분 자리)
 class SortLayout {
-  SortLayout(this.size, this.count) {
+  /// [headroom] = 그릇 위로 더 쓰는 높이 (화분 폭 배수 — 뚜껑이 있는 그릇)
+  SortLayout(this.size, this.count, {this.headroom = 0}) {
     final rows = count > 5 ? 2 : 1;
     final per = (count / rows).ceil();
     colW = size.width / per;
     // 화분 폭 pw, 꽃 한 칸 높이 sh = pw * .82, 화분 높이 = cap*sh + 받침
     pw = math.min(
       math.min(colW * .74, 200.0),
-      size.height / (rows * (potCap * .82 + .45) + (rows - 1) * 1.1 + 1.2),
+      size.height / (rows * (potCap * .82 + .45 + headroom) + (rows - 1) * 1.1 + 1.2),
     );
     sh = pw * .82;
-    final potH = potCap * sh + pw * .45;
+    final potH = potCap * sh + pw * (.45 + headroom);
     final gap = sh * 1.3;
     final total = rows * potH + (rows - 1) * gap;
-    final top = (size.height - total) / 2 + sh * .6;
+    final top = (size.height - total) / 2 + sh * .6 + pw * headroom;
     centers = [
       for (var i = 0; i < count; i++)
         () {
@@ -58,6 +59,7 @@ class SortLayout {
   }
   final Size size;
   final int count;
+  final double headroom;
   late final double colW, pw, sh;
 
   /// 화분마다 (가운데 x, 꽃이 놓이는 바닥 y)
@@ -72,7 +74,7 @@ class SortLayout {
     for (var i = 0; i < count; i++) {
       final c = centers[i];
       if ((p.dx - c.dx).abs() < colW / 2 &&
-          p.dy > c.dy - potCap * sh - sh * 1.2 &&
+          p.dy > c.dy - potCap * sh - pw * headroom - sh * 1.2 &&
           p.dy < c.dy + pw * .6) {
         return i;
       }
@@ -123,6 +125,7 @@ class SortScreenState extends State<SortScreen>
 
   void _tick(Duration elapsed) {
     _now = elapsed.inMicroseconds / 1000;
+    SortTheme.animMs = _now;
     final dt = math.min(50.0, _now - _last) / 1000;
     _last = _now;
     final L = _layout;
@@ -264,7 +267,7 @@ class SortScreenState extends State<SortScreen>
       ],
       board: (context, size) {
         if (_layout?.size != size || _layout?.count != game.pots.length) {
-          _layout = SortLayout(size, game.pots.length);
+          _layout = SortLayout(size, game.pots.length, headroom: theme.potHeadroom);
         }
         return GestureDetector(
           key: const ValueKey('board'),
@@ -321,7 +324,7 @@ class _SortPainter extends CustomPainter {
           if (q > 0 && q < 1) sc = 1 + math.sin(q * math.pi) * .25;
         }
         if (end <= 0) {
-          th.paintItem(canvas, g.kind[id], p, r * sc);
+          th.paintItem(canvas, g.kind[id], p, r * sc, seed: id);
           continue;
         }
         final pose = th.endPose(
@@ -343,7 +346,7 @@ class _SortPainter extends CustomPainter {
             Paint()..color = Color.fromRGBO(0, 0, 0, pose.alpha),
           );
         }
-        th.paintItem(canvas, g.kind[id], Offset.zero, r, fade: pose.fade);
+        th.paintItem(canvas, g.kind[id], Offset.zero, r, fade: pose.fade, seed: id);
         if (pose.alpha < 1) canvas.restore();
         canvas.restore();
       }

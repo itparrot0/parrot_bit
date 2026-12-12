@@ -1,5 +1,5 @@
 // Sort for What? — 그릇 사이로 옮겨 같은 것끼리 한 그릇에 모으는 정리 퍼즐 (2026-12-12, 옛 이름 Bloom Sort).
-// 무엇을 정리하는지는 테마가 정한다 (화분의 꽃, 사탕병의 사탕, 유리관의 바다 친구 — lib/themes/).
+// 무엇을 정리하는지는 테마가 정한다 (수족관의 물고기, 화분의 꽃, 사탕병의 사탕 — lib/themes/).
 // 하트·골드·아이템·상점·테마 뽑기·광고·결제·설정은 packages/feature_puzzle_meta, 규칙·생성기는 lib/domain/sort.dart.
 import 'package:feature_puzzle_meta/feature_puzzle_meta.dart';
 import 'package:flutter/material.dart';
@@ -24,8 +24,11 @@ Widget sortHome() => HomeScreen(
 );
 
 // 출시 전: AdMob 콘솔에서 만든 실제 광고 단위로 바꾼다 (지금은 Google 테스트 ID)
-Future<void> main() =>
-    runPuzzleApp(info: sortInfo, adUnits: AdUnits.test, home: sortHome());
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await loadThemeArt();
+  await runPuzzleApp(info: sortInfo, adUnits: AdUnits.test, home: sortHome());
+}
 
 /// 홈 그림: 지금 쓰는 테마의 그릇 세 개
 class _HomeArt extends StatelessWidget {

@@ -20,17 +20,18 @@ const emptyPots = 2;
 /// 화분 추가 아이템으로 늘릴 수 있는 화분 수 (한 판에)
 const maxExtraPots = 1;
 
-/// 스테이지별 꽃 종류 수: 3 → 8 로 늘고, 그 뒤로는 7·8 이 번갈아 (5판마다 6종으로 쉬어 간다)
+/// 종류는 7가지까지 (그림이 빨강·주황·노랑·초록·파랑·보라·분홍 7색이라서, 2026-12-12)
+const maxKinds = 7;
+
+/// 스테이지별 꽃 종류 수: 3 → 7 로 늘고, 그 뒤로는 7 (5판마다 6종으로 쉬어 간다)
 int colorsFor(int stage) {
   if (stage <= 1) return 3;
   if (stage <= 3) return 4;
   if (stage <= 6) return 5;
   if (stage <= 10) return 6;
   if (stage <= 15) return 7;
-  if (stage <= 20) return 8;
-  final k = stage - 20;
-  if (k % 5 == 0) return 6;
-  return k.isEven ? 8 : 7;
+  final k = stage - 15;
+  return k % 5 == 0 ? 6 : maxKinds;
 }
 
 class SortLevel {
@@ -64,7 +65,7 @@ SortLevel generateSort(int stage) {
     if (solveSort(pots) != null) break;
   }
   // 판마다 등장하는 꽃 그림을 다르게
-  final map = rng.shuffle([for (var i = 0; i < 8; i++) i]);
+  final map = rng.shuffle([for (var i = 0; i < maxKinds; i++) i]);
   return SortLevel(stage, [
     for (final p in pots) [for (final c in p) map[c]],
   ]);

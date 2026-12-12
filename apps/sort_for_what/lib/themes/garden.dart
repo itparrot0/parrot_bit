@@ -16,7 +16,6 @@ class GardenTheme extends SortTheme {
     ko: '화분',
     en: 'Flower Pots',
     color: 0xC8693C,
-    isDefault: true,
   );
 
   @override
@@ -102,7 +101,7 @@ class GardenTheme extends SortTheme {
   }
 
   @override
-  void paintItem(Canvas canvas, int kind, Offset c, double r, {double fade = 0}) {
+  void paintItem(Canvas canvas, int kind, Offset c, double r, {double fade = 0, int seed = 0}) {
     drawFaded(
       canvas,
       Rect.fromCircle(center: c, radius: r * 1.3),

@@ -1,5 +1,7 @@
-// 바닷속 테마: 물이 든 유리관 + 모래 받침, 바다 친구 8종. 어두운 배경이라 글자는 밝게.
-// 게임 오버: 관의 물이 빠지고, 친구들이 기운 없이 기울며 가라앉은 뒤 바다의 불이 꺼진다.
+// 수족관 테마 (기본 테마): 뚜껑 달린 원통 수족관 + 물고기 7종. 글자는 밝게.
+// 그림 파일(assets/themes/aquarium/, 2026-12-12 손그림)을 쓰고, 못 읽었을 때만 코드로 그린 바닷속 그림을 쓴다.
+//  - 수족관은 세 조각: 위(뚜껑·수면) / 가운데(물 한 줄 — 칸 수만큼 늘린다) / 아래(수초·모래·받침).
+// 게임 오버: 물고기가 기운 없이 기울며 색을 잃고 가라앉은 뒤 불이 꺼진다.
 import 'dart:math' as math;
 
 import 'package:feature_puzzle_meta/feature_puzzle_meta.dart';
@@ -7,16 +9,46 @@ import 'package:flutter/material.dart';
 
 import '../domain/sort.dart';
 import 'sort_theme.dart';
+import 'theme_art.dart';
 
 class SeaTheme extends SortTheme {
   const SeaTheme();
 
   static const _def = SkinDef(
-    id: 'sea',
-    ko: '바닷속',
-    en: 'Under the Sea',
+    id: 'sea', // 저장에 남는 id — 이름이 수족관으로 바뀌어도 그대로
+    ko: '수족관',
+    en: 'Aquarium',
     color: 0x2F7FC1,
+    isDefault: true,
   );
+
+  /// 그림 파일 ([loadThemeArt] 가 읽는다)
+  static final art = ThemeArt('assets/themes/aquarium', {
+    'bg': 'background.jpg',
+    'top': 'tank_top.png',
+    'mid': 'tank_mid.png',
+    'bottom': 'tank_bottom.png',
+    for (var i = 0; i < maxKinds; i++) 'fish$i': 'fish_$i.png',
+  });
+
+  static const _fishFrames = 6;
+  static const _frameMs = 180.0; // 한 프레임 시간 (6프레임 한 바퀴 약 1.1초)
+
+  // 수족관 그림 안의 자리 (그림 픽셀, aquarium_full.png 기준 폭 704)
+  static const _imgW = 704.0;
+  static const _glassL = 56.0, _glassW = 591.0; // 유리 몸통 = 화분 폭 pw
+  static const _topH = 440.0; // 위 조각 높이
+  static const _lidBottom = 272.0; // 뚜껑 아래 끝 (위 조각 안)
+  static const _botStart = 799.0, _botH = 609.0; // 아래 조각 (원본에서 잘라 낸 위치·높이)
+  static const _floor = 1085.0; // 모래 윗면 = 물고기가 놓이는 바닥 (원본 기준)
+
+  /// 바닥에서 수족관 맨 위(뚜껑 위)까지, 화분 폭 배수.
+  /// 맨 위 칸 물고기를 들어 올려도 뚜껑에 닿지 않게: 들린 자리 (cap + .3)칸 + 물고기 반 높이 + 여유
+  static double get _tankTop =>
+      (potCap + .3) * .82 + .35 + _lidBottom / _glassW;
+
+  @override
+  double get potHeadroom => art.ready ? _tankTop - potCap * .82 : 0;
 
   @override
   SkinDef get def => _def;
@@ -44,6 +76,22 @@ class SeaTheme extends SortTheme {
 
   @override
   void paintBackground(Canvas canvas, Size size) {
+    if (art.ready) {
+      drawCover(canvas, art['bg'], size);
+      // 위 글자가 잘 보이게 위쪽을 살짝 어둡게
+      final r = Offset.zero & size;
+      canvas.drawRect(
+        r,
+        Paint()
+          ..shader = const LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0x66061C33), Color(0x00061C33), Color(0x00061C33), Color(0x33061C33)],
+            stops: [0, .2, .8, 1],
+          ).createShader(r),
+      );
+      return;
+    }
     final r = Offset.zero & size;
     canvas.drawRect(
       r,
@@ -99,6 +147,10 @@ class SeaTheme extends SortTheme {
     required bool done,
     double end = 0,
   }) {
+    if (art.ready) {
+      _paintTank(canvas, box, selected: selected, done: done, end: end);
+      return;
+    }
     final c = box.base, pw = box.pw, sh = box.sh;
     final top = c.dy - potCap * sh - 14;
     final body = RRect.fromRectAndRadius(
@@ -159,8 +211,81 @@ class SeaTheme extends SortTheme {
     }
   }
 
+  /// 그림 수족관: 고르면 노란 빛, 다 차면 맑은 빛과 반짝임이 수족관 둘레에
+  void _paintTank(
+    Canvas canvas,
+    PotBox box, {
+    required bool selected,
+    required bool done,
+    required double end,
+  }) {
+    final c = box.base, pw = box.pw;
+    final s = pw / _glassW;
+    final left = c.dx - (_glassL + _glassW / 2) * s, w = _imgW * s;
+    final topY = c.dy - _tankTop * pw;
+    final botY = c.dy - (_floor - _botStart) * s;
+    final midTop = topY + _topH * s;
+    final glass = RRect.fromRectAndRadius(
+      Rect.fromLTRB(c.dx - pw * .56, topY + pw * .02, c.dx + pw * .56, c.dy + pw * .5),
+      Radius.circular(pw * .3),
+    );
+    if (selected || (done && end == 0)) {
+      canvas.drawRRect(
+        glass,
+        Paint()
+          ..color = selected ? const Color(0xEEFFE04A) : const Color(0xAAE6FFFF)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = pw * .12
+          ..maskFilter = MaskFilter.blur(BlurStyle.normal, pw * .07),
+      );
+    }
+    final top = art['top'], mid = art['mid'], bottom = art['bottom'];
+    // 가운데 물을 먼저 (위·아래 조각과 1px 겹쳐 이음매를 숨긴다)
+    drawPart(
+      canvas,
+      mid,
+      Rect.fromLTWH(0, 2, _imgW, mid.height - 4.0),
+      Rect.fromLTRB(left, midTop - 1, left + w, botY + 1),
+    );
+    drawPart(canvas, top, Rect.fromLTWH(0, 0, _imgW, _topH), Rect.fromLTWH(left, topY, w, _topH * s));
+    drawPart(canvas, bottom, Rect.fromLTWH(0, 0, _imgW, _botH), Rect.fromLTWH(left, botY, w, _botH * s));
+    if (done && end == 0) {
+      final star = Paint()..color = const Color(0xF0FFFFFF);
+      for (final (dx, dy, k) in const [(-.62, .1, .1), (.6, .35, .08), (-.5, -.12, .06)]) {
+        canvas.drawPath(
+          starPath(Offset(c.dx + dx * pw, topY + dy * pw), pw * k, points: 4, inner: .35),
+          star,
+        );
+      }
+    }
+  }
+
   @override
-  void paintItem(Canvas canvas, int kind, Offset c, double r, {double fade = 0}) {
+  void paintItem(Canvas canvas, int kind, Offset c, double r, {double fade = 0, int seed = 0}) {
+    if (art.ready) {
+      final img = art['fish${kind % maxKinds}'];
+      // 물고기 그림 = 가로 [_fishFrames]칸 (꼬리를 흔드는 6프레임). 하나하나 엇갈리게, 게임 오버 땐 멈춘다
+      final phase = (seed * 0.37) % 1;
+      final t = fade > 0 ? 0.0 : SortTheme.animMs / _frameMs + phase * _fishFrames;
+      final f = t.floor() % _fishFrames;
+      final bob = fade > 0 ? 0.0 : math.sin((SortTheme.animMs / 900 + phase) * math.pi * 2) * r * .05;
+      final cw = img.width / _fishFrames, chh = img.height.toDouble();
+      final box = Rect.fromCenter(center: c + Offset(0, bob), width: r * 2.6, height: r * 2.1);
+      final sc = math.min(box.width / cw, box.height / chh);
+      drawFaded(
+        canvas,
+        box.inflate(r * .2),
+        fade * .8,
+        const Color(0xFF8FA3B8),
+        () => drawPart(
+          canvas,
+          img,
+          Rect.fromLTWH(f * cw, 0, cw, chh),
+          Rect.fromCenter(center: box.center, width: cw * sc, height: chh * sc),
+        ),
+      );
+      return;
+    }
     drawFaded(
       canvas,
       Rect.fromCircle(center: c, radius: r * 1.6),

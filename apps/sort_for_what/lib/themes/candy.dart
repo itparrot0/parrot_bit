@@ -165,7 +165,7 @@ class CandyTheme extends SortTheme {
   }
 
   @override
-  void paintItem(Canvas canvas, int kind, Offset c, double r, {double fade = 0}) {
+  void paintItem(Canvas canvas, int kind, Offset c, double r, {double fade = 0, int seed = 0}) {
     drawFaded(
       canvas,
       Rect.fromCircle(center: c, radius: r * 1.6),
