@@ -16,7 +16,6 @@ parrot_bit/                      # 저장소 루트
 │   └── <app_name>/              # 릴리즈 앱 (게임 / 유틸)
 └── packages/
     ├── core_ui/                 # 공통 위젯, 테마, 디자인 토큰
-    ├── core_network/            # API 클라이언트, 에러 처리
     ├── core_storage/            # 로컬 저장소 추상화
     ├── core_analytics/          # 로깅/분석 추상화
     ├── core_utils/              # 순수 Dart 유틸
@@ -31,7 +30,7 @@ parrot_bit/                      # 저장소 루트
 
 새 패키지를 만드는 조건 — 셋 다 만족해야 한다:
 
-1. **2개 이상의 앱에서 실제로 사용**되거나, 사용이 확정된 코드다 (Rule of Two). 첫 앱 개발 중에는 앱 내부 `lib/` 안에 두고, 두 번째 사용처가 생길 때 추출한다. 예외: `core_*` 5종은 뼈대이므로 선제 생성한다.
+1. **2개 이상의 앱에서 실제로 사용**되거나, 사용이 확정된 코드다 (Rule of Two). 첫 앱 개발 중에는 앱 내부 `lib/` 안에 두고, 두 번째 사용처가 생길 때 추출한다. 예외: `core_*`는 뼈대이므로 선제 생성한다 (`core_network`는 쓰는 앱이 없어 2026-12-13 삭제 — 네트워크를 쓰는 앱이 생기면 다시 만든다).
 2. **독립적으로 테스트 가능**하다 — 앱을 띄우지 않고 `flutter test` / `dart test`가 돈다.
 3. **한 문장으로 책임을 말할 수 있다.** 두 문장이 필요하면 패키지 2개다.
 
@@ -44,7 +43,7 @@ parrot_bit/                      # 저장소 루트
 | 상태관리 | **Riverpod** (flutter_riverpod) | [확정] |
 | 라우팅 | go_router | [확정] |
 | 게임 엔진 | Flame | [확정] |
-| 네트워크 | dio (core_network 내부에 캡슐화) | [확정] |
+| 네트워크 | dio (`core_network` 패키지 안에 캡슐화 — 지금은 패키지 없음, 필요해지면 생성) | [확정] |
 | 로컬 저장소 | shared_preferences → 필요 시 drift (core_storage 내부에 캡슐화) | [확정] |
 | 모델/직렬화 | freezed + json_serializable | [확정] |
 | 린트 | flutter_lints 기반 루트 공통 analysis_options | [확정] |
@@ -65,11 +64,11 @@ Controller (Riverpod Notifier)
   ↓ 호출                      ↑ 도메인 모델
 Repository (앱 내부 lib/ — 앱별 도메인 로직)
   ↓                           ↑
-core_network / core_storage   (패키지 — 순수 I/O, 도메인을 모름)
+core_storage                  (패키지 — 순수 I/O, 도메인을 모름)
 ```
 
 - **도메인 로직(Repository)은 앱에 둔다.** `core_*` 패키지는 도메인을 모르는 인프라 계층이다. "유저 프로필 저장"은 앱의 Repository, "key-value 저장"은 `core_storage`.
-- 에러는 `core_network`/`core_storage`가 자체 예외 타입으로 정규화해서 던지고, Repository가 도메인 결과로 변환한다. UI 계층에서 dio 예외를 직접 잡지 않는다.
+- 에러는 `core_storage` 같은 I/O 패키지가 자체 예외 타입으로 정규화해서 던지고, Repository가 도메인 결과로 변환한다. UI 계층에서 외부 SDK 예외를 직접 잡지 않는다.
 - 분석 이벤트는 Controller 계층에서만 발행한다 (`core_analytics` 인터페이스 경유). 위젯에서 직접 로깅하지 않는다.
 
 ## 5. 의존 방향 규칙 **[확정]**
@@ -82,7 +81,7 @@ core_* ──→ 다른 core_*       (그 외 전부 금지)
 core_game ──→ core_utils     (허용; Flame 의존은 core_game과 게임 앱만)
 ```
 
-- `core_ui`가 `core_network`를 알게 되는 순간 경계가 무너진다. 패키지 간 조합이 필요하면 **앱에서 조합**한다.
+- `core_ui`가 `core_storage`를 알게 되는 순간 경계가 무너진다. 패키지 간 조합이 필요하면 **앱에서 조합**한다.
 - Flame 의존성은 게임 앱과 `core_game`에만 존재한다. 유틸 앱 빌드에 Flame이 섞이면 안 된다.
 
 ## 6. 프로토타입 전략 **[확정 제안]**

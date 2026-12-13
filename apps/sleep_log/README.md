@@ -43,7 +43,7 @@ lib/
 - **일기 DB는 이 앱 안에 drift로 둔다.** `core_storage`에는 설정값만 넣는다 —
   테이블 스키마는 도메인 지식이라 패키지에 넣으면 `docs/04-package-boundaries.md`
   위반이다. **이 앱이 저장소에서 drift를 처음 쓰는 앱이 된다** (PRD §9-3).
-- **네트워크를 쓰지 않는다.** 로컬 전용이므로 `core_network` 의존이 없다 (PRD §9-1).
+- **네트워크를 쓰지 않는다.** 로컬 전용이다 (PRD §9-1).
 - 달력 위젯은 `lib/widgets/`에 둔다. 두 번째 앱이 같은 달력을 쓸 때까지
   `core_ui`로 추출하지 않는다 (Rule of Two).
 
