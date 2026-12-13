@@ -354,10 +354,15 @@ class MetaStore {
     return true;
   }
 
-  /// 해금한 스킨 장착. 없거나 잠긴 스킨이면 false
-  Future<bool> equipSkin(String id) async {
+  /// 해금한 스킨 장착. 없거나 잠긴 스킨이면 false.
+  /// [unlock] = 잠긴 스킨이면 조각을 다 채워서 연다 (개발 도구 — 테마를 미리 써 볼 때)
+  Future<bool> equipSkin(String id, {bool unlock = false}) async {
     final s = skins.where((s) => s.id == id).firstOrNull;
-    if (s == null || !data.isUnlocked(s)) return false;
+    if (s == null) return false;
+    if (unlock && !data.isUnlocked(s)) {
+      data.skinPieces[s.id] = {for (var i = 0; i < s.pieces; i++) i};
+    }
+    if (!data.isUnlocked(s)) return false;
     data.equippedSkin = id;
     await save();
     return true;

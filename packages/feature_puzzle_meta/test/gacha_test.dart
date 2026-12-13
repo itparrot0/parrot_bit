@@ -53,6 +53,14 @@ void main() {
     expect(s.data.skinOf(_skins)!.id, 'base');
   });
 
+  test('개발 도구: unlock 을 주면 잠긴 테마도 조각을 채워 바로 쓴다', () async {
+    final s = MetaStore(MemoryStore(), key: 'k', skins: _skins);
+    await s.load();
+    expect(await s.equipSkin('a', unlock: true), isTrue);
+    expect(s.data.skinOf(_skins)!.id, 'a');
+    expect(await s.equipSkin('nope', unlock: true), isFalse);
+  });
+
   test('광고 무료 뽑기: 하루 1번, 기회를 쓰면 골드 없이 뽑는다', () async {
     final s = MetaStore(MemoryStore(), key: 'k', skins: _skins);
     await s.load();

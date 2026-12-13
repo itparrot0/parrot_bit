@@ -198,7 +198,8 @@ class _ShopScreenState extends State<ShopScreen> {
   }
 
   Future<void> _equip(MetaServices app, SkinDef s) async {
-    if (await app.save.equipSkin(s.id)) {
+    // 개발 도구가 켜져 있으면 잠긴 테마도 바로 열어서 쓴다 (미리 써 보기)
+    if (await app.save.equipSkin(s.id, unlock: app.debugTools)) {
       app.sfx.coin();
       app.changed();
       setState(() {});
@@ -212,6 +213,8 @@ class _ShopScreenState extends State<ShopScreen> {
     final owned = {...?d.skinPieces[s.id]};
     final equipped = app.skin?.id == s.id;
     final lang = d.settings.lang;
+    final tryOut = !unlocked && app.debugTools;
+    final canTap = (unlocked || tryOut) && !equipped;
     return Container(
       key: ValueKey('skin-${s.id}'),
       width: 460,
@@ -237,14 +240,16 @@ class _ShopScreenState extends State<ShopScreen> {
           ),
           const SizedBox(height: 18),
           PillButton(
-            unlocked ? app.t(equipped ? 'equipped' : 'equip') : app.t('locked'),
+            unlocked
+                ? app.t(equipped ? 'equipped' : 'equip')
+                : (tryOut ? 'DEBUG ${app.t('equip')}' : app.t('locked')),
             key: ValueKey('btn-equip-${s.id}'),
             w: 360,
             h: 110,
             size: 40,
-            color: unlocked && !equipped ? C.accent : C.bgDeep,
-            textColor: unlocked && !equipped ? Colors.white : C.inkSoft,
-            enabled: unlocked && !equipped,
+            color: canTap ? C.accent : C.bgDeep,
+            textColor: canTap ? Colors.white : C.inkSoft,
+            enabled: canTap,
             onClick: app.sfx.click,
             onTap: () => _equip(app, s),
           ),
