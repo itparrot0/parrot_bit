@@ -28,6 +28,7 @@ class GameInfo {
     this.en = const {},
     this.skins = const [],
     this.skinArt,
+    this.clearAd,
   });
 
   /// 앱 이름 (제목·개인정보처리방침)
@@ -47,6 +48,9 @@ class GameInfo {
 
   /// 테마 카드 그림 (뽑기·상점)
   final SkinArt? skinArt;
+
+  /// 이 스테이지를 깬 뒤 전면 광고를 보여 줄까. 없으면 패키지의 주기(AdConfig.every)를 따른다
+  final bool Function(int stage)? clearAd;
 
   bool get hasSkins => skins.isNotEmpty && skinArt != null;
 }

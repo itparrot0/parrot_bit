@@ -49,7 +49,7 @@ TripleScreenState _game(WidgetTester tester) =>
     tester.state<TripleScreenState>(find.byType(TripleScreen));
 
 void main() {
-  testWidgets('홈 → 1스테이지 완성: 골드, 하트 돌려받음, 다음 스테이지는 광고 뒤 2스테이지', (
+  testWidgets('홈 → 1스테이지 완성: 골드, 하트 돌려받음, 광고 없이 2스테이지 (광고는 끝자리 3·6·9 판 뒤에만)', (
     tester,
   ) async {
     final app = await _boot(tester);
@@ -78,7 +78,8 @@ void main() {
 
     await tester.tap(byKey('btn-next'));
     await advance(tester, 600);
-    expect((app.ads.provider as MockAdProvider).shown, 1);
+    expect((app.ads.provider as MockAdProvider).shown, 0);
+    expect(tripleInfo.clearAd, same(clearAdOn369));
     expect(find.text('스테이지 2'), findsOneWidget);
     expect(app.save.data.lives.count, maxLives - 1);
   });

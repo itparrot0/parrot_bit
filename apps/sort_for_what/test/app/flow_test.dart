@@ -359,4 +359,38 @@ void main() {
     await advance(tester, 300);
     expect(byKey('guide-text'), findsNothing);
   });
+
+  test('깬 뒤 광고는 끝자리가 3·6·9 인 스테이지에서만', () {
+    expect([for (var s = 1; s <= 20; s++) if (clearAdOn369(s)) s], [3, 6, 9, 13, 16, 19]);
+    expect(clearAdOn369(30), isFalse);
+    expect(clearAdOn369(33), isTrue);
+    expect(sortInfo.clearAd, same(clearAdOn369));
+  });
+
+  for (final (stage, shown) in [(2, 0), (3, 1)]) {
+    testWidgets('$stage판을 깨고 다음으로 가면 광고 $shown번', (tester) async {
+      final app = await _boot(
+        tester,
+        home: SortScreen(
+          stage: stage,
+          levelForTest: SortLevel(stage, [
+            [0, 0, 0],
+            [0],
+            [],
+          ]),
+        ),
+      );
+      await advance(tester, 300);
+      final s = tester.state<SortScreenState>(find.byType(SortScreen));
+      s.tapPot(1);
+      await advance(tester, 100);
+      s.tapPot(0);
+      await advance(tester, 3000);
+      expect(s.game.won, isTrue);
+      expect(byKey('overlay-clear'), findsOneWidget);
+      await tester.tap(byKey('btn-next'));
+      await advance(tester, 600);
+      expect((app.ads.provider as MockAdProvider).shown, shown);
+    });
+  }
 }

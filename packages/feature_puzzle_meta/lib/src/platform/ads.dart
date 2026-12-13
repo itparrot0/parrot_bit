@@ -241,11 +241,16 @@ class Ads {
     }
   }
 
-  /// 광고 제거 구매자이거나 주기가 아니면 바로 끝난다. 보여 줬으면 true
-  Future<bool> afterClear({required bool noAds}) async {
+  /// 광고 제거 구매자이거나 주기가 아니면 바로 끝난다. 보여 줬으면 true.
+  /// [show] 를 주면 주기 대신 그 값을 따른다 (게임이 스테이지 번호로 정할 때)
+  Future<bool> afterClear({required bool noAds, bool? show}) async {
     if (noAds) return false;
-    _counter++;
-    if (_counter % AdConfig.every != 0) return false;
+    if (show != null) {
+      if (!show) return false;
+    } else {
+      _counter++;
+      if (_counter % AdConfig.every != 0) return false;
+    }
     try {
       await provider.showInterstitial();
     } catch (_) {
@@ -254,6 +259,10 @@ class Ads {
     return true;
   }
 }
+
+/// 깬 뒤 전면 광고 규칙 (GameInfo.clearAd 에 넘긴다): 스테이지 번호 끝자리가 3·6·9 일 때만
+/// (3, 6, 9, 13, 16, 19, …)
+bool clearAdOn369(int stage) => const {3, 6, 9}.contains(stage % 10);
 
 /// AdMob 적응형 고정 배너. 화면 너비에 맞는 크기를 먼저 정해 자리를 잡아 두고, 광고가 들어오면 그 자리에 띄운다.
 /// 받지 못해도 자리는 그대로 둔다 (게임 판이 위아래로 흔들리지 않게).

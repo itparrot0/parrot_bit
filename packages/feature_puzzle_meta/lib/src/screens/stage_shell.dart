@@ -188,7 +188,12 @@ class StageShellState extends State<StageShell> {
   Future<void> _leaveClear(VoidCallback go) async {
     if (_leaving) return;
     _leaving = true;
-    if (!widget.debug) await app.ads.afterClear(noAds: app.save.data.noAds);
+    if (!widget.debug) {
+      await app.ads.afterClear(
+        noAds: app.save.data.noAds,
+        show: app.info.clearAd?.call(widget.stage),
+      );
+    }
     _leaving = false;
     if (mounted) go();
   }

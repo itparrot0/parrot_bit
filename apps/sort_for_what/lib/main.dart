@@ -16,6 +16,8 @@ final sortInfo = GameInfo(
   en: sortEn,
   skins: sortSkins,
   skinArt: paintSortSkin,
+  // 깬 뒤 전면 광고: 스테이지 번호 끝자리가 3·6·9 일 때만
+  clearAd: clearAdOn369,
 );
 
 Widget sortHome() => HomeScreen(
