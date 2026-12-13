@@ -286,12 +286,16 @@ void main() {
     expect(s.deadEnd, isTrue);
     expect(byKey('stuck-notice'), findsOneWidget);
     expect(byKey('overlay-fail'), findsNothing);
+    // 되돌리기 단추가 커졌다 작아지며 눈길을 끈다
+    expect(tester.widget<Pulse>(byKey('item-pulse-undo')).enabled, isTrue);
+    expect(tester.widget<Pulse>(byKey('item-pulse-pot')).enabled, isFalse);
 
     // 되돌리면 다시 풀 수 있다
     await tester.tap(byKey('item-undo'));
     await advance(tester, 500);
     expect(s.deadEnd, isFalse);
     expect(byKey('stuck-notice'), findsNothing);
+    expect(tester.widget<Pulse>(byKey('item-pulse-undo')).enabled, isFalse);
 
     // 다시 같은 수를 두고 포기
     s.tapPot(path.last.$1);

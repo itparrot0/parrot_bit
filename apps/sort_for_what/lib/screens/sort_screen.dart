@@ -35,15 +35,21 @@ class SortScreen extends StatefulWidget {
 /// 판 안 자리 계산 (판 크기·화분 수 → 화분 자리)
 class SortLayout {
   /// [headroom] = 그릇 위로 더 쓰는 높이 (화분 폭 배수 — 뚜껑이 있는 그릇)
-  SortLayout(this.size, this.count, {this.headroom = 0}) {
-    final rows = count > 5 ? 2 : 1;
+  /// [span] = 그릇 하나가 차지하는 가로 폭 (화분 폭 배수).
+  /// 한 줄과 두 줄 가운데 그릇이 더 크게 들어가는 쪽을 고른다 (2026-12-13)
+  SortLayout(this.size, this.count, {this.headroom = 0, this.span = 1.35}) {
+    double fit(int rows) {
+      final per = (count / rows).ceil();
+      return math.min(
+        math.min(size.width / per / span, maxPotW),
+        size.height / (rows * (potCap * .82 + .45 + headroom) + (rows - 1) * 1.1 + 1.2),
+      );
+    }
+
+    final rows = count >= 4 && fit(2) > fit(1) + .5 ? 2 : 1;
     final per = (count / rows).ceil();
     colW = size.width / per;
-    // 화분 폭 pw, 꽃 한 칸 높이 sh = pw * .82, 화분 높이 = cap*sh + 받침
-    pw = math.min(
-      math.min(colW * .74, 200.0),
-      size.height / (rows * (potCap * .82 + .45 + headroom) + (rows - 1) * 1.1 + 1.2),
-    );
+    pw = fit(rows);
     sh = pw * .82;
     final potH = potCap * sh + pw * (.45 + headroom);
     final gap = sh * 1.3;
@@ -63,7 +69,10 @@ class SortLayout {
   }
   final Size size;
   final int count;
-  final double headroom;
+  final double headroom, span;
+
+  /// 그릇 폭의 위 끝 (그릇이 적은 판에서 너무 커지지 않게)
+  static const maxPotW = 260.0;
   late final double colW, pw, sh;
 
   /// 화분마다 (가운데 x, 꽃이 놓이는 바닥 y)
@@ -374,6 +383,8 @@ class SortScreenState extends State<SortScreen>
       items: [
         StageItem(
           'undo',
+          // 막혔을 때: 되돌릴 수 있으면 되돌리기, 아니면 그릇 추가에 눈길을 끈다
+          highlight: () => deadEnd && game.canUndo,
           canUse: () => game.canUndo,
           use: () {
             game.undo();
@@ -382,6 +393,7 @@ class SortScreenState extends State<SortScreen>
         ),
         StageItem(
           'pot',
+          highlight: () => deadEnd && !game.canUndo && game.canAddPot,
           canUse: () => game.canAddPot,
           use: () {
             game.addPot();
@@ -391,7 +403,12 @@ class SortScreenState extends State<SortScreen>
       ],
       board: (context, size) {
         if (_layout?.size != size || _layout?.count != game.pots.length) {
-          _layout = SortLayout(size, game.pots.length, headroom: theme.potHeadroom);
+          _layout = SortLayout(
+            size,
+            game.pots.length,
+            headroom: theme.potHeadroom,
+            span: theme.potSpan,
+          );
         }
         return Stack(
           clipBehavior: Clip.none,

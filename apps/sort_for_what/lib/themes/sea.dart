@@ -52,6 +52,10 @@ class SeaTheme extends SortTheme {
   /// 평소엔 뚜껑이 열려 있어 (뚜껑 없는 입구) 들어 올린 물고기가 입구로 나온다. 다 차면 뚜껑이 내려와 닫힌다
   static double get _tankTop => potCap * .82 + .08 + _surface / _glassW;
 
+  // 수족관은 받침이 좁아서 (몸통의 1.07배) 더 붙여 놓을 수 있다
+  @override
+  double get potSpan => art.ready ? 1.17 : 1.35;
+
   @override
   double get potHeadroom => art.ready ? _tankTop - potCap * .82 : 0;
 

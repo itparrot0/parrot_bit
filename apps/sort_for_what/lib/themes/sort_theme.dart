@@ -52,6 +52,9 @@ abstract class SortTheme {
   /// 그릇이 보통 그릇보다 위로 더 큰 높이 (화분 폭 배수 — 뚜껑 달린 그릇이 쓴다)
   double get potHeadroom => 0;
 
+  /// 그릇 하나가 차지하는 가로 폭 (화분 폭 배수 — 받침까지 + 옆 그릇과의 틈)
+  double get potSpan => 1.35;
+
   /// 화면 전체 배경
   void paintBackground(Canvas canvas, Size size);
 

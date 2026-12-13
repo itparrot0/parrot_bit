@@ -179,7 +179,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 y: kH - bottom - 690,
                 w: 900,
                 h: 260,
-                child: _Pulse(
+                child: Pulse(
                   child: PillButton(
                     app.t('startStage', {'n': stage}),
                     key: const ValueKey('btn-start'),
@@ -408,34 +408,5 @@ class _MenuTile extends StatelessWidget {
         ],
       ),
     ),
-  );
-}
-
-/// 천천히 커졌다 작아진다 (시작 버튼)
-class _Pulse extends StatefulWidget {
-  const _Pulse({required this.child});
-  final Widget child;
-
-  @override
-  State<_Pulse> createState() => _PulseState();
-}
-
-class _PulseState extends State<_Pulse> with SingleTickerProviderStateMixin {
-  late final AnimationController _a = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 900),
-  )..repeat(reverse: true);
-
-  @override
-  void dispose() {
-    _a.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => ScaleTransition(
-    scale: Tween(begin: 1.0, end: 1.04)
-        .animate(CurvedAnimation(parent: _a, curve: Curves.easeInOut)),
-    child: widget.child,
   );
 }

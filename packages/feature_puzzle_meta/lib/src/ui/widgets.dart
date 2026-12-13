@@ -338,6 +338,66 @@ class _PillButtonState extends State<PillButton> {
   }
 }
 
+/// 커졌다 작아지기를 되풀이한다 (시작 버튼, 눈길을 끌 아이템). [enabled] 가 false 면 가만히 있다
+class Pulse extends StatefulWidget {
+  const Pulse({
+    super.key,
+    required this.child,
+    this.enabled = true,
+    this.scale = 1.04,
+    this.ms = 900,
+  });
+  final Widget child;
+  final bool enabled;
+  final double scale;
+  final int ms;
+
+  @override
+  State<Pulse> createState() => _PulseState();
+}
+
+class _PulseState extends State<Pulse> with SingleTickerProviderStateMixin {
+  late final AnimationController _a = AnimationController(
+    vsync: this,
+    duration: Duration(milliseconds: widget.ms),
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    _sync();
+  }
+
+  @override
+  void didUpdateWidget(Pulse old) {
+    super.didUpdateWidget(old);
+    if (old.enabled != widget.enabled) _sync();
+  }
+
+  void _sync() {
+    if (widget.enabled) {
+      _a.repeat(reverse: true);
+    } else {
+      _a
+        ..stop()
+        ..value = 0;
+    }
+  }
+
+  @override
+  void dispose() {
+    _a.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => ScaleTransition(
+    scale: Tween(begin: 1.0, end: widget.scale)
+        .animate(CurvedAnimation(parent: _a, curve: Curves.easeInOut)),
+    child: widget.child,
+  );
+}
+
 /// 동그란 아이콘 버튼 (뒤로, 일시정지)
 class CircleButton extends StatelessWidget {
   const CircleButton({

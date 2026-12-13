@@ -24,10 +24,13 @@ import 'shop_screen.dart';
 
 /// 게임 화면 아래 아이템 하나: 지금 쓸 수 있나 + 쓰면 할 일 (개수는 틀이 줄인다)
 class StageItem {
-  const StageItem(this.id, {required this.canUse, required this.use});
+  const StageItem(this.id, {required this.canUse, required this.use, this.highlight});
   final String id;
   final bool Function() canUse;
   final void Function() use;
+
+  /// 지금 이 아이템에 눈길을 끌까 (막혔을 때 등 — 단추가 커졌다 작아진다)
+  final bool Function()? highlight;
 }
 
 enum _Panel { none, pause, settings, clear, fail, lives, itemBuy }
@@ -575,7 +578,12 @@ class StageShellState extends State<StageShell> {
                             for (final it in widget.items)
                               Padding(
                                 padding: const EdgeInsets.symmetric(horizontal: 22),
-                                child: ItemButton(
+                                child: Pulse(
+                                  key: ValueKey('item-pulse-${it.id}'),
+                                  enabled: !blocked && (it.highlight?.call() ?? false),
+                                  scale: 1.14,
+                                  ms: 450,
+                                  child: ItemButton(
                                   key: ValueKey('item-${it.id}'),
                                   icon: app.item(it.id).icon,
                                   label: app.t('item_${it.id}'),
@@ -583,7 +591,7 @@ class StageShellState extends State<StageShell> {
                                   enabled: !blocked,
                                   labelColor: Colors.white,
                                   onTap: () => _useItem(it),
-                                ),
+                                )),
                               ),
                           ],
                         ),
