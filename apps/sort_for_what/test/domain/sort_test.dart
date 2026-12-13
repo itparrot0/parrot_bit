@@ -1,4 +1,5 @@
 import 'package:sort_for_what/domain/sort.dart';
+import 'package:sort_for_what/domain/stage_seeds.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -76,5 +77,21 @@ void main() {
 
     expect(rec(), isTrue);
     expect(g.done, l.colors);
+  });
+
+  test('난이도 계획: 1~3판은 쉽고, 10판마다 어려운 판, 종류는 3에서 7까지', () {
+    expect([for (var s = 1; s <= 3; s++) planFor(s).tier], everyElement(Tier.easy));
+    for (var s = 10; s <= 400; s += 10) {
+      expect(planFor(s).tier, Tier.hard, reason: 'stage $s');
+    }
+    expect(planFor(1).colors, 3);
+    expect(planFor(150).colors, maxKinds);
+    for (var s = 1; s <= 400; s++) {
+      expect(planFor(s).colors, inInclusiveRange(3, maxKinds));
+    }
+    // 표가 끝난 뒤로는 뒤쪽 100판의 계획과 씨앗을 되풀이한다
+    expect(planFor(tableStages + 1), planFor(tableStages - 99));
+    expect(seedFor(tableStages + 1), seedFor(tableStages - 99));
+    expect(stageSeeds.length, tableStages);
   });
 }

@@ -69,6 +69,56 @@ TextStyle textStyle(
   decoration: TextDecoration.none,
 );
 
+/// 색을 밝게(+) / 어둡게(-)
+Color shade(Color c, double amount) {
+  final h = HSLColor.fromColor(c);
+  return h.withLightness((h.lightness + amount).clamp(0.0, 1.0)).toColor();
+}
+
+/// 테두리가 있는 글자 (그림 배경 위 제목·숫자)
+class OutlinedText extends StatelessWidget {
+  const OutlinedText(
+    this.text, {
+    super.key,
+    this.size = 44,
+    this.color = Colors.white,
+    this.stroke = const Color(0xFF1F3B57),
+    this.strokeWidth,
+    this.weight = FontWeight.w900,
+  });
+  final String text;
+  final double size;
+  final Color color, stroke;
+  final double? strokeWidth;
+  final FontWeight weight;
+
+  @override
+  Widget build(BuildContext context) {
+    final sw = strokeWidth ?? size * .16;
+    final base = textStyle(size, weight: weight);
+    return Stack(
+      alignment: Alignment.center,
+      children: [
+        Text(
+          text,
+          textAlign: TextAlign.center,
+          style: base.copyWith(
+            foreground: Paint()
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = sw
+              ..strokeJoin = StrokeJoin.round
+              ..color = stroke,
+            shadows: [
+              Shadow(color: const Color(0x55000000), offset: Offset(0, sw * .5)),
+            ],
+          ),
+        ),
+        Text(text, textAlign: TextAlign.center, style: base.copyWith(color: color)),
+      ],
+    );
+  }
+}
+
 /// 가운데 정렬 글자
 class Label extends StatelessWidget {
   const Label(
@@ -176,56 +226,104 @@ class _PillButtonState extends State<PillButton> {
             : null,
         child: Opacity(
           opacity: w.enabled ? 1 : 0.4,
-          child: AnimatedScale(
-            scale: _down ? 0.96 : 1,
-            duration: const Duration(milliseconds: 80),
-            child: SizedBox(
-              width: w.w,
-              height: w.h + 8,
+          child: _raised(w),
+        ),
+      ),
+    );
+  }
+
+  /// 입체 버튼: 아래에 짙은 턱, 위에 밝은 면 + 윗부분 광택. 누르면 면이 턱 쪽으로 내려간다
+  Widget _raised(PillButton w) {
+    final lip = math.min(14.0, w.h * .1);
+    final light = w.color.computeLuminance() > .6;
+    final r = BorderRadius.circular(w.radius);
+    return SizedBox(
+      width: w.w,
+      height: w.h + lip,
+      child: Stack(
+        children: [
+          Positioned(
+            left: 0,
+            right: 0,
+            top: lip,
+            height: w.h,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: shade(w.color, light ? -.16 : -.2),
+                borderRadius: r,
+                boxShadow: const [
+                  BoxShadow(
+                    color: Color(0x33000000),
+                    offset: Offset(0, 8),
+                    blurRadius: 14,
+                  ),
+                ],
+              ),
+            ),
+          ),
+          AnimatedPositioned(
+            duration: const Duration(milliseconds: 70),
+            left: 0,
+            right: 0,
+            top: _down ? lip * .7 : 0,
+            height: w.h,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [shade(w.color, light ? 0 : .09), w.color],
+                ),
+                borderRadius: r,
+              ),
               child: Stack(
                 children: [
+                  // 윗부분 광택
                   Positioned(
-                    left: 0,
-                    right: 0,
-                    top: 8,
-                    height: w.h,
+                    left: w.h * .12,
+                    right: w.h * .12,
+                    top: w.h * .07,
+                    height: w.h * .34,
                     child: DecoratedBox(
                       decoration: BoxDecoration(
-                        color: const Color(0x1F000000),
+                        color: Color(light ? 0x00FFFFFF : 0x2EFFFFFF),
                         borderRadius: BorderRadius.circular(w.radius),
                       ),
                     ),
                   ),
-                  Positioned(
-                    left: 0,
-                    right: 0,
-                    top: 0,
-                    height: w.h,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: w.color,
-                        borderRadius: BorderRadius.circular(w.radius),
+                  // 긴 문구(영어 등)는 버튼 안에 맞게 줄인다
+                  Positioned.fill(
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: math.min(30, w.radius),
                       ),
-                      // 긴 문구(영어 등)는 버튼 안에 맞게 줄인다
-                      child: Padding(
-                        padding: EdgeInsets.symmetric(
-                          horizontal: math.min(30, w.radius),
-                        ),
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              if (w.leading != null) ...[
-                                w.leading!,
-                                SizedBox(width: w.size * 0.3),
-                              ],
-                              Text(
-                                w.text,
-                                style: textStyle(w.size, color: w.textColor),
-                              ),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (w.leading != null) ...[
+                              w.leading!,
+                              if (w.text.isNotEmpty) SizedBox(width: w.size * 0.3),
                             ],
-                          ),
+                            Text(
+                              w.text,
+                              style: textStyle(
+                                w.size,
+                                color: w.textColor,
+                                weight: FontWeight.w800,
+                              ).copyWith(
+                                shadows: light
+                                    ? null
+                                    : const [
+                                        Shadow(
+                                          color: Color(0x40000000),
+                                          offset: Offset(0, 3),
+                                        ),
+                                      ],
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ),
@@ -234,7 +332,7 @@ class _PillButtonState extends State<PillButton> {
               ),
             ),
           ),
-        ),
+        ],
       ),
     );
   }
@@ -329,9 +427,11 @@ class _OverlayPanelState extends State<OverlayPanel>
           height: widget.h,
           decoration: BoxDecoration(
             color: C.panel,
-            borderRadius: BorderRadius.circular(48),
+            borderRadius: BorderRadius.circular(64),
+            border: Border.all(color: C.bgDeep, width: 10),
             boxShadow: const [
-              BoxShadow(color: Color(0x1A000000), offset: Offset(0, 10)),
+              BoxShadow(color: Color(0x40000000), offset: Offset(0, 18), blurRadius: 40),
+              BoxShadow(color: Color(0xFFCFC6B4), offset: Offset(0, 14)),
             ],
           ),
           child: widget.child,
@@ -444,38 +544,90 @@ class CoinIcon extends StatelessWidget {
   );
 }
 
+/// 재화 캡슐: 짙은 반투명 알약 위에 왼쪽 아이콘이 살짝 튀어나오고, [onPlus] 가 있으면 오른쪽에 초록 + 버튼
+class CurrencyPill extends StatelessWidget {
+  const CurrencyPill({
+    super.key,
+    required this.icon,
+    required this.child,
+    this.size = 46,
+    this.onPlus,
+    this.onTap,
+  });
+  final Widget icon, child;
+  final double size;
+  final VoidCallback? onPlus, onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final h = size * 1.5;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap ?? onPlus,
+      child: SizedBox(
+        height: size * 1.9,
+        child: Stack(
+          clipBehavior: Clip.none,
+          alignment: Alignment.centerLeft,
+          children: [
+            Container(
+              height: h,
+              margin: EdgeInsets.only(left: size * .55),
+              padding: EdgeInsets.only(
+                left: size * 1.25,
+                right: onPlus == null ? size * .6 : size * .2,
+              ),
+              decoration: BoxDecoration(
+                color: const Color(0xB3162433),
+                borderRadius: BorderRadius.circular(h),
+                border: Border.all(color: const Color(0x55FFFFFF), width: 3),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  child,
+                  if (onPlus != null) ...[
+                    SizedBox(width: size * .35),
+                    Container(
+                      width: size * 1.1,
+                      height: size * 1.1,
+                      decoration: BoxDecoration(
+                        color: C.accent,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: Colors.white, width: 3),
+                      ),
+                      child: Icon(Icons.add_rounded, size: size * .9, color: Colors.white),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            Positioned(left: 0, child: icon),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// 골드 잔액 표시 (동전 + 숫자)
 class GoldBadge extends StatelessWidget {
-  const GoldBadge({super.key, required this.gold, this.size = 46});
+  const GoldBadge({super.key, required this.gold, this.size = 46, this.onPlus});
   final int gold;
   final double size;
 
+  /// 누르면 골드를 더 얻는 곳으로 (있으면 + 버튼이 보인다)
+  final VoidCallback? onPlus;
+
   @override
-  Widget build(BuildContext context) => Container(
-    padding: EdgeInsets.fromLTRB(
-      size * 0.35,
-      size * 0.25,
-      size * 0.7,
-      size * 0.25,
-    ),
-    decoration: BoxDecoration(
-      color: C.panel,
-      borderRadius: BorderRadius.circular(size),
-      boxShadow: const [
-        BoxShadow(color: Color(0x14000000), offset: Offset(0, 6)),
-      ],
-    ),
-    child: Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        CoinIcon(size: size * 1.3),
-        SizedBox(width: size * 0.35),
-        Text(
-          '$gold',
-          key: const ValueKey('gold-amount'),
-          style: textStyle(size),
-        ),
-      ],
+  Widget build(BuildContext context) => CurrencyPill(
+    size: size,
+    onPlus: onPlus,
+    icon: CoinIcon(size: size * 1.75),
+    child: Text(
+      '$gold',
+      key: const ValueKey('gold-amount'),
+      style: textStyle(size, color: Colors.white, weight: FontWeight.w800),
     ),
   );
 }

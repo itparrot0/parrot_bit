@@ -252,4 +252,107 @@ void main() {
     expect(pieces, 1); // 처음 뽑은 조각은 늘 새 조각
     expect(find.byKey(const ValueKey('gacha-title')), findsOneWidget);
   });
+
+  testWidgets('막힘: 풀 수 없게 되면 알림이 뜨고, 되돌리면 사라지고, 포기하면 게임 오버', (tester) async {
+    // 7판에서 무작위로 두다가 처음으로 "옮길 곳은 있지만 풀 수 없는" 상태가 되는 수순을 찾는다
+    final level = generateSort(7);
+    late List<(int, int)> path;
+    for (var seed = 0; ; seed++) {
+      final g = SortGame(level);
+      final rng = math.Random(seed);
+      path = [];
+      while (!g.won && g.hasMoves && !g.deadEnd && path.length < 80) {
+        final ms = [
+          for (var a = 0; a < g.pots.length; a++)
+            for (var b = 0; b < g.pots.length; b++)
+              if (g.canMove(a, b)) (a, b),
+        ];
+        final m = ms[rng.nextInt(ms.length)];
+        g.move(m.$1, m.$2);
+        path.add(m);
+      }
+      if (g.deadEnd) break;
+    }
+    await _boot(tester, home: SortScreen(stage: 7, levelForTest: level));
+    await advance(tester, 300);
+    final s = tester.state<SortScreenState>(find.byType(SortScreen));
+    for (final (a, b) in path) {
+      expect(byKey('stuck-notice'), findsNothing);
+      s.tapPot(a);
+      s.tapPot(b);
+      await advance(tester, 50);
+    }
+    await advance(tester, 500);
+    expect(s.deadEnd, isTrue);
+    expect(byKey('stuck-notice'), findsOneWidget);
+    expect(byKey('overlay-fail'), findsNothing);
+
+    // 되돌리면 다시 풀 수 있다
+    await tester.tap(byKey('item-undo'));
+    await advance(tester, 500);
+    expect(s.deadEnd, isFalse);
+    expect(byKey('stuck-notice'), findsNothing);
+
+    // 다시 같은 수를 두고 포기
+    s.tapPot(path.last.$1);
+    s.tapPot(path.last.$2);
+    await advance(tester, 500);
+    await tester.tap(byKey('btn-give-up'));
+    await advance(tester, 4000);
+    expect(byKey('overlay-fail'), findsOneWidget);
+  });
+
+  testWidgets('옮기기: 그릇 위로 올라가 건너간 뒤 내려앉는다', (tester) async {
+    await _boot(
+      tester,
+      home: SortScreen(
+        stage: 1,
+        levelForTest: SortLevel(1, [
+          [0, 1],
+          [1, 0],
+          [],
+        ]),
+      ),
+    );
+    await advance(tester, 300);
+    final s = tester.state<SortScreenState>(find.byType(SortScreen));
+    final L = s.layoutForTest!;
+    s.tapPot(0);
+    await advance(tester, 300);
+    s.tapPot(2);
+    // 가는 도중 한 번은 그릇 위 높이까지 올라간다
+    var top = double.infinity;
+    for (var i = 0; i < 12; i++) {
+      await tester.pump(const Duration(milliseconds: 40));
+      top = math.min(top, s.posForTest(1)!.dy);
+    }
+    expect(top, lessThan(L.above(0) + 1));
+    await advance(tester, 400);
+    expect((s.posForTest(1)! - L.flower(2, 0)).distance, lessThan(2));
+  });
+
+  testWidgets('1판: 처음 두 수를 손가락이 안내한다', (tester) async {
+    await _boot(tester, home: const SortScreen(stage: 1));
+    await advance(tester, 300);
+    final s = tester.state<SortScreenState>(find.byType(SortScreen));
+    for (var n = 0; n < 2; n++) {
+      expect(byKey('guide-text'), findsOneWidget);
+      final from = s.guidePot!;
+      s.tapPot(from);
+      await advance(tester, 100);
+      final to = s.guidePot!;
+      expect(to, isNot(from));
+      expect(s.game.canMove(from, to), isTrue);
+      s.tapPot(to);
+      await advance(tester, 600);
+    }
+    expect(s.guidePot, isNull);
+    expect(byKey('guide-text'), findsNothing);
+  });
+
+  testWidgets('2판부터는 안내가 없다', (tester) async {
+    await _boot(tester, home: const SortScreen(stage: 2));
+    await advance(tester, 300);
+    expect(byKey('guide-text'), findsNothing);
+  });
 }

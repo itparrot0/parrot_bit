@@ -70,6 +70,7 @@ class CandyTheme extends SortTheme {
     required bool selected,
     required bool done,
     double end = 0,
+    double doneT = 1,
   }) {
     final c = box.base, pw = box.pw, sh = box.sh;
     final top = c.dy - potCap * sh - 14;

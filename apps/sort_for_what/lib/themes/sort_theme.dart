@@ -55,13 +55,15 @@ abstract class SortTheme {
   /// 화면 전체 배경
   void paintBackground(Canvas canvas, Size size);
 
-  /// 그릇. [end] = 게임 오버 연출 진행 (0 = 평소)
+  /// 그릇. [end] = 게임 오버 연출 진행 (0 = 평소),
+  /// [doneT] = 다 찬 뒤 마무리 연출 진행 0~1 (뚜껑 닫기 등 — 다 찬 그릇에만 뜻이 있다)
   void paintPot(
     Canvas canvas,
     PotBox box, {
     required bool selected,
     required bool done,
     double end = 0,
+    double doneT = 1,
   });
 
   /// 움직이는 그림의 시계 (ms). 판 화면이 매 프레임 맞춘다

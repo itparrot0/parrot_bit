@@ -5,6 +5,7 @@
 //  - 완성: 골드 보상 → 완성 패널 [홈] [다음 스테이지] → 전면 광고(광고 제거 구매자는 없음) → 이동.
 //  - 실패: [다시 하기](하트 1개) [홈], 게임이 허락하면 "아이템으로 이어 하기".
 //    게임은 실패 패널이 뜨기 전에 끝 연출을 할 시간을 [StageShellState.fail] 의 delayMs 로 정한다.
+//  - 모양 (2026-12-13): 위 줄 가운데에 스테이지 캡슐, 아래에 아이템 받침, 입체 버튼.
 //  - 테마: 게임이 [StageShell.background] (화면 전체 뒤) 와 글자색을 넘길 수 있다.
 //  - 아이템: 남아 있으면 바로 쓰고 1개 줄인다. 다 썼으면 골드로 사는 패널.
 // 게임은 [StageShellState.clear] / [StageShellState.fail] 로 끝을 알린다.
@@ -313,6 +314,8 @@ class StageShellState extends State<StageShell> {
       text,
       key: ValueKey(key),
       w: w,
+      h: 140,
+      radius: 50,
       color: color,
       textColor: textColor,
       onClick: app.sfx.click,
@@ -327,7 +330,7 @@ class StageShellState extends State<StageShell> {
       case _Panel.pause:
         return _panelBox(
           key: 'overlay-pause',
-          h: 1100,
+          h: 1180,
           children: [
             Label(app.t('pause'), size: 64),
             const Spacer(),
@@ -366,9 +369,22 @@ class StageShellState extends State<StageShell> {
       case _Panel.clear:
         return _panelBox(
           key: 'overlay-clear',
-          h: 1000,
+          h: 1180,
           children: [
-            Label(app.t('cleared'), size: 84, color: C.accentDark),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                for (final sz in const [130.0, 180.0, 130.0])
+                  Icon(
+                    Icons.star_rounded,
+                    size: sz,
+                    color: C.gold,
+                    shadows: const [Shadow(color: C.goldDark, offset: Offset(0, 6))],
+                  ),
+              ],
+            ),
+            Label(app.t('cleared'), size: 84, color: C.accentDark, weight: FontWeight.w900),
             const SizedBox(height: 20),
             Label(app.t('stage', {'n': widget.stage}), size: 44, color: C.inkSoft),
             const Spacer(),
@@ -404,7 +420,7 @@ class StageShellState extends State<StageShell> {
         final canRescue = widget.rescueItems.isNotEmpty;
         return _panelBox(
           key: 'overlay-fail',
-          h: canRescue ? 1150 : 1000,
+          h: canRescue ? 1230 : 1040,
           children: [
             Label(_failTitle, size: 64, color: C.warn),
             const SizedBox(height: 24),
@@ -468,9 +484,9 @@ class StageShellState extends State<StageShell> {
             builder: (context, top, bottom) {
               final board = Rect.fromLTRB(
                 24,
-                top + 250,
+                top + 240,
                 kW - 24,
-                kH - bottom - 340,
+                kH - bottom - 350,
               );
               final panel = _panelWidget();
               return Stack(
@@ -481,10 +497,10 @@ class StageShellState extends State<StageShell> {
                     child: widget.board(context, board.size),
                   ),
                   At(
-                    x: 100,
-                    y: top + 110,
-                    w: 140,
-                    h: 140,
+                    x: 110,
+                    y: top + 120,
+                    w: 150,
+                    h: 150,
                     child: CircleButton(
                       key: const ValueKey('btn-pause'),
                       icon: Icons.pause_rounded,
@@ -495,58 +511,83 @@ class StageShellState extends State<StageShell> {
                       },
                     ),
                   ),
+                  // 가운데 스테이지 캡슐 (번호 + 진행)
                   At(
                     x: kW / 2,
-                    y: top + 85,
-                    w: 560,
-                    h: 90,
-                    child: Label(
-                      app.t('stage', {'n': widget.stage}),
-                      key: const ValueKey('stage-label'),
-                      size: 56,
-                      color: widget.textColor,
-                    ),
-                  ),
-                  At(
-                    x: kW / 2,
-                    y: top + 160,
-                    w: 600,
-                    h: 70,
-                    child: Label(
-                      widget.status,
-                      key: const ValueKey('stage-status'),
-                      size: 38,
-                      color: widget.softTextColor,
-                      weight: FontWeight.w600,
+                    y: top + 125,
+                    w: 460,
+                    h: 170,
+                    child: Container(
+                      width: 420,
+                      height: 160,
+                      decoration: BoxDecoration(
+                        color: const Color(0xB3162433),
+                        borderRadius: BorderRadius.circular(50),
+                        border: Border.all(color: const Color(0x55FFFFFF), width: 3),
+                      ),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Label(
+                              app.t('stage', {'n': widget.stage}),
+                              key: const ValueKey('stage-label'),
+                              size: 52,
+                              color: Colors.white,
+                              weight: FontWeight.w900,
+                            ),
+                          ),
+                          if (widget.status.isNotEmpty)
+                            Label(
+                              widget.status,
+                              key: const ValueKey('stage-status'),
+                              size: 34,
+                              color: const Color(0xFFFFE08A),
+                              weight: FontWeight.w700,
+                            ),
+                        ],
+                      ),
                     ),
                   ),
                   Positioned(
-                    right: 40,
-                    top: top + 70,
+                    right: 36,
+                    top: top + 82,
                     child: GoldBadge(gold: d.gold, size: 40),
                   ),
+                  // 아래 아이템 받침
                   Positioned(
                     left: 0,
                     right: 0,
-                    top: kH - bottom - 300,
-                    height: 280,
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        for (final it in widget.items)
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 26),
-                            child: ItemButton(
-                              key: ValueKey('item-${it.id}'),
-                              icon: app.item(it.id).icon,
-                              label: app.t('item_${it.id}'),
-                              count: d.itemCount(it.id),
-                              enabled: !blocked,
-                              labelColor: widget.softTextColor,
-                              onTap: () => _useItem(it),
-                            ),
-                          ),
-                      ],
+                    top: kH - bottom - 320,
+                    height: 300,
+                    child: Center(
+                      child: Container(
+                        padding: const EdgeInsets.fromLTRB(36, 30, 36, 20),
+                        decoration: BoxDecoration(
+                          color: const Color(0x66162433),
+                          borderRadius: BorderRadius.circular(70),
+                          border: Border.all(color: const Color(0x44FFFFFF), width: 3),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            for (final it in widget.items)
+                              Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 22),
+                                child: ItemButton(
+                                  key: ValueKey('item-${it.id}'),
+                                  icon: app.item(it.id).icon,
+                                  label: app.t('item_${it.id}'),
+                                  count: d.itemCount(it.id),
+                                  enabled: !blocked,
+                                  labelColor: Colors.white,
+                                  onTap: () => _useItem(it),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
                     ),
                   ),
                   ?panel,

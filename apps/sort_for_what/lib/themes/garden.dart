@@ -57,6 +57,7 @@ class GardenTheme extends SortTheme {
     required bool selected,
     required bool done,
     double end = 0,
+    double doneT = 1,
   }) {
     final c = box.base, pw = box.pw, sh = box.sh;
     final body = RRect.fromRectAndRadius(

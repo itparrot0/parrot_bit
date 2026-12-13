@@ -21,6 +21,7 @@ final sortInfo = GameInfo(
 Widget sortHome() => HomeScreen(
   stageBuilder: (n, {debug = false}) => SortScreen(stage: n, debug: debug),
   art: const _HomeArt(),
+  background: const _HomeBackground(),
 );
 
 // 출시 전: AdMob 콘솔에서 만든 실제 광고 단위로 바꾼다 (지금은 Google 테스트 ID)
@@ -28,6 +29,15 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await loadThemeArt();
   await runPuzzleApp(info: sortInfo, adUnits: AdUnits.test, home: sortHome());
+}
+
+/// 홈 배경: 지금 쓰는 테마의 배경
+class _HomeBackground extends StatelessWidget {
+  const _HomeBackground();
+
+  @override
+  Widget build(BuildContext context) =>
+      ThemeBackground(themeFor(MetaServices.of(context).skin));
 }
 
 /// 홈 그림: 지금 쓰는 테마의 그릇 세 개

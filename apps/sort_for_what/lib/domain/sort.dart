@@ -10,7 +10,14 @@
 // 생성기 (스테이지 번호 → 항상 같은 판)
 //  꽃 종류마다 [potCap]송이를 무작위로 섞어 화분에 채우고 빈 화분 2개를 더한다.
 //  처음부터 완성된 화분이 있거나, 풀이기가 풀지 못하는 판은 버리고 다시 섞는다.
+//
+// 난이도 (2026-12-13)
+//  스테이지마다 계획([planFor]: 종류 수 + 단계)이 있고, 판을 만드는 씨앗은 stage_seeds.dart 의 표에서 온다.
+//  표는 tool/gen_levels.dart 가 만든다: 씨앗 후보마다 "사람처럼 아무렇게나 두는" 모의 플레이로 풀리는 비율을 재서
+//  단계의 목표([targetWinRate])에 가장 가까운 것을 고른다. 계획이나 목표를 바꾸면 표를 다시 만든다.
 import 'package:core_utils/core_utils.dart';
+
+import 'stage_seeds.dart';
 
 const potCap = 4;
 
@@ -23,15 +30,63 @@ const maxExtraPots = 1;
 /// 종류는 7가지까지 (그림이 빨강·주황·노랑·초록·파랑·보라·분홍 7색이라서, 2026-12-12)
 const maxKinds = 7;
 
-/// 스테이지별 꽃 종류 수: 3 → 7 로 늘고, 그 뒤로는 7 (5판마다 6종으로 쉬어 간다)
-int colorsFor(int stage) {
-  if (stage <= 1) return 3;
-  if (stage <= 3) return 4;
-  if (stage <= 6) return 5;
-  if (stage <= 10) return 6;
-  if (stage <= 15) return 7;
-  final k = stage - 15;
-  return k % 5 == 0 ? 6 : maxKinds;
+/// 판의 난이도 단계 (2026-12-13)
+enum Tier { easy, normal, tricky, hard }
+
+/// 단계마다 맞추려는 "아무렇게나 둬도 풀리는 비율" (tool/gen_levels.dart 가 이 값에 가장 가까운 판을 고른다).
+/// 어려운 판은 뒤로 갈수록 더 어렵다
+double targetWinRate(int stage, Tier tier) => switch (tier) {
+  Tier.easy => .95,
+  Tier.normal => .75,
+  Tier.tricky => .58,
+  Tier.hard => stage <= 50 ? .45 : (stage <= 100 ? .38 : .32),
+};
+
+/// 스테이지 계획: 종류 수와 난이도 단계.
+///  - 1~3판은 쉬운 판 (배우는 판), 10판마다 어려운 판, 그 앞뒤로 쉬어 가는 판.
+///  - 종류: 3 → 7 로 천천히 는다. 쉬어 가는 판은 한 종류 적다.
+///  - [tableStages] 판 뒤로는 뒤쪽 100판의 계획을 되풀이한다 (그림만 바뀐다).
+({int colors, Tier tier}) planFor(int stage) {
+  final s = _baseStage(stage);
+  final Tier tier;
+  if (s <= 3) {
+    tier = Tier.easy;
+  } else if (s <= 10) {
+    tier = const [Tier.normal, Tier.easy, Tier.normal, Tier.normal, Tier.tricky, Tier.easy, Tier.hard][s - 4];
+  } else {
+    tier = const [
+      Tier.hard, // 10의 배수
+      Tier.normal,
+      Tier.normal,
+      Tier.tricky,
+      Tier.easy,
+      Tier.tricky,
+      Tier.normal,
+      Tier.tricky,
+      Tier.normal,
+      Tier.easy,
+    ][s % 10];
+  }
+  var colors = s <= 2 ? 3 : (s <= 5 ? 4 : (s <= 10 ? 5 : (s <= 20 ? 6 : maxKinds)));
+  if (tier == Tier.easy && s > 10) colors--;
+  // 5종으로는 어려운 판이 나오지 않아서, 첫 어려운 판(10판)은 6종
+  if (tier == Tier.hard && colors < 6) colors = 6;
+  return (colors: colors, tier: tier);
+}
+
+/// 난이도를 재서 고른 판이 있는 스테이지 수
+const tableStages = 200;
+
+int _baseStage(int stage) =>
+    stage <= tableStages ? stage : tableStages - 99 + (stage - tableStages - 1) % 100;
+
+/// 스테이지별 꽃 종류 수
+int colorsFor(int stage) => planFor(stage).colors;
+
+/// 스테이지의 판을 만드는 씨앗: 난이도를 재서 고른 값 (stage_seeds.dart), 없으면 번호에서 만든다
+int seedFor(int stage) {
+  final s = _baseStage(stage);
+  return s <= stageSeeds.length ? stageSeeds[s - 1] : s * 104729 + 7;
 }
 
 class SortLevel {
@@ -46,9 +101,13 @@ class SortLevel {
 }
 
 /// 스테이지 번호 → 판 (같은 번호면 언제나 같은 판)
-SortLevel generateSort(int stage) {
-  final n = colorsFor(stage);
-  final rng = SeededRandom(stage * 104729 + 7);
+SortLevel generateSort(int stage) =>
+    buildSort(stage, colorsFor(stage), seedFor(stage));
+
+/// 씨앗 [seed] 로 [colors] 종류의 판을 만든다. 그림(종류 번호)은 스테이지 번호로 섞는다
+SortLevel buildSort(int stage, int colors, int seed) {
+  final n = colors;
+  final rng = SeededRandom(seed);
   late List<List<int>> pots;
   for (var attempt = 0; attempt < 200; attempt++) {
     final all = rng.shuffle([
@@ -65,7 +124,8 @@ SortLevel generateSort(int stage) {
     if (solveSort(pots) != null) break;
   }
   // 판마다 등장하는 꽃 그림을 다르게
-  final map = rng.shuffle([for (var i = 0; i < maxKinds; i++) i]);
+  final map = SeededRandom(stage * 7919 + 3)
+      .shuffle([for (var i = 0; i < maxKinds; i++) i]);
   return SortLevel(stage, [
     for (final p in pots) [for (final c in p) map[c]],
   ]);
@@ -73,14 +133,29 @@ SortLevel generateSort(int stage) {
 
 /// 풀리면 찾은 해법의 옮김 수 (가장 짧다는 보장은 없다), 못 풀면 null.
 /// 같은 배치(화분 순서 무시)는 한 번만 본다. [limit] 개 배치를 넘게 보면 못 푼 것으로 친다
-int? solveSort(List<List<int>> start, {int cap = potCap, int limit = 150000}) {
+int? solveSort(List<List<int>> start, {int cap = potCap, int limit = 150000}) =>
+    _solve(start, cap, limit).moves;
+
+/// 지금 배치에서 끝까지 풀 수 있나. [limit] 개 배치를 넘게 봐도 답이 안 나오면 null (모름)
+bool? solvable(List<List<int>> pots, {int cap = potCap, int limit = 30000}) {
+  final r = _solve(pots, cap, limit);
+  if (r.moves != null) return true;
+  return r.gaveUp ? null : false;
+}
+
+({int? moves, bool gaveUp}) _solve(List<List<int>> start, int cap, int limit) {
   final seen = <String>{};
+  var gaveUp = false;
   bool full(List<int> p) => p.length == cap && p.every((c) => c == p.first);
   String key(List<List<int>> ps) =>
       (ps.map((p) => p.join(',')).toList()..sort()).join('|');
   int? rec(List<List<int>> ps, int depth) {
     if (ps.every((p) => p.isEmpty || full(p))) return depth;
-    if (seen.length > limit || !seen.add(key(ps))) return null;
+    if (seen.length > limit) {
+      gaveUp = true;
+      return null;
+    }
+    if (!seen.add(key(ps))) return null;
     final moves = <(int, int, bool)>[];
     for (var i = 0; i < ps.length; i++) {
       final a = ps[i];
@@ -113,7 +188,8 @@ int? solveSort(List<List<int>> start, {int cap = potCap, int limit = 150000}) {
     return null;
   }
 
-  return rec(start, 0);
+  final moves = rec(start, 0);
+  return (moves: moves, gaveUp: gaveUp);
 }
 
 class SortGame {
@@ -181,6 +257,37 @@ class SortGame {
     from.removeRange(from.length - m, from.length);
     moves++;
     return m;
+  }
+
+  /// 그릇마다 종류 (아래 → 위) — 풀이 검사에 넘긴다
+  List<List<int>> get kinds => [
+    for (final p in pots) [for (final f in p) kind[f]],
+  ];
+
+  /// 옮길 곳은 있지만 아무리 옮겨도 풀 수 없나 (모르면 false)
+  bool get deadEnd => !won && hasMoves && solvable(kinds) == false;
+
+  /// 지금 두면 좋은 수 (그릇 a → b): 뜻 있는 수 가운데, 둔 뒤에 가장 적은 수로 풀리는 것. 없으면 null
+  (int, int)? get hint {
+    (int, int)? best;
+    var bestN = 1 << 30;
+    final now = kinds;
+    for (var a = 0; a < pots.length; a++) {
+      for (var b = 0; b < pots.length; b++) {
+        if (!canMove(a, b)) continue;
+        if (pots[b].isEmpty && run(a) == pots[a].length) continue;
+        final m = run(a) < potCap - pots[b].length ? run(a) : potCap - pots[b].length;
+        final next = [for (final p in now) List.of(p)];
+        next[b].addAll(next[a].sublist(next[a].length - m));
+        next[a].removeRange(next[a].length - m, next[a].length);
+        final n = solveSort(next, limit: 20000);
+        if (n != null && n < bestN) {
+          bestN = n;
+          best = (a, b);
+        }
+      }
+    }
+    return best;
   }
 
   int get done => [for (var i = 0; i < pots.length; i++) if (full(i)) i].length;

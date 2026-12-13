@@ -74,37 +74,28 @@ class LivesBadge extends StatelessWidget {
     child: EverySecond(
       builder: (context) {
         final left = lives.untilNext(now());
-        return Container(
-          padding: EdgeInsets.fromLTRB(
-            size * 0.3,
-            size * 0.2,
-            size * 0.6,
-            size * 0.2,
+        return CurrencyPill(
+          size: size,
+          onPlus: onTap,
+          icon: SizedBox(
+            width: size * 1.9,
+            height: size * 1.9,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                HeartIcon(size: size * 1.9),
+                Text(
+                  '${lives.count}',
+                  key: const ValueKey('lives-count'),
+                  style: textStyle(size * .8, color: Colors.white, weight: FontWeight.w900),
+                ),
+              ],
+            ),
           ),
-          decoration: BoxDecoration(
-            color: C.panel,
-            borderRadius: BorderRadius.circular(size),
-            boxShadow: const [
-              BoxShadow(color: Color(0x14000000), offset: Offset(0, 6)),
-            ],
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              HeartIcon(size: size * 1.4),
-              SizedBox(width: size * 0.25),
-              Text(
-                '${lives.count}',
-                key: const ValueKey('lives-count'),
-                style: textStyle(size),
-              ),
-              SizedBox(width: size * 0.4),
-              Text(
-                left == null ? fullText : formatLeft(left),
-                key: const ValueKey('lives-timer'),
-                style: textStyle(size * 0.7, color: C.inkSoft),
-              ),
-            ],
+          child: Text(
+            left == null ? fullText : formatLeft(left),
+            key: const ValueKey('lives-timer'),
+            style: textStyle(size * 0.8, color: Colors.white, weight: FontWeight.w800),
           ),
         );
       },
@@ -150,36 +141,60 @@ class ItemButton extends StatelessWidget {
               Stack(
                 clipBehavior: Clip.none,
                 children: [
+                  // 입체 타일: 아래 짙은 턱 + 위 밝은 면
                   Container(
                     width: size,
                     height: size,
-                    decoration: const BoxDecoration(
-                      color: C.panel,
-                      shape: BoxShape.circle,
-                      boxShadow: [
-                        BoxShadow(color: Color(0x1F000000), offset: Offset(0, 8)),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF1E6FC4),
+                      borderRadius: BorderRadius.circular(size * .28),
+                      boxShadow: const [
+                        BoxShadow(color: Color(0x40000000), offset: Offset(0, 8), blurRadius: 12),
                       ],
                     ),
-                    child: Icon(icon, size: size * 0.5, color: C.accentDark),
+                    alignment: Alignment.topCenter,
+                    child: Container(
+                      width: size,
+                      height: size - 12,
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [Color(0xFF6CC6FF), Color(0xFF3A97F0)],
+                        ),
+                        borderRadius: BorderRadius.circular(size * .28),
+                        border: Border.all(color: const Color(0x66FFFFFF), width: 4),
+                      ),
+                      child: Icon(
+                        icon,
+                        size: size * 0.56,
+                        color: Colors.white,
+                        shadows: const [Shadow(color: Color(0x55000000), offset: Offset(0, 4))],
+                      ),
+                    ),
                   ),
                   Positioned(
-                    right: -6,
-                    top: -6,
+                    right: -14,
+                    bottom: -4,
                     child: Container(
-                      constraints: BoxConstraints(minWidth: size * 0.38),
-                      height: size * 0.38,
+                      constraints: BoxConstraints(minWidth: size * 0.4),
+                      height: size * 0.4,
                       padding: const EdgeInsets.symmetric(horizontal: 10),
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
-                        color: count > 0 ? C.accent : C.gold,
+                        color: count > 0 ? Colors.white : C.accent,
                         borderRadius: BorderRadius.circular(size),
+                        border: Border.all(
+                          color: count > 0 ? const Color(0xFF1E6FC4) : Colors.white,
+                          width: 4,
+                        ),
                       ),
                       child: count > 0
                           ? Text(
                               '$count',
-                              style: textStyle(size * 0.22, color: Colors.white),
+                              style: textStyle(size * 0.22, color: const Color(0xFF1B4F8F), weight: FontWeight.w900),
                             )
-                          : Icon(Icons.add_rounded, size: size * 0.28, color: C.ink),
+                          : Icon(Icons.add_rounded, size: size * 0.3, color: Colors.white),
                     ),
                   ),
                 ],

@@ -1,4 +1,6 @@
 // 수족관 테마 (기본 테마): 뚜껑 달린 원통 수족관 + 물고기 7종. 글자는 밝게.
+// 평소에는 뚜껑이 열려 있고 (tank_top_open: 뚜껑을 테두리째 떼고 금색 띠 뒤쪽을 그려 넣은 입구),
+// 다 차면 뚜껑(tank_lid: 파란 테두리 + 유리 + 손잡이)이 내려와 닫힌다.
 // 그림 파일(assets/themes/aquarium/, 2026-12-12 손그림)을 쓰고, 못 읽었을 때만 코드로 그린 바닷속 그림을 쓴다.
 //  - 수족관은 세 조각: 위(뚜껑·수면) / 가운데(물 한 줄 — 칸 수만큼 늘린다) / 아래(수초·모래·받침).
 // 게임 오버: 물고기가 기운 없이 기울며 색을 잃고 가라앉은 뒤 불이 꺼진다.
@@ -26,6 +28,8 @@ class SeaTheme extends SortTheme {
   static final art = ThemeArt('assets/themes/aquarium', {
     'bg': 'background.jpg',
     'top': 'tank_top.png',
+    'topOpen': 'tank_top_open.png',
+    'lid': 'tank_lid.png',
     'mid': 'tank_mid.png',
     'bottom': 'tank_bottom.png',
     for (var i = 0; i < maxKinds; i++) 'fish$i': 'fish_$i.png',
@@ -38,14 +42,15 @@ class SeaTheme extends SortTheme {
   static const _imgW = 704.0;
   static const _glassL = 56.0, _glassW = 591.0; // 유리 몸통 = 화분 폭 pw
   static const _topH = 440.0; // 위 조각 높이
-  static const _lidBottom = 272.0; // 뚜껑 아래 끝 (위 조각 안)
   static const _botStart = 799.0, _botH = 609.0; // 아래 조각 (원본에서 잘라 낸 위치·높이)
   static const _floor = 1085.0; // 모래 윗면 = 물고기가 놓이는 바닥 (원본 기준)
 
-  /// 바닥에서 수족관 맨 위(뚜껑 위)까지, 화분 폭 배수.
-  /// 맨 위 칸 물고기를 들어 올려도 뚜껑에 닿지 않게: 들린 자리 (cap + .3)칸 + 물고기 반 높이 + 여유
-  static double get _tankTop =>
-      (potCap + .3) * .82 + .35 + _lidBottom / _glassW;
+  static const _surface = 330.0; // 수면 (위 조각 안)
+  static const _lidH = 243.0; // 뚜껑 조각 높이 (위 조각의 맨 위부터, 폭은 같다)
+
+  /// 바닥에서 수족관 맨 위까지, 화분 폭 배수: 맨 위 칸 바로 위가 수면.
+  /// 평소엔 뚜껑이 열려 있어 (뚜껑 없는 입구) 들어 올린 물고기가 입구로 나온다. 다 차면 뚜껑이 내려와 닫힌다
+  static double get _tankTop => potCap * .82 + .08 + _surface / _glassW;
 
   @override
   double get potHeadroom => art.ready ? _tankTop - potCap * .82 : 0;
@@ -146,9 +151,10 @@ class SeaTheme extends SortTheme {
     required bool selected,
     required bool done,
     double end = 0,
+    double doneT = 1,
   }) {
     if (art.ready) {
-      _paintTank(canvas, box, selected: selected, done: done, end: end);
+      _paintTank(canvas, box, selected: selected, done: done, end: end, doneT: doneT);
       return;
     }
     final c = box.base, pw = box.pw, sh = box.sh;
@@ -218,6 +224,7 @@ class SeaTheme extends SortTheme {
     required bool selected,
     required bool done,
     required double end,
+    required double doneT,
   }) {
     final c = box.base, pw = box.pw;
     final s = pw / _glassW;
@@ -239,7 +246,9 @@ class SeaTheme extends SortTheme {
           ..maskFilter = MaskFilter.blur(BlurStyle.normal, pw * .07),
       );
     }
-    final top = art['top'], mid = art['mid'], bottom = art['bottom'];
+    // 다 차서 뚜껑이 다 내려왔으면 닫힌 그림, 아니면 열린 그림 (+ 내려오는 뚜껑)
+    final closed = done && doneT >= 1;
+    final top = art[closed ? 'top' : 'topOpen'], mid = art['mid'], bottom = art['bottom'];
     // 가운데 물을 먼저 (위·아래 조각과 1px 겹쳐 이음매를 숨긴다)
     drawPart(
       canvas,
@@ -249,6 +258,16 @@ class SeaTheme extends SortTheme {
     );
     drawPart(canvas, top, Rect.fromLTWH(0, 0, _imgW, _topH), Rect.fromLTWH(left, topY, w, _topH * s));
     drawPart(canvas, bottom, Rect.fromLTWH(0, 0, _imgW, _botH), Rect.fromLTWH(left, botY, w, _botH * s));
+    if (done && !closed && doneT > 0) {
+      // 뚜껑이 위에서 내려와 통통 튀며 닫힌다
+      final drop = (1 - Curves.bounceOut.transform(doneT)) * pw * .9;
+      drawPart(
+        canvas,
+        art['lid'],
+        const Rect.fromLTWH(0, 0, _imgW, _lidH),
+        Rect.fromLTWH(left, topY - drop, w, _lidH * s),
+      );
+    }
     if (done && end == 0) {
       final star = Paint()..color = const Color(0xF0FFFFFF);
       for (final (dx, dy, k) in const [(-.62, .1, .1), (.6, .35, .08), (-.5, -.12, .06)]) {
