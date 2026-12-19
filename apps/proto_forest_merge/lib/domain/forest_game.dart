@@ -16,6 +16,9 @@ final class ItemPiece extends Piece {
 
   String get name => itemName(chain, level);
 
+  /// 3단계부터는 정령 (보드에 두면 에너지를 만들고, 주문·연구소로 보낼 수 있다).
+  bool get isSpirit => isSpiritLevel(level);
+
   @override
   bool operator ==(Object other) =>
       other is ItemPiece && other.chain == chain && other.level == level;
@@ -23,10 +26,35 @@ final class ItemPiece extends Piece {
   int get hashCode => Object.hash(chain, level);
 }
 
+/// 생성기. 레벨마다 정해진 범위에서 랜덤한 횟수만큼 쓸 수 있고, 다 쓰면
+/// [generatorCooldown] 동안 쉰다. 같은 종류·같은 레벨 둘을 합치면 레벨이 오른다.
 final class GeneratorPiece extends Piece {
-  const GeneratorPiece(this.chain);
+  GeneratorPiece(
+    this.chain, {
+    this.level = 1,
+    this.charges = 0,
+    this.cooldownUntil,
+  });
   final Chain chain;
+  final int level;
+
+  /// 지금 쓸 수 있는 횟수. 쿨타임 중에도 정령을 쓰면 1씩 생긴다.
+  int charges;
+
+  /// 쿨타임이 끝나는 때 (쉬고 있지 않으면 null).
+  DateTime? cooldownUntil;
+
   GeneratorSpec get spec => generators[chain]!;
+  GeneratorLevelSpec get levelSpec => generatorLevelSpec(level);
+  bool get coolingDown => cooldownUntil != null;
+
+  /// 쿨타임 남은 시간 (쉬고 있지 않으면 null).
+  Duration? cooldownLeft(DateTime now) {
+    final until = cooldownUntil;
+    if (until == null) return null;
+    final left = until.difference(now);
+    return left.isNegative ? Duration.zero : left;
+  }
 }
 
 /// 묶인 칸: 아이템이 하나 묶여 있다. 같은 아이템을 겹쳐 머지하면 풀리고
@@ -48,7 +76,7 @@ final class FairyPiece extends Piece {
 /// 과학자의 시약. 숲에 떨어질 때 보라 시약 두 병을 놓쳤다.
 /// - [ReagentKind.purple]: 처음부터 보드에 떨어져 있는 한 병.
 /// - [ReagentKind.rainbow]: 나머지 한 병. 꽃밭의 힘에 물들어 꽃 생성기에서 낮은 확률로 한 번 나온다.
-/// - [ReagentKind.black]: 두 병을 섞은 것. 나무집(나무 7단계)과 합성하면 연구소가 된다.
+/// - [ReagentKind.black]: 두 병을 섞은 것. 연구소에 부으면 꺼져 있던 융합 장치가 켜진다.
 enum ReagentKind {
   purple('보라색 시약'),
   rainbow('무지개색 시약'),
@@ -68,7 +96,8 @@ final class ReagentPiece extends Piece {
   int get hashCode => kind.hashCode;
 }
 
-/// 연구소: 흑색 시약 + 나무집. 탭하면 융합 메뉴가 열린다.
+/// 연구소 칸: 과학자와 함께 통째로 소환된 연구소. 처음부터 보드에 있고,
+/// 정령을 끌어다 놓으면 연구소로 보낸다. 레벨은 [ForestGame.labLevel].
 final class LabPiece extends Piece {
   const LabPiece();
 }
@@ -130,10 +159,33 @@ final class Merged extends DropResult {
   final bool unlocked;
 }
 
-/// 시약 섞기(보라 + 무지개 → 흑색), 연구소 짓기(흑색 + 나무집).
+/// 시약 섞기(보라 + 무지개 → 흑색).
 final class Combined extends DropResult {
   const Combined(this.result);
   final Piece result;
+}
+
+/// 흑색 시약을 연구소에 부어 융합 장치를 켰다.
+final class FusionPowered extends DropResult {
+  const FusionPowered();
+}
+
+/// 정령을 연구소로 보냈다.
+final class SentToLab extends DropResult {
+  const SentToLab(this.spirit, this.research, {this.newLabLevel});
+  final ItemPiece spirit;
+
+  /// 이번에 얻은 연구 데이터.
+  final int research;
+
+  /// 이번에 연구소 레벨이 올랐으면 새 레벨.
+  final int? newLabLevel;
+}
+
+/// 같은 생성기 둘을 합쳐 레벨을 올렸다.
+final class GeneratorMerged extends DropResult {
+  const GeneratorMerged(this.result);
+  final GeneratorPiece result;
 }
 
 final class Delivered extends DropResult {
@@ -170,10 +222,12 @@ class ForestGame {
   /// [intro]: 새 게임 첫 장면(과학자가 숲에 떨어지는 장면)을 넣는다.
   ForestGame({Random? random, DateTime? now, bool intro = false})
     : _random = random ?? Random(),
-      lastRegen = now ?? DateTime.now() {
+      lastRegen = now ?? DateTime.now(),
+      lastProduce = now ?? DateTime.now() {
     startLocked().forEach((p, e) => _cells[p] = LockedPiece(e.$1, e.$2));
     _cells[startFairy] = const FairyPiece();
-    _cells[startStump] = const GeneratorPiece(Chain.wood);
+    _cells[startLab] = const LabPiece();
+    _cells[startStump] = _newGenerator(Chain.wood);
     for (final p in startBranches) {
       _cells[p] = const ItemPiece(Chain.wood, 1);
     }
@@ -183,13 +237,26 @@ class ForestGame {
     if (intro) scene.addAll(introScene);
   }
 
-  ForestGame._empty(this._random, this.lastRegen);
+  ForestGame._empty(this._random, this.lastRegen, this.lastProduce);
 
   final Random _random;
   final Map<Pos, Piece> _cells = {};
 
+  /// 테스트에서 같은 Random으로 저장본을 되살릴 때 쓴다.
+  Random get debugRandom => _random;
+
   int energy = maxEnergy;
   DateTime lastRegen;
+
+  /// 정령 생산을 마지막으로 계산한 때와, 아직 1이 안 찬 전력 조각.
+  DateTime lastProduce;
+  double energyCarry = 0;
+
+  /// 누적 연구 데이터 (연구소 레벨, 모든 테마 공통).
+  int labResearch = 0;
+
+  /// 숲 분석도: 숲 정령을 연구소로 보내 쌓은 연구 데이터 (숲 변환율).
+  int forestAnalysis = 0;
   int leaves = 0;
   int stone = 0;
   int coins = 0;
@@ -242,11 +309,77 @@ class ForestGame {
   /// 꽃 생성기에서 무지개색 시약이 이미 나왔나 (한 번만 나온다).
   bool rainbowSpawned = false;
 
-  /// 연구소를 지었나.
-  bool labBuilt = false;
+  /// 연구소의 융합 장치가 켜졌나 (흑색 시약을 연구소에 부으면).
+  bool fusionOn = false;
 
-  /// 융합 메뉴(실험 플라스크)가 열렸나. 연구소를 지으면 열린다.
-  bool get fusionUnlocked => labBuilt;
+  /// 월드 지도에서 연구소가 숲 옆에 떨어지는 장면을 봤나.
+  bool labArrived = false;
+
+  /// 연구소 Lv6: 월드 지도에 다음 지역(용광로)으로 가는 길이 열린다.
+  bool get nextRegionOpen => labLevel >= labLevelThresholds.length;
+
+  /// 융합 메뉴(실험 플라스크)가 열렸나.
+  bool get fusionUnlocked => fusionOn;
+
+  // ── 연구소 ──────────────────────────────────────────────
+
+  /// 연구소 레벨 (1~[labLevelThresholds] 길이).
+  int get labLevel {
+    var level = 1;
+    for (var i = 1; i < labLevelThresholds.length; i++) {
+      if (labResearch >= labLevelThresholds[i]) level = i + 1;
+    }
+    return level;
+  }
+
+  /// 다음 레벨까지 필요한 누적 연구 데이터 (최고 레벨이면 null).
+  int? get nextLabThreshold => labLevel < labLevelThresholds.length
+      ? labLevelThresholds[labLevel]
+      : null;
+
+  /// 축전지(에너지) 최대치와 동시 주문 수, 생성기 레벨 상한.
+  int get energyCap => maxEnergyForLab(labLevel);
+  int get orderSlots => orderSlotsForLab(labLevel);
+  int get generatorCap => generatorCapForLab(labLevel);
+
+  /// 숲 변환율: 숲의 에너지를 전력으로 바꾸는 비율 (0.5~1.0).
+  double get conversionRate =>
+      conversionStart +
+      (1 - conversionStart) * min(1, forestAnalysis / conversionFullAt);
+
+  /// [p]의 정령과 균사로 이어진(상하좌우) 정령 수. 정령이 아니면 0.
+  int linkedSpirits(Pos p) {
+    final piece = _cells[p];
+    if (piece is! ItemPiece || !piece.isSpirit) return 0;
+    return _orthogonal(p).where((n) {
+      final q = _cells[n];
+      return q is ItemPiece && q.isSpirit;
+    }).length;
+  }
+
+  /// 보드 위 정령 하나가 [spiritTick]마다 만드는 숲의 에너지 (균사 보너스 포함, 변환 전).
+  double spiritOutputAt(Pos p) {
+    final piece = _cells[p];
+    if (piece is! ItemPiece || !piece.isSpirit) return 0;
+    return spiritProductionOf(piece.level) *
+        (1 + myceliumBonusPerNeighbor * linkedSpirits(p));
+  }
+
+  /// 정령들이 [spiritTick]마다 축전지에 채우는 전력 (변환율 적용).
+  double get powerPerTick {
+    var sum = 0.0;
+    for (final p in _cells.keys) {
+      sum += spiritOutputAt(p);
+    }
+    return sum * conversionRate;
+  }
+
+  static List<Pos> _orthogonal(Pos p) => [
+    (col: p.col, row: p.row - 1),
+    (col: p.col - 1, row: p.row),
+    (col: p.col + 1, row: p.row),
+    (col: p.col, row: p.row + 1),
+  ].where(inBoard).toList();
 
   /// 돌 생성기가 열리면 드워프가 용광로를 예고한다.
   bool get furnaceTeased => unlockedGenerators.contains(Chain.stone);
@@ -277,32 +410,109 @@ class ForestGame {
 
   // ── 에너지 ──────────────────────────────────────────────
 
-  /// 시간이 흐른 만큼 에너지를 채운다. 가득 차 있으면 타이머만 다시 맞춘다.
+  /// 시간이 흐른 만큼 에너지를 채우고(예비 발전기 + 정령 생산),
+  /// 쿨타임이 끝난 생성기의 횟수를 되돌린다.
   void tick(DateTime now) {
-    if (energy >= maxEnergy) {
+    _regen(now);
+    _produce(now);
+    for (final g in _cells.values.whereType<GeneratorPiece>()) {
+      _refreshGenerator(g, now);
+    }
+  }
+
+  /// 예비 발전기: [energyRegen]마다 1. 가득 차 있으면 타이머만 다시 맞춘다.
+  void _regen(DateTime now) {
+    if (energy >= energyCap) {
       lastRegen = now;
       return;
     }
     final gained =
         now.difference(lastRegen).inMicroseconds ~/ energyRegen.inMicroseconds;
     if (gained <= 0) return;
-    energy = min(maxEnergy, energy + gained);
-    lastRegen = energy >= maxEnergy ? now : lastRegen.add(energyRegen * gained);
+    energy = min(energyCap, energy + gained);
+    lastRegen = energy >= energyCap ? now : lastRegen.add(energyRegen * gained);
+  }
+
+  /// 보드 위 정령의 생산: 흐른 시간만큼 전력을 채운다. 축전지 최대치까지만.
+  void _produce(DateTime now) {
+    final elapsed = now.difference(lastProduce);
+    if (elapsed <= Duration.zero) return;
+    lastProduce = now;
+    if (energy >= energyCap) {
+      energyCarry = 0;
+      return;
+    }
+    energyCarry +=
+        powerPerTick * elapsed.inMicroseconds / spiritTick.inMicroseconds;
+    final whole = energyCarry.floor();
+    if (whole <= 0) return;
+    energyCarry -= whole;
+    energy = min(energyCap, energy + whole);
+    if (energy >= energyCap) energyCarry = 0;
   }
 
   /// 다음 에너지 1까지 남은 시간 (가득이면 null).
   Duration? untilNextEnergy(DateTime now) =>
-      energy >= maxEnergy ? null : energyRegen - now.difference(lastRegen);
+      energy >= energyCap ? null : energyRegen - now.difference(lastRegen);
 
   // ── 생성 ──────────────────────────────────────────────
 
-  SpawnResult tapGenerator(Pos pos) {
+  /// 새 생성기: 레벨 범위에서 횟수를 정한다.
+  GeneratorPiece _newGenerator(Chain chain, {int level = 1}) =>
+      GeneratorPiece(chain, level: level, charges: _rollCharges(level));
+
+  int _rollCharges(int level) {
+    final spec = generatorLevelSpec(level);
+    return spec.minCharges +
+        _random.nextInt(spec.maxCharges - spec.minCharges + 1);
+  }
+
+  /// 쿨타임이 끝났으면 범위 안에서 횟수를 새로 정한다.
+  void _refreshGenerator(GeneratorPiece g, DateTime now) {
+    final until = g.cooldownUntil;
+    if (until == null || now.isBefore(until)) return;
+    g.cooldownUntil = null;
+    g.charges += _rollCharges(g.level);
+  }
+
+  /// 정령을 쓰면(주문·연구소) 그 체인의 생성기 횟수가 1 회복된다.
+  /// 쿨타임 중인 생성기(먼저 끝나는 것)부터, 없으면 남은 횟수가 가장 적은 것.
+  GeneratorPiece? _recoverGenerator(Chain chain) {
+    final gens = _cells.values
+        .whereType<GeneratorPiece>()
+        .where((g) => g.chain == chain)
+        .toList();
+    if (gens.isEmpty) return null;
+    gens.sort((a, b) {
+      final ac = a.cooldownUntil, bc = b.cooldownUntil;
+      if (ac != null && bc != null) return ac.compareTo(bc);
+      if (ac != null) return -1;
+      if (bc != null) return 1;
+      return a.charges.compareTo(b.charges);
+    });
+    gens.first.charges += 1;
+    return gens.first;
+  }
+
+  SpawnResult tapGenerator(Pos pos, {DateTime? now}) {
     final g = _cells[pos];
     if (g is! GeneratorPiece) return const SpawnBlocked('생성기가 아니에요');
+    final at = now ?? DateTime.now();
+    _refreshGenerator(g, at);
     final target = _nearestEmpty(pos);
     if (target == null) return const SpawnBlocked('공간이 없어요');
+    if (g.charges <= 0) {
+      final left = g.cooldownLeft(at) ?? Duration.zero;
+      return SpawnBlocked(
+        '쉬는 중이에요 (${left.inMinutes}분 ${left.inSeconds % 60}초 남음)',
+      );
+    }
     if (energy < 1) return const SpawnBlocked('에너지가 없어요');
     energy -= 1;
+    g.charges -= 1;
+    if (g.charges == 0 && g.cooldownUntil == null) {
+      g.cooldownUntil = at.add(generatorCooldown);
+    }
     if (g.chain == Chain.flower &&
         !rainbowSpawned &&
         _random.nextDouble() < rainbowReagentChance) {
@@ -312,7 +522,7 @@ class ForestGame {
       scene.addAll(rainbowScene);
       return Spawned(target, reagent);
     }
-    final level = _random.nextDouble() < generatorLevel2Chance ? 2 : 1;
+    final level = _random.nextDouble() < g.levelSpec.level2Chance ? 2 : 1;
     final item = ItemPiece(g.chain, level);
     _cells[target] = item;
     return Spawned(target, item);
@@ -350,16 +560,40 @@ class ForestGame {
     final b = _cells[to];
 
     if (a is ItemPiece && b is FairyPiece) return _deliver(from, a);
+    if (a is ItemPiece && b is LabPiece) {
+      if (!a.isSpirit) {
+        return const Rejected('연구소에는 정령(3단계부터)만 보낼 수 있어요');
+      }
+      return _sendToLab(from, a);
+    }
+    if (canPowerFusion(a, b)) {
+      // 시약 칸이 비고, 연구소는 제자리에 남는다.
+      _cells.remove(a is ReagentPiece ? from : to);
+      fusionOn = true;
+      scene.addAll(fusionScene);
+      return const FusionPowered();
+    }
+    if (a is GeneratorPiece &&
+        b is GeneratorPiece &&
+        a.chain == b.chain &&
+        a.level == b.level) {
+      if (a.level >= generatorCap) {
+        return Rejected(
+          a.level >= maxGeneratorLevel
+              ? '최고 레벨 생성기예요'
+              : '연구소 레벨을 올리면 더 합칠 수 있어요',
+        );
+      }
+      final merged = _newGenerator(a.chain, level: a.level + 1);
+      _cells.remove(from);
+      _cells[to] = merged;
+      return GeneratorMerged(merged);
+    }
     final combined = _combine(a, b);
     if (combined != null) {
       _cells.remove(from);
       _cells[to] = combined;
-      if (combined is ReagentPiece) {
-        scene.addAll(blackReagentScene);
-      } else {
-        labBuilt = true;
-        scene.addAll(labScene);
-      }
+      scene.addAll(blackReagentScene);
       return Combined(combined);
     }
     if (b is LockedPiece) {
@@ -387,7 +621,16 @@ class ForestGame {
   }
 
   /// [a]를 [b]에 놓으면 시약 조합이 되는가 (드래그 중 칸 빛내기용).
-  static bool canCombine(Piece a, Piece? b) => _combine(a, b) != null;
+  bool canCombine(Piece a, Piece? b) =>
+      _combine(a, b) != null || canPowerFusion(a, b);
+
+  /// 흑색 시약과 연구소를 겹쳤는가 (어느 쪽을 끌어도 된다).
+  bool canPowerFusion(Piece a, Piece? b) => !fusionOn && _isBlackAndLab(a, b);
+
+  static bool _isBlackAndLab(Piece a, Piece? b) {
+    bool black(Piece? p) => p is ReagentPiece && p.kind == ReagentKind.black;
+    return (black(a) && b is LabPiece) || (a is LabPiece && black(b));
+  }
 
   /// 시약 조합. 순서는 상관없다. 조합이 아니면 null.
   static Piece? _combine(Piece a, Piece? b) {
@@ -399,12 +642,6 @@ class ForestGame {
       (p) => kind(p, ReagentKind.rainbow),
     )) {
       return const ReagentPiece(ReagentKind.black);
-    }
-    if (pair(
-      (p) => kind(p, ReagentKind.black),
-      (p) => p == const ItemPiece(Chain.wood, maxLevel),
-    )) {
-      return const LabPiece();
     }
     return null;
   }
@@ -443,6 +680,7 @@ class ForestGame {
         !goalDelivered.contains(part)) {
       goalDelivered.add(part);
       _cells.remove(from);
+      if (item.isSpirit) _recoverGenerator(item.chain);
       if (won) scene.addAll(finaleScene);
       return Delivered(item, toGoal: true);
     }
@@ -451,6 +689,7 @@ class ForestGame {
       if (slot == null) continue;
       order.delivered[slot]++;
       _cells.remove(from);
+      if (item.isSpirit) _recoverGenerator(item.chain);
       if (order.done) {
         final t = order.template;
         leaves += t.leaves;
@@ -470,25 +709,53 @@ class ForestGame {
     return const Rejected('요정이 지금은 필요 없대요');
   }
 
+  /// 정령을 연구소로 보낸다: 연구 데이터와 숲 분석도가 오르고, 정령은 숲으로 돌아가
+  /// 자기 체인의 생성기 횟수를 1 회복시킨다.
+  SentToLab _sendToLab(Pos from, ItemPiece spirit) {
+    final before = labLevel;
+    final research = spiritResearchOf(spirit.level);
+    labResearch += research;
+    forestAnalysis += research;
+    _cells.remove(from);
+    _recoverGenerator(spirit.chain);
+    final after = labLevel;
+    if (after > before) {
+      if (before == 1) scene.addAll(labLevelUpScene);
+      _refillOrders(); // Lv2: 동시 주문 2개
+    }
+    return SentToLab(
+      spirit,
+      research,
+      newLabLevel: after > before ? after : null,
+    );
+  }
+
   /// 비어 있으면 다음 주문을 받는다: 스토리 주문 1개 → 일상 주문 [dailiesBetweenStories]개 → 다음 스토리.
   /// 막을 닫는 해금 전에는 다음 막 스토리가 나오지 않아 일상 주문이 이어진다.
+  /// 연구소 Lv2부터는 [orderSlots]만큼 동시에 받는다. 스토리 주문은 한 번에 하나.
   void _refillOrders() {
-    if (orders.isNotEmpty) return;
-    final story = nextStory;
-    if (story != null && dailyLeft == 0 && story.act <= act) {
-      orders.add(ActiveOrder(story));
-      return;
+    while (orders.length < orderSlots) {
+      final story = nextStory;
+      final storyActive = orders.any((o) => o.template.isStory);
+      if (!storyActive && story != null && dailyLeft == 0 && story.act <= act) {
+        orders.add(ActiveOrder(story));
+        continue;
+      }
+      final daily = _pickDaily();
+      if (daily == null) return;
+      orders.add(ActiveOrder(daily));
+      if (dailyLeft > 0) dailyLeft--;
     }
-    final daily = _pickDaily();
-    if (daily == null) return;
-    orders.add(ActiveOrder(daily));
-    if (dailyLeft > 0) dailyLeft--;
   }
 
   OrderTemplate? _pickDaily({String? exclude}) {
+    final taken = {for (final o in orders) o.template.id};
     final pool = dailyOrders
         .where(
-          (t) => t.id != exclude && t.chains.every(unlockedGenerators.contains),
+          (t) =>
+              t.id != exclude &&
+              !taken.contains(t.id) &&
+              t.chains.every(unlockedGenerators.contains),
         )
         .toList();
     return pool.isEmpty ? null : pool[_random.nextInt(pool.length)];
@@ -519,7 +786,7 @@ class ForestGame {
     }
     if (leaves < spec.leafCost) return '나뭇잎이 ${spec.leafCost}개 필요해요';
     if (_logsOnBoard() < spec.logCost) {
-      return '보드에 통나무가 ${spec.logCost}개 필요해요';
+      return '보드에 ${itemName(Chain.wood, 3)}이 ${spec.logCost}마리 필요해요';
     }
     if (emptyCount + spec.logCost < 1) return '공간이 없어요';
     return null;
@@ -540,30 +807,46 @@ class ForestGame {
       }
     }
     final pos = _nearestEmpty(fairyPos)!;
-    _cells[pos] = GeneratorPiece(chain);
+    _cells[pos] = _newGenerator(chain);
     unlockedGenerators.add(chain);
     scene.addAll(unlockScenes[chain] ?? const []);
     // 손대지 않은 일상 주문이 걸려 있고 다음 막 스토리가 기다리면 바로 바꿔 준다.
-    final current = orders.firstOrNull;
-    if (current != null &&
-        !current.template.isStory &&
-        current.delivered.every((d) => d == 0) &&
-        dailyLeft == 0) {
-      orders.clear();
+    if (dailyLeft == 0 && !orders.any((o) => o.template.isStory)) {
+      final idle = orders
+          .where((o) => !o.template.isStory && o.delivered.every((d) => d == 0))
+          .toList();
+      if (idle.isNotEmpty) orders.remove(idle.last);
     }
     _refillOrders();
     return pos;
   }
 
+  /// 생성기를 하나 더 산다 (나뭇잎). 열린 체인만. 살 수 없으면 이유.
+  String? buyBlocker(Chain chain) {
+    if (!unlockedGenerators.contains(chain)) return '아직 깨어나지 않은 생성기예요';
+    final price = generatorPrice[chain]!;
+    if (leaves < price) return '나뭇잎이 $price개 필요해요';
+    if (emptyCount < 1) return '공간이 없어요';
+    return null;
+  }
+
+  /// 생성기를 사서 요정 가까운 빈칸에 놓는다. 놓인 칸 (못 사면 null).
+  Pos? buyGenerator(Chain chain) {
+    if (buyBlocker(chain) != null) return null;
+    leaves -= generatorPrice[chain]!;
+    final pos = _nearestEmpty(fairyPos)!;
+    _cells[pos] = _newGenerator(chain);
+    return pos;
+  }
+
   /// 일상 주문을 다른 일상 주문으로 바꾼다. 스토리 주문은 바꿀 수 없다.
-  void skipOrder() {
-    final current = orders.firstOrNull;
-    if (current == null || current.template.isStory) return;
+  void skipOrder([int index = 0]) {
+    if (index >= orders.length) return;
+    final current = orders[index];
+    if (current.template.isStory) return;
     final next = _pickDaily(exclude: current.template.id);
     if (next == null) return;
-    orders
-      ..clear()
-      ..add(ActiveOrder(next));
+    orders[index] = ActiveOrder(next);
   }
 
   /// 말풍선을 탭해 대사 하나를 넘긴다.
@@ -573,12 +856,16 @@ class ForestGame {
 
   // ── 저장 ──────────────────────────────────────────────
 
-  static const int schema = 6;
+  static const int schema = 7;
 
   Map<String, Object?> toJson() => {
     'schema': schema,
     'energy': energy,
     'lastRegen': lastRegen.toIso8601String(),
+    'lastProduce': lastProduce.toIso8601String(),
+    'energyCarry': energyCarry,
+    'labResearch': labResearch,
+    'forestAnalysis': forestAnalysis,
     'leaves': leaves,
     'stone': stone,
     'coins': coins,
@@ -586,7 +873,8 @@ class ForestGame {
     'storyDone': storyDone,
     'dailyLeft': dailyLeft,
     'rainbowSpawned': rainbowSpawned,
-    'labBuilt': labBuilt,
+    'fusionOn': fusionOn,
+    'labArrived': labArrived,
     'scene': [
       for (final l in scene) [l.speaker.name, l.text],
     ],
@@ -606,7 +894,13 @@ class ForestGame {
 
   static String _encode(Piece p) => switch (p) {
     ItemPiece(:final chain, :final level) => 'i:${chain.name}:$level',
-    GeneratorPiece(:final chain) => 'g:${chain.name}',
+    GeneratorPiece(
+      :final chain,
+      :final level,
+      :final charges,
+      :final cooldownUntil,
+    ) =>
+      'g:${chain.name}:$level:$charges:${cooldownUntil?.toIso8601String() ?? ''}',
     LockedPiece(:final chain, :final level) => 'l:${chain.name}:$level',
     FairyPiece() => 'f',
     ReagentPiece(:final kind) => 'r:${kind.name}',
@@ -617,7 +911,15 @@ class ForestGame {
     final parts = s.split(':');
     return switch (parts[0]) {
       'i' => ItemPiece(Chain.values.byName(parts[1]), int.parse(parts[2])),
-      'g' => GeneratorPiece(Chain.values.byName(parts[1])),
+      'g' => GeneratorPiece(
+        Chain.values.byName(parts[1]),
+        level: int.parse(parts[2]),
+        charges: int.parse(parts[3]),
+        // 시각에도 ':'가 들어 있어서 나머지를 다시 붙인다.
+        cooldownUntil: parts.length > 4 && parts.sublist(4).join(':').isNotEmpty
+            ? DateTime.parse(parts.sublist(4).join(':'))
+            : null,
+      ),
       'l' => LockedPiece(Chain.values.byName(parts[1]), int.parse(parts[2])),
       'f' => const FairyPiece(),
       'r' => ReagentPiece(ReagentKind.values.byName(parts[1])),
@@ -634,7 +936,11 @@ class ForestGame {
           ForestGame._empty(
               random ?? Random(),
               DateTime.parse(json['lastRegen']! as String),
+              DateTime.parse(json['lastProduce']! as String),
             )
+            ..energyCarry = (json['energyCarry']! as num).toDouble()
+            ..labResearch = json['labResearch']! as int
+            ..forestAnalysis = json['forestAnalysis']! as int
             ..energy = json['energy']! as int
             ..leaves = json['leaves']! as int
             ..stone = json['stone']! as int
@@ -643,7 +949,8 @@ class ForestGame {
             ..storyDone = json['storyDone']! as int
             ..dailyLeft = json['dailyLeft']! as int
             ..rainbowSpawned = json['rainbowSpawned']! as bool
-            ..labBuilt = json['labBuilt']! as bool;
+            ..fusionOn = json['fusionOn']! as bool
+            ..labArrived = json['labArrived']! as bool;
       for (final l in json['scene']! as List) {
         final [sp, text] = l as List;
         g.scene.add(Line(Speaker.values.byName(sp as String), text as String));
@@ -672,6 +979,7 @@ class ForestGame {
         g._cells[(col: col as int, row: row as int)] = _decode(code as String);
       }
       if (g._cells.values.whereType<FairyPiece>().length != 1) return null;
+      if (g._cells.values.whereType<LabPiece>().length != 1) return null;
       g._refillOrders();
       return g;
     } on Object {

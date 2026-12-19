@@ -21,6 +21,8 @@ class ForestMergeApp extends StatelessWidget {
       title: '숲 머지 (프로토타입)',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
+        fontFamily: 'NotoSansKR',
+        fontFamilyFallback: const ['NotoColorEmoji'],
         colorScheme: ColorScheme.fromSeed(
           seedColor: const Color(0xFF5B8C3A),
           brightness: Brightness.dark,

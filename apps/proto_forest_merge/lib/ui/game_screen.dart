@@ -9,6 +9,7 @@ import 'board_view.dart';
 import 'hud.dart';
 import 'nine_slice.dart';
 import 'piece_view.dart';
+import 'world_map.dart';
 
 class GameScreen extends StatefulWidget {
   const GameScreen({super.key, required this.repository, this.initial});
@@ -150,7 +151,12 @@ class _GameScreenState extends State<GameScreen> {
         await widget.repository.load() ??
         ForestGame(intro: true);
     g.tick(DateTime.now());
-    if (mounted) setState(() => _game = g);
+    if (mounted) {
+      setState(() {
+        _game = g;
+        _onMap = !g.labArrived;
+      });
+    }
   }
 
   @override
@@ -212,12 +218,13 @@ class _GameScreenState extends State<GameScreen> {
             '보라색 시약 · 나머지 한 병은 숲 어딘가에 (꽃밭을 깨우면 보일지도)',
           ReagentKind.purple => '보라색 시약 · 무지개색 시약과 겹쳐 섞어 보세요',
           ReagentKind.rainbow => '무지개색 시약 · 보라색 시약과 겹쳐 섞어 보세요',
-          ReagentKind.black => '흑색 시약 · 나무집(나무 7단계)에 부어 보세요',
+          ReagentKind.black when g.fusionOn => '흑색 시약 · 융합 장치는 이미 켜져 있어요',
+          ReagentKind.black => '흑색 시약 · 연구소 칸에 부어 보세요',
         });
       case LabPiece():
-        _openFusion();
+        _openLab();
       case GeneratorPiece():
-        switch (g.tapGenerator(p)) {
+        switch (g.tapGenerator(p, now: DateTime.now())) {
           case Spawned(:final pos, :final item):
             _pop(pos);
             if (item is ReagentPiece) _say('꽃밭에서 무지개색 시약이 나왔어요!');
@@ -235,12 +242,16 @@ class _GameScreenState extends State<GameScreen> {
               ? '묶인 칸: $name($level단계) · 옆 칸을 먼저 열어야 해요'
               : '묶인 칸: $name($level단계) · ${generators[chain]!.name}이(가) 필요해요',
         );
-      case ItemPiece(:final chain, :final level):
+      case ItemPiece(:final chain, :final level, :final isSpirit):
         setState(() => _selected = p);
         final next = level < maxLevel
             ? ' · 2개 합치면 ${itemName(chain, level + 1)}'
             : ' · 최고 단계';
-        _say('${itemName(chain, level)} ($level단계)$next');
+        final role = isSpirit
+            ? ' · ⚡${_num(spiritProductionOf(level) * (1 + myceliumBonusPerNeighbor * g.linkedSpirits(p)) * g.conversionRate)}/10분'
+                  ' · 연구소로 보내면 🔬${spiritResearchOf(level)}'
+            : '';
+        _say('${itemName(chain, level)} ($level단계)$next$role');
       case FairyPiece():
         _say(
           g.auraActive
@@ -348,7 +359,7 @@ class _GameScreenState extends State<GameScreen> {
           _say('칸이 열렸어요! (남은 묶인 칸 ${g.lockedCount})');
         }
         _changed();
-      case Combined(:final result):
+      case Combined():
         _fly(
           drag.piece,
           start,
@@ -357,8 +368,34 @@ class _GameScreenState extends State<GameScreen> {
           onLand: () => setState(() => _pop(to)),
         );
         _pose(FairyPose.sparkle);
+        _say('두 시약이 섞여 흑색 시약이 됐어요');
+        _changed();
+      case FusionPowered():
+        final lab = g.cells.entries.firstWhere((e) => e.value is LabPiece).key;
+        _fly(drag.piece, start, _cellCenter(lab), endScale: 0.3);
+        _pop(lab);
+        _pose(FairyPose.sparkle);
+        _say('🧪 융합 장치가 켜졌어요! 융합 메뉴가 열렸어요');
+        _changed();
+      case SentToLab(:final spirit, :final research, :final newLabLevel):
+        _fly(drag.piece, start, _cellCenter(to!), endScale: 0.2);
+        _pop(to);
         _say(
-          result is LabPiece ? '🧪 연구소 완성! 융합 메뉴가 열렸어요' : '두 시약이 섞여 흑색 시약이 됐어요',
+          newLabLevel != null
+              ? '🔬 연구소 Lv$newLabLevel! ${labRewards[newLabLevel - 1]}'
+              : '${spirit.name}이(가) 연구소를 돕고 숲으로 돌아갔어요 · 연구 데이터 +$research',
+        );
+        _changed();
+      case GeneratorMerged(:final result):
+        _fly(
+          drag.piece,
+          start,
+          _cellCenter(to!),
+          hide: to,
+          onLand: () => setState(() => _pop(to)),
+        );
+        _say(
+          '${result.spec.name}이(가) Lv${result.level}이 됐어요 · 횟수 ${result.charges}',
         );
         _changed();
       case Delivered(:final item, :final completed, :final toGoal):
@@ -428,11 +465,187 @@ class _GameScreenState extends State<GameScreen> {
     _changed();
   }
 
+  /// 월드 지도 화면에 있는가. 새 게임은 지도에서 시작한다 (연구소 등장 장면).
+  bool _onMap = false;
+
+  Widget _mapScreen(ForestGame g) => Scaffold(
+    backgroundColor: _Ui.night,
+    body: SafeArea(
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 520),
+          child: Stack(
+            children: [
+              Positioned.fill(
+                child: WorldMapView(
+                  game: g,
+                  onEnterForest: () => setState(() => _onMap = false),
+                  onOpenLab: _openLab,
+                  onArrived: () {
+                    g.labArrived = true;
+                    _onMap = false;
+                    _changed();
+                  },
+                  onSay: _say,
+                ),
+              ),
+              if (_toast != null)
+                Positioned(
+                  left: 16,
+                  right: 16,
+                  bottom: 76,
+                  child: IgnorePointer(
+                    child: Center(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 8,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.78),
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Text(
+                          _toast!,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 14,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+
+  static String _num(double v) =>
+      v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(1);
+
+  /// 연구소 정보: 레벨, 연구 데이터, 숲 변환율, 다음 보상, 융합 장치.
+  void _openLab() {
+    final g = _game!;
+    final next = g.nextLabThreshold;
+    showDialog<void>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text('🔬 연구소 Lv${g.labLevel}'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              next == null
+                  ? '연구 데이터 ${g.labResearch} (최고 레벨)'
+                  : '연구 데이터 ${g.labResearch} / $next',
+            ),
+            if (next != null) ...[
+              const SizedBox(height: 6),
+              LinearProgressIndicator(
+                value:
+                    (g.labResearch - labLevelThresholds[g.labLevel - 1]) /
+                    (next - labLevelThresholds[g.labLevel - 1]),
+              ),
+              const SizedBox(height: 6),
+              Text('다음 보상: ${labRewards[g.labLevel]}'),
+            ],
+            const SizedBox(height: 10),
+            Text(
+              '숲 변환율 ${(g.conversionRate * 100).round()}% · '
+              '정령 생산 ⚡${_num(g.powerPerTick)}/10분',
+            ),
+            Text('전력 최대 ${g.energyCap} · 동시 주문 ${g.orderSlots}개'),
+            const SizedBox(height: 10),
+            const Text(
+              '정령(3단계부터)을 연구소 칸에 끌어다 놓으면 연구소로 보내요. '
+              '연구 데이터와 숲 분석도가 오르고, 그 정령 체인의 생성기 횟수가 1 회복돼요.',
+              style: TextStyle(fontSize: 12),
+            ),
+            const SizedBox(height: 8),
+            Text(g.fusionOn ? '융합 장치: 켜짐' : '융합 장치: 꺼짐 (흑색 시약을 연구소에 부으면 켜져요)'),
+          ],
+        ),
+        actions: [
+          if (g.fusionOn)
+            TextButton(
+              onPressed: () {
+                Navigator.pop(c);
+                _openFusion();
+              },
+              child: const Text('융합 실험'),
+            ),
+          FilledButton(
+            onPressed: () => Navigator.pop(c),
+            child: const Text('닫기'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 생성기 사기: 열린 체인의 생성기를 나뭇잎으로 하나 더 산다.
+  void _openShop() {
+    final g = _game!;
+    showDialog<void>(
+      context: context,
+      builder: (c) => StatefulBuilder(
+        builder: (c, setLocal) => AlertDialog(
+          title: const Text('생성기 사기'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('가진 나뭇잎 🍃${g.leaves}'),
+              const SizedBox(height: 4),
+              const Text(
+                '같은 종류·같은 레벨 생성기 둘을 겹치면 레벨이 올라요 (최대 Lv5).',
+                style: TextStyle(fontSize: 12),
+              ),
+              const SizedBox(height: 8),
+              for (final chain in Chain.values)
+                ListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  leading: generatorImage(chain, 32),
+                  title: Text(generators[chain]!.name),
+                  subtitle: Text(
+                    g.buyBlocker(chain) ?? '🍃${generatorPrice[chain]}',
+                  ),
+                  trailing: FilledButton.tonal(
+                    onPressed: g.buyBlocker(chain) != null
+                        ? null
+                        : () {
+                            final pos = g.buyGenerator(chain);
+                            if (pos != null) _pop(pos);
+                            setLocal(() {});
+                            _changed();
+                          },
+                    child: const Text('사기'),
+                  ),
+                ),
+            ],
+          ),
+          actions: [
+            FilledButton(
+              onPressed: () => Navigator.pop(c),
+              child: const Text('닫기'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   /// 융합 메뉴. 잠겨 있으면 언제 열리는지만 알려준다.
   void _openFusion() {
     final g = _game!;
     if (!g.fusionUnlocked) {
-      _say('연구소를 지으면 열려요 (흑색 시약 + 나무집)');
+      _say('흑색 시약을 연구소 칸에 부으면 융합 장치가 켜져요');
       return;
     }
     showDialog<void>(
@@ -536,6 +749,7 @@ class _GameScreenState extends State<GameScreen> {
     setState(() {
       _game = ForestGame(intro: true);
       _selected = null;
+      _onMap = true;
     });
   }
 
@@ -552,14 +766,18 @@ class _GameScreenState extends State<GameScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text(
-              '• 생성기를 탭하면 에너지 1로 아이템이 나와요\n'
-              '• 같은 아이템 2개를 겹치면 다음 단계\n'
+              '• 생성기를 탭하면 에너지 1로 재료(1~2단계)가 나와요. 레벨마다 정해진 횟수를 쓰면 30분 쉬어요\n'
+              '• 같은 아이템 2개를 겹치면 다음 단계. 2단계 둘을 합치면 정령(3단계)이 깨어나요\n'
+              '• 정령은 보드에 두면 10분마다 에너지를 만들어요. 상하좌우로 붙은 정령마다 +20%(균사)\n'
+              '• 정령을 주문에 내거나 연구소 칸에 보내면 보드를 떠나고, 그 체인의 생성기 횟수가 1 회복돼요\n'
+              '• 연구소에 보내면 연구 데이터가 쌓여 연구소 레벨이 올라요 (Lv2 동시 주문 2개, Lv3 전력 최대 120)\n'
+              '• 생성기는 나뭇잎으로 더 사고, 같은 레벨끼리 합쳐 레벨을 올려요\n'
               '• 요정은 어디로든 끌어서 옮길 수 있어요\n'
               '• 동굴 앞 요정이 부탁을 하나씩 해요 (📜 이야기 부탁 → 일상 부탁 2개 → 다음 이야기). 아이템은 보드 위 요정에게 끌어다 놓아요\n'
               '• 묶인 칸은 끊어진 연결이에요. 같은 아이템을 겹쳐 머지하면 풀리고 이음돌까지 빛줄기가 이어져요\n'
               '• 막의 이야기 부탁 3개를 마치면 생성기를 깨울 수 있어요 (1막 끝 꽃밭, 2막 끝 이끼 낀 바위)\n'
               '• 요정 곁 8칸은 꽃 핀 흙이에요. 거기서 합치면 10% 확률로 한 단계 더\n'
-              '• 잃어버린 시약 두 병(보라·무지개)을 섞고, 그 흑색 시약을 나무집에 부으면 연구소가 돼요. 연구소에서 융합 메뉴가 열려요\n'
+              '• 잃어버린 시약 두 병(보라·무지개)을 섞고, 그 흑색 시약을 연구소 칸에 부으면 융합 장치가 켜져요\n'
               '• 3막 끝에 첫 융합(축복받은 광석) 레시피가 공개돼요',
             ),
             const SizedBox(height: 12),
@@ -635,6 +853,7 @@ class _GameScreenState extends State<GameScreen> {
         ? hover
         : g.fairyPos;
 
+    if (_onMap) return _mapScreen(g);
     return Scaffold(
       backgroundColor: _Ui.night,
       body: Stack(
@@ -726,6 +945,13 @@ class _GameScreenState extends State<GameScreen> {
 
   bool _dropWorks(ForestGame g, _Drag drag, Pos to) {
     final a = drag.piece, b = g.at(to);
+    if (a is ItemPiece && b is LabPiece) return a.isSpirit;
+    if (a is GeneratorPiece && b is GeneratorPiece) {
+      return !identical(a, b) &&
+          a.chain == b.chain &&
+          a.level == b.level &&
+          a.level < g.generatorCap;
+    }
     if (a is ItemPiece && b is FairyPiece) {
       final part = (a.chain, a.level);
       if (goalParts.contains(part) && !g.goalDelivered.contains(part)) {
@@ -733,7 +959,7 @@ class _GameScreenState extends State<GameScreen> {
       }
       return g.orders.any((o) => o.slotFor(a) != null);
     }
-    if (ForestGame.canCombine(a, b)) return true;
+    if (g.canCombine(a, b)) return true;
     if (a is ItemPiece && b is LockedPiece) {
       return a == b.item && g.isReachable(to) && a.level < maxLevel;
     }
@@ -771,7 +997,7 @@ class _GameScreenState extends State<GameScreen> {
           padding: const EdgeInsets.fromLTRB(4, 4, 4, 0),
           child: Hud(
             energy: g.energy,
-            maxEnergy: maxEnergy,
+            maxEnergy: g.energyCap,
             nextEnergy: next == null ? null : fmt(next),
             leaves: g.leaves,
             coins: g.coins,
@@ -783,7 +1009,28 @@ class _GameScreenState extends State<GameScreen> {
           padding: const EdgeInsets.fromLTRB(12, 2, 12, 4),
           child: Row(
             children: [
+              GestureDetector(
+                onTap: () => setState(() => _onMap = true),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: _Ui.panel,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: _Ui.gold),
+                  ),
+                  child: const Text(
+                    '지도',
+                    style: TextStyle(color: Color(0xFFFFE9B0), fontSize: 12),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 6),
               Flexible(child: _progressChip(g)),
+              const SizedBox(width: 6),
+              Flexible(child: _labChip(g)),
               if (g.furnaceTeased || g.stone > 0) ...[
                 const SizedBox(width: 6),
                 Text(
@@ -1044,6 +1291,46 @@ class _GameScreenState extends State<GameScreen> {
               ],
             ),
           ),
+          // 연구소 Lv2부터 받는 두 번째 주문 (한 줄로).
+          for (final (i, o) in g.orders.indexed.skip(1))
+            Row(
+              children: [
+                Expanded(
+                  child: Text.rich(
+                    TextSpan(
+                      style: small.copyWith(fontWeight: FontWeight.w600),
+                      children: [
+                        TextSpan(text: '＋ ${o.template.title}: '),
+                        for (var k = 0; k < o.template.needs.length; k++) ...[
+                          itemSpan(
+                            o.template.needs[k].chain,
+                            o.template.needs[k].level,
+                            w * 0.05,
+                          ),
+                          TextSpan(
+                            text:
+                                '${o.delivered[k]}/${o.template.needs[k].count} ',
+                          ),
+                        ],
+                        ..._rewardSpans(o.template, w * 0.03),
+                      ],
+                    ),
+                  ),
+                ),
+                if (!o.template.isStory)
+                  InkWell(
+                    onTap: () {
+                      g.skipOrder(i);
+                      _changed();
+                    },
+                    child: Icon(
+                      Icons.refresh,
+                      size: w * 0.04,
+                      color: const Color(0xFF8D6A3F),
+                    ),
+                  ),
+              ],
+            ),
         ],
       );
     }
@@ -1122,6 +1409,26 @@ class _GameScreenState extends State<GameScreen> {
   static int _storyNo(OrderTemplate t) =>
       storyOrders.indexOf(t) - (t.act - 1) * storiesPerAct + 1;
 
+  /// 연구소 칩: 레벨, 연구 데이터, 정령 생산. 탭하면 연구소 정보.
+  Widget _labChip(ForestGame g) => GestureDetector(
+    onTap: _openLab,
+    child: Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: _Ui.panel,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFB58CE0)),
+      ),
+      child: Text(
+        '🔬Lv${g.labLevel} ${g.labResearch}${g.nextLabThreshold == null ? '' : '/${g.nextLabThreshold}'}'
+        ' · ⚡+${_num(g.powerPerTick)}/10분',
+        style: const TextStyle(color: Color(0xFFFFE9B0), fontSize: 12),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+    ),
+  );
+
   /// 상단 진행 칩: 3막을 마치기 전엔 막 진행도, 그 뒤엔 첫 융합 재료.
   Widget _progressChip(ForestGame g) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
@@ -1165,7 +1472,7 @@ class _GameScreenState extends State<GameScreen> {
             resSpan(Res.leaf, spec.leafCost, 13),
             if (spec.logCost > 0) const TextSpan(text: '+ '),
             if (spec.logCost > 0) itemSpan(Chain.wood, 3, 14),
-            if (spec.logCost > 0) TextSpan(text: '통나무${spec.logCost}'),
+            if (spec.logCost > 0) TextSpan(text: '정령${spec.logCost}'),
           ],
         ),
       );
@@ -1241,6 +1548,14 @@ class _GameScreenState extends State<GameScreen> {
           ),
           const SizedBox(width: 8),
           _fusionButton(g),
+          const SizedBox(width: 6),
+          FilledButton.tonal(
+            style: FilledButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            ),
+            onPressed: _openShop,
+            child: const Text('생성기', style: TextStyle(fontSize: 12)),
+          ),
           const Spacer(),
           if (g.act == 1 && g.actComplete) unlockButton(Chain.flower),
           if (g.act == 2 && g.actComplete) unlockButton(Chain.stone),
