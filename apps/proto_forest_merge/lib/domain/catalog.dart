@@ -14,11 +14,17 @@ enum Chain { wood, flower, stone }
 /// 체인 단계 수 (기획 [결정 필요] 4번 — 초안 7단계).
 const int maxLevel = 7;
 
+/// 1~2단계는 재료, 3~7단계는 정령 (두 역할 유닛 기획). 정령 이름은 임시.
 const Map<Chain, List<String>> itemNames = {
-  Chain.wood: ['나뭇가지', '장작', '통나무', '목재 더미', '나무 상자', '작은 오두막', '나무집'],
-  Chain.flower: ['씨앗', '새싹', '꽃봉오리', '들꽃', '꽃다발', '꽃바구니', '요정의 화관'],
-  Chain.stone: ['자갈', '돌멩이', '돌덩이', '바위 조각', '원석', '빛나는 원석', '순수한 원석'],
+  Chain.wood: ['나뭇가지', '장작', '꼬마 나무 정령', '나무 정령', '가지손 정령', '고목 정령', '숲지기 정령'],
+  Chain.flower: ['씨앗', '새싹', '봉오리 정령', '꽃 정령', '꽃잎 정령', '꽃바람 정령', '화관 정령'],
+  Chain.stone: ['자갈', '돌멩이', '조약돌 정령', '돌 정령', '바위 정령', '원석 정령', '산맥 정령'],
 };
+
+/// 정령이 깨어나는 첫 단계. 이보다 낮은 단계는 재료다.
+const int spiritMinLevel = 3;
+
+bool isSpiritLevel(int level) => level >= spiritMinLevel;
 
 /// 임시 그림 (이모지). 실제 아트가 오면 `ui/piece_view.dart`에서 바꾼다.
 const Map<Chain, List<String>> itemEmoji = {
@@ -47,7 +53,7 @@ class GeneratorSpec {
   /// 해금 비용: 나뭇잎.
   final int leafCost;
 
-  /// 해금 비용: 보드 위 통나무(나무 3단계) 개수. 해금할 때 보드에서 사라진다.
+  /// 해금 비용: 보드 위 꼬마 나무 정령(나무 3단계) 개수. 해금할 때 보드에서 사라진다.
   final int logCost;
 
   bool get startsUnlocked => leafCost == 0 && logCost == 0;
@@ -70,8 +76,85 @@ const Map<Chain, GeneratorSpec> generators = {
   ),
 };
 
-/// 생성기 탭 한 번에 2단계("가끔 장작/새싹")가 나올 확률.
-const double generatorLevel2Chance = 0.15;
+// ── 생성기 레벨·횟수·쿨타임 (기획 12-19 확정) ─────────────────
+
+/// 생성기 레벨 상한.
+const int maxGeneratorLevel = 5;
+
+/// 레벨별 쿨타임 전 횟수 범위 (양 끝 포함)와 2단계가 나올 확률.
+class GeneratorLevelSpec {
+  const GeneratorLevelSpec(this.minCharges, this.maxCharges, this.level2Chance);
+  final int minCharges;
+  final int maxCharges;
+  final double level2Chance;
+}
+
+const List<GeneratorLevelSpec> generatorLevels = [
+  GeneratorLevelSpec(6, 10, 0.15), // Lv1
+  GeneratorLevelSpec(6, 13, 0.20), // Lv2
+  GeneratorLevelSpec(7, 16, 0.30), // Lv3
+  GeneratorLevelSpec(8, 20, 0.40), // Lv4
+  GeneratorLevelSpec(10, 25, 0.55), // Lv5
+];
+
+GeneratorLevelSpec generatorLevelSpec(int level) => generatorLevels[level - 1];
+
+/// 횟수를 다 쓰면 들어가는 쿨타임.
+const Duration generatorCooldown = Duration(minutes: 30);
+
+/// 생성기 하나 더 사는 값 (나뭇잎). 기획 "정해야 할 것 4"가 정해지기 전 임시값.
+const Map<Chain, int> generatorPrice = {
+  Chain.wood: 15,
+  Chain.flower: 25,
+  Chain.stone: 40,
+};
+
+/// 연구소 레벨로 생성기 레벨 상한을 둘지 (기획 "정해야 할 것 4"). 정해지기 전까지 끈다.
+/// 켜면 연구소 Lv4 전에는 Lv1, Lv4부터 Lv2까지만 합칠 수 있다 (보상표 그대로).
+const bool generatorCapByLab = false;
+
+// ── 정령 (두 역할 유닛) ─────────────────────────────────
+
+/// 정령이 [spiritTick]마다 만드는 숲의 에너지 (3~7단계).
+const List<double> spiritProduction = [1, 1.8, 3.2, 5.6, 10];
+const Duration spiritTick = Duration(minutes: 10);
+
+/// 정령을 연구소로 보낼 때 얻는 연구 데이터 (3~7단계).
+const List<int> spiritResearch = [2, 5, 12, 30, 75];
+
+double spiritProductionOf(int level) =>
+    spiritProduction[level - spiritMinLevel];
+int spiritResearchOf(int level) => spiritResearch[level - spiritMinLevel];
+
+/// 균사: 상하좌우로 붙은 정령 하나마다 생산 +20%, 최대 4마리(+80%).
+const double myceliumBonusPerNeighbor = 0.20;
+
+/// 지역 변환율: 숲의 에너지를 전력으로 바꾸는 비율. 새 지역은 50%에서 시작해
+/// 그 지역에서 보낸 연구 데이터(분석도)가 [conversionFullAt]에 이르면 100%가 된다.
+/// 단계와 수치는 시뮬레이터로 정할 임시값.
+const double conversionStart = 0.5;
+const int conversionFullAt = 500;
+
+// ── 연구소 레벨 (모든 테마 공통) ───────────────────────────
+
+/// 레벨별 누적 연구 데이터. index 0이 Lv1.
+const List<int> labLevelThresholds = [0, 30, 100, 250, 500, 900];
+
+/// 레벨별 보상 설명 (보상표, 추정치).
+const List<String> labRewards = [
+  '시작 · 정령을 보낼 수 있어요',
+  '동시 주문 2개',
+  '전력 최대 120',
+  '생성기 레벨 상한 Lv2',
+  '연구소 보관함 2칸 (준비 중)',
+  '다음 지역으로 가는 길 (준비 중)',
+];
+
+/// 연구소 레벨에 따른 동시 주문 수와 축전지 용량.
+int orderSlotsForLab(int labLevel) => labLevel >= 2 ? 2 : 1;
+int maxEnergyForLab(int labLevel) => labLevel >= 3 ? 120 : maxEnergy;
+int generatorCapForLab(int labLevel) =>
+    !generatorCapByLab ? maxGeneratorLevel : (labLevel >= 4 ? 2 : 1);
 
 /// 요정 곁 꽃 핀 흙 8칸(머지 보너스)을 처음부터 켤지 (기획 결정 13).
 /// false면 1막 끝 꽃밭 해금 때 켜진다. 2026-12-04 플레이 후 처음부터 켜기로.
@@ -80,11 +163,11 @@ const bool fairyAuraFromStart = true;
 /// 요정 주변 8칸에서 머지하면 한 단계 더 높은 결과가 나올 확률.
 const double fairyBonusChance = 0.10;
 
-/// 에너지.
+/// 에너지 (연구소 전력). 연구소 Lv3부터 최대치가 오른다 ([maxEnergyForLab]).
 const int maxEnergy = 100;
 const Duration energyRegen = Duration(minutes: 2);
 
-/// 동시에 받는 주문 수. 동굴 앞 요정이 하나씩 요청한다.
+/// 처음 동시에 받는 주문 수. 연구소 Lv2부터 2개 ([orderSlotsForLab]).
 const int activeOrderSlots = 1;
 
 class OrderNeed {
@@ -147,7 +230,7 @@ const List<OrderTemplate> dailyOrders = [
   ),
   OrderTemplate(
     id: 'one_log',
-    title: '통나무 하나',
+    title: '꼬마 정령 도움',
     needs: [OrderNeed(Chain.wood, 3, 1)],
     leaves: 8,
   ),
@@ -159,7 +242,7 @@ const List<OrderTemplate> dailyOrders = [
   ),
   OrderTemplate(
     id: 'bud',
-    title: '꽃봉오리 선물',
+    title: '봉오리 정령 도움',
     needs: [OrderNeed(Chain.flower, 3, 1)],
     leaves: 8,
   ),
@@ -227,4 +310,7 @@ const Pos startStump = (col: 2, row: 6);
 const double rainbowReagentChance = 0.02;
 
 const Pos startReagent = (col: 5, row: 6);
+
+/// 연구소 칸: 정령을 끌어다 놓으면 연구소로 보낸다. 요정처럼 옮길 수 있다.
+const Pos startLab = (col: 0, row: 6);
 const List<Pos> startBranches = [(col: 1, row: 5), (col: 4, row: 6)];

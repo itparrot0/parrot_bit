@@ -24,7 +24,7 @@ void main() {
     expect(find.text('📜 1-1 불씨를 살려줘'), findsOneWidget);
 
     final before = game.cells.values.whereType<ItemPiece>().length;
-    await tester.tap(find.text('탭'));
+    await tester.tap(find.textContaining('탭 '));
     await tester.pump();
     expect(game.cells.values.whereType<ItemPiece>().length, before + 1);
     expect(await repo.load(), isNotNull);
@@ -47,10 +47,43 @@ void main() {
     await tester.pump();
     expect(find.text('융합 실험'), findsNothing);
 
-    game.labBuilt = true;
+    game.fusionOn = true;
     await tester.tap(find.text('융합'));
     await tester.pumpAndSettle();
     expect(find.text('융합 실험'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5)); // 안내 문구 타이머
+  });
+
+  testWidgets('연구소 칩을 누르면 연구소 정보, 생성기 버튼을 누르면 사기 창이 뜬다', (tester) async {
+    tester.view.physicalSize = const Size(390 * 3, 844 * 3);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+
+    final game = ForestGame(random: Random(1))..leaves = 20;
+    final repo = SaveRepository(InMemoryKeyValueStore());
+    await tester.pumpWidget(
+      MaterialApp(
+        home: GameScreen(repository: repo, initial: game),
+      ),
+    );
+    await tester.pump();
+    await tester.tap(find.textContaining('🔬Lv1'));
+    await tester.pumpAndSettle();
+    expect(find.text('🔬 연구소 Lv1'), findsOneWidget);
+    expect(find.textContaining('숲 변환율 50%'), findsOneWidget);
+    await tester.tap(find.text('닫기'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('생성기'));
+    await tester.pumpAndSettle();
+    expect(find.text('생성기 사기'), findsOneWidget);
+    final gens = game.cells.values.whereType<GeneratorPiece>().length;
+    await tester.tap(find.text('사기').first);
+    await tester.pump();
+    expect(game.cells.values.whereType<GeneratorPiece>().length, gens + 1);
+    expect(game.leaves, 20 - generatorPrice[Chain.wood]!);
+    await tester.tap(find.text('닫기'));
+    await tester.pumpAndSettle();
     await tester.pump(const Duration(seconds: 5)); // 안내 문구 타이머
   });
 }

@@ -38,17 +38,27 @@ const Speaker _f = Speaker.fairy,
     _s = Speaker.scientist,
     _g = Speaker.dragon;
 
-/// 새 게임 첫 장면: 연구실에서 실험하던 과학자가 드래곤의 부름으로 숲에 떨어진다.
+/// 새 게임 첫 장면: 연구실에서 실험하던 과학자가 드래곤의 부름으로 연구소째 숲 옆에 떨어진다.
+/// (월드 지도 장면은 아직 없어서 해설로만 그린다.)
 /// 짧게 (첫 머지까지 빨리). 과학자만 엉뚱하고, 요정은 진지하게 (기획 보강 6의 톤 대비).
 /// 연구실 배경 그림이 오기 전까지는 해설로만 연구실을 그린다.
 const List<Line> introScene = [
   Line(_n, '한밤의 연구실. 과학자가 양손에 보라색 시약 두 병을 들고 있다.'),
   Line(_s, '이 두 병을 섞으면... 크하하, 역사가 바뀐다!'),
   Line(_g, '...합치는 자여. 이 세계를 부탁한다.'),
-  Line(_n, '번쩍! 실험실 냄새 대신 축축한 풀 냄새가 난다.'),
-  Line(_s, '여긴 어디지? 내 시약! 한 병은 저기 떨어졌는데... 다른 한 병은?!'),
+  Line(_n, '쿵! 연구소 건물이 통째로 낯선 숲 옆에 떨어진다. 불이 모두 꺼졌다.'),
+  Line(_s, '전력이 나갔어! 여긴 전기가 없는 세계인가... 내 시약! 한 병은 저기 떨어졌는데, 다른 한 병은?!'),
   Line(_f, '그 손의 빛... 이음의 힘이야. 당신, 합칠 수 있어?'),
   Line(_f, '잃어버린 병은 숲 어딘가에 있을 거야. 숲을 살리다 보면 찾게 될지도.'),
+  Line(
+    _s,
+    '재료를 다듬어 합치면 정령이 깨어난다고? 그 정령을 연구소로 보내 주면 분석해 볼 수 있겠군! (정령을 연구소 칸에 끌어다 놓아 보세요)',
+  ),
+];
+
+/// 연구소가 처음 레벨업했을 때 (한 번).
+const List<Line> labLevelUpScene = [
+  Line(_s, '크하하! 이 세계의 에너지 구조가 조금씩 보인다! 연구소가 한 단계 살아났어!'),
 ];
 
 /// 꽃 생성기에서 무지개색 시약이 나왔을 때.
@@ -61,14 +71,14 @@ const List<Line> rainbowScene = [
 /// 보라 + 무지개 시약을 섞었을 때.
 const List<Line> blackReagentScene = [
   Line(_n, '두 시약이 섞이자 빛 한 점 없는 검은 액체가 된다.'),
-  Line(_s, '광택이 전혀 없어... 이걸 분석하려면 제대로 된 연구소가 필요해.'),
-  Line(_s, '튼튼한 나무집 하나면 연구소로 개조할 수 있을 텐데! (나무집에 부어 보세요)'),
+  Line(_s, '광택이 전혀 없어... 연구소의 꺼진 융합 장치에 넣으면 무슨 일이 생길까?'),
+  Line(_s, '연구소로 가져가 보자! (연구소 칸에 부어 보세요)'),
 ];
 
-/// 흑색 시약 + 나무집 → 연구소.
-const List<Line> labScene = [
-  Line(_n, '검은 시약이 스며들자 나무집이 웅웅 울리며 연구소로 바뀐다.'),
-  Line(_s, '크하하! 연구소 완성! 이제 이 세계의 재료로 융합 실험을 할 수 있다!'),
+/// 흑색 시약 + 연구소 → 융합 장치가 켜진다.
+const List<Line> fusionScene = [
+  Line(_n, '검은 시약이 스며들자 연구소 안쪽의 융합 장치가 웅웅 울리며 켜진다.'),
+  Line(_s, '크하하! 융합 장치 가동! 이제 이 세계의 재료로 융합 실험을 할 수 있다!'),
   Line(_f, '융합...? 옛날 우리 종족들이 하던 거랑 비슷해.'),
 ];
 
@@ -103,7 +113,7 @@ const List<OrderTemplate> storyOrders = [
     title: '다리 기둥',
     needs: [OrderNeed(Chain.wood, 3, 1)],
     leaves: 8,
-    request: '냇가에 다리 기둥을 세우고 싶어. 통나무 하나면 돼.',
+    request: '냇가에 다리 기둥을 세우고 싶어. 꼬마 나무 정령 하나가 도와주면 돼.',
     done: [
       Line(_f, '이 냇가엔 다리가 있었어. 동굴까지 이어지는.'),
       Line(_f, '꽃밭이 다시 피면 좋을 텐데... 나뭇잎이 조금 더 필요해.'),
@@ -117,7 +127,7 @@ const List<OrderTemplate> storyOrders = [
     title: '꽃 장식',
     needs: [OrderNeed(Chain.flower, 4, 1)],
     leaves: 10,
-    request: '들꽃으로 장식하고 싶어. 옛날 등불 축제처럼.',
+    request: '꽃 정령에게 장식을 부탁하고 싶어. 옛날 등불 축제처럼.',
     done: [Line(_f, '그땐 숲 전체가 반짝였는데...')],
   ),
   OrderTemplate(
@@ -127,7 +137,7 @@ const List<OrderTemplate> storyOrders = [
     needs: [OrderNeed(Chain.flower, 5, 1), OrderNeed(Chain.wood, 3, 2)],
     leaves: 25,
     energy: 10,
-    request: '내 정원을 다시 꾸밀래. 꽃다발 하나랑 통나무 둘!',
+    request: '내 정원을 다시 꾸밀래. 꽃잎 정령 하나랑 꼬마 나무 정령 둘이 도와줘!',
     done: [Line(_f, '예전엔 매년 화관을 만들어 축제에 갔어. 그땐 친구도 있었는데.')],
   ),
   OrderTemplate(
@@ -136,7 +146,7 @@ const List<OrderTemplate> storyOrders = [
     title: '등불 기둥',
     needs: [OrderNeed(Chain.wood, 4, 1)],
     leaves: 15,
-    request: '등불 기둥을 세우자. 목재 더미 하나면 돼.',
+    request: '등불 기둥을 세우자. 나무 정령 하나면 돼.',
     done: [
       Line(_f, '등불을 만들어 주던 친구가 저 동굴 안에 있어. 날 기억할까?'),
       Line(_n, '동굴 입구의 이끼 낀 바위가 흔들린다.'),
@@ -164,7 +174,7 @@ const List<OrderTemplate> storyOrders = [
     title: '이음 제단 복구',
     needs: [OrderNeed(Chain.stone, 5, 2)],
     stone: 20,
-    request: '이음돌 앞 제단을 고쳐야 해. 원석 두 개가 필요해.',
+    request: '이음돌 앞 제단을 고쳐야 해. 바위 정령 둘이 힘을 보태 줘야 해.',
     done: [Line(_f, '여기서 두 종족이 서로의 재료를 하나로 묶었어.')],
   ),
   OrderTemplate(
@@ -174,10 +184,10 @@ const List<OrderTemplate> storyOrders = [
     speaker: Speaker.dwarf,
     needs: [OrderNeed(Chain.stone, 6, 1)],
     leaves: 20,
-    request: '옛날 얘기는 모르겠고. 빛나는 원석이라면 관심 있지.',
+    request: '옛날 얘기는 모르겠고. 원석 정령이라면 관심 있지.',
     done: [
       Line(_d, '흠... 진짜군.'),
-      Line(_f, '이제 마지막이야. 순수한 원석이랑 요정의 화관을 내게 줘.'),
+      Line(_f, '이제 마지막이야. 산맥 정령이랑 화관 정령을 내게 데려와 줘.'),
       Line(_f, '우리 둘의 재료로 첫 융합을 보여줄게!'),
     ],
   ),

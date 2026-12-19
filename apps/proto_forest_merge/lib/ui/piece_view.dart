@@ -55,6 +55,8 @@ class PieceView extends StatelessWidget {
     this.glow = false,
     this.reachable = true,
     this.fairyPose = FairyPose.idle,
+    this.labLevel = 1,
+    this.linked = 0,
   });
 
   final Piece piece;
@@ -68,6 +70,12 @@ class PieceView extends StatelessWidget {
   /// 보드 위 요정의 자세·표정.
   final FairyPose fairyPose;
 
+  /// 연구소 칸에 보일 연구소 레벨.
+  final int labLevel;
+
+  /// 정령이 균사로 이어진 이웃 정령 수 (0~4).
+  final int linked;
+
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
@@ -75,7 +83,7 @@ class PieceView extends StatelessWidget {
         final s = c.biggest.shortestSide;
         return switch (piece) {
           ItemPiece(:final chain, :final level) => _item(s, chain, level),
-          GeneratorPiece(:final spec) => _generator(s, spec),
+          final GeneratorPiece g => _generator(s, g),
           LockedPiece(:final chain, :final level) => _locked(s, chain, level),
           FairyPiece() => _fairy(s),
           ReagentPiece(:final kind) => _reagent(s, kind),
@@ -107,10 +115,33 @@ class PieceView extends StatelessWidget {
             boxShadow: [
               if (level == maxLevel)
                 const BoxShadow(color: Color(0xFFFFE27A), blurRadius: 12),
+              // 균사로 이어진 정령: 이웃이 많을수록 초록빛이 짙다.
+              if (isSpiritLevel(level) && linked > 0)
+                BoxShadow(
+                  color: const Color(
+                    0xFF8BE07A,
+                  ).withValues(alpha: 0.25 + 0.15 * linked),
+                  blurRadius: 6.0 + 3 * linked,
+                ),
             ],
           ),
         ),
         itemImage(chain, level, s * 0.7),
+        if (isSpiritLevel(level))
+          Positioned(
+            left: s * 0.02,
+            top: s * 0.0,
+            child: Text(
+              linked > 0 ? '✨' : '✦',
+              style: TextStyle(
+                fontSize: s * 0.2,
+                color: const Color(0xFFFFF4A0),
+                shadows: const [
+                  Shadow(color: Color(0xFF6FD06A), blurRadius: 6),
+                ],
+              ),
+            ),
+          ),
         Positioned(
           right: s * 0.04,
           bottom: s * 0.04,
@@ -134,7 +165,24 @@ class PieceView extends StatelessWidget {
     );
   }
 
-  Widget _generator(double s, GeneratorSpec spec) => Stack(
+  Widget _generator(double s, GeneratorPiece g) {
+    final left = g.cooldownLeft(DateTime.now());
+    final resting = g.charges <= 0 && left != null;
+    final status = resting
+        ? '${left.inMinutes}:${(left.inSeconds % 60).toString().padLeft(2, '0')}'
+        : '탭 ${g.charges}';
+    return Opacity(
+      opacity: resting ? 0.6 : 1,
+      child: _generatorBody(s, g.spec, g.level, status),
+    );
+  }
+
+  Widget _generatorBody(
+    double s,
+    GeneratorSpec spec,
+    int level,
+    String status,
+  ) => Stack(
     alignment: Alignment.center,
     children: [
       Container(
@@ -154,15 +202,38 @@ class PieceView extends StatelessWidget {
       Positioned(
         bottom: s * 0.03,
         child: Text(
-          '탭',
+          status,
           style: TextStyle(
             color: const Color(0xFFFFE9A8),
             fontSize: s * 0.14,
             fontWeight: FontWeight.bold,
+            shadows: const [Shadow(color: Colors.black, blurRadius: 3)],
           ),
         ),
       ),
+      Positioned(
+        left: s * 0.02,
+        top: s * 0.02,
+        child: _badge(s, 'Lv$level', const Color(0xFF6B4A2B)),
+      ),
     ],
+  );
+
+  static Widget _badge(double s, String text, Color color) => Container(
+    padding: EdgeInsets.symmetric(horizontal: s * 0.04, vertical: s * 0.01),
+    decoration: BoxDecoration(
+      color: color,
+      borderRadius: BorderRadius.circular(s * 0.08),
+    ),
+    child: Text(
+      text,
+      style: TextStyle(
+        color: Colors.white,
+        fontSize: s * 0.13,
+        fontWeight: FontWeight.bold,
+        height: 1.1,
+      ),
+    ),
   );
 
   /// 묶인 칸: 아이템이 덩굴에 묶여 어둡게 보인다. [reachable]이 아니면 더 어둡다.
@@ -211,7 +282,7 @@ class PieceView extends StatelessWidget {
     ],
   );
 
-  /// 연구소 (임시 그림: 나무집을 보랏빛으로 물들이고 시약 병을 얹은 것).
+  /// 연구소 칸 (임시 그림: 나무집을 보랏빛으로 물들이고 시약 병을 얹은 것).
   Widget _lab(double s) => Stack(
     alignment: Alignment.center,
     children: [
@@ -233,6 +304,11 @@ class PieceView extends StatelessWidget {
         width: s * 0.86,
         height: s * 0.86,
         filterQuality: FilterQuality.medium,
+      ),
+      Positioned(
+        right: s * 0.02,
+        bottom: s * 0.02,
+        child: _badge(s, 'Lv$labLevel', const Color(0xFF6A3FA0)),
       ),
     ],
   );

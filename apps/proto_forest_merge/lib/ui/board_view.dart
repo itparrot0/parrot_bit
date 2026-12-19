@@ -190,6 +190,8 @@ class BoardView extends StatelessWidget {
                   piece: piece,
                   fairyPose: fairyPose,
                   reachable: piece is! LockedPiece || game.isReachable(p),
+                  labLevel: game.labLevel,
+                  linked: game.linkedSpirits(p),
                 ),
               ),
             ),
