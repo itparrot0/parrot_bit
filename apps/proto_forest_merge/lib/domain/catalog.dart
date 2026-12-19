@@ -213,6 +213,10 @@ class OrderTemplate {
   Set<Chain> get chains => {for (final n in needs) n.chain};
 }
 
+/// 정령 납품 보상 기준 (나뭇잎, 3~6단계). 단계마다 2배 넘게 올라 연구소로 보낼 때(2.5배)와 겨룬다.
+/// 기획 "단계별 수치"의 주문 보상 기준. 7단계는 스토리 목표라 값이 없다.
+const List<int> spiritOrderLeaves = [8, 20, 50, 125];
+
 /// 일상 주문: 스토리 주문 사이사이에 무작위로 나와 자원을 모으게 한다 (↻로 바꿀 수 있다).
 /// 필요한 생성기가 모두 열려 있는 주문만 나온다. 스토리 주문은 `story.dart`.
 const List<OrderTemplate> dailyOrders = [
@@ -257,15 +261,40 @@ const List<OrderTemplate> dailyOrders = [
     id: 'boulder',
     title: '울타리 받침',
     needs: [OrderNeed(Chain.stone, 3, 1), OrderNeed(Chain.wood, 2, 1)],
-    leaves: 6,
+    leaves: 10,
     stone: 6,
+  ),
+  OrderTemplate(
+    id: 'wood_spirit',
+    title: '나무 정령의 도움',
+    needs: [OrderNeed(Chain.wood, 4, 1)],
+    leaves: 20,
+  ),
+  OrderTemplate(
+    id: 'flower_spirit',
+    title: '꽃 정령의 노래',
+    needs: [OrderNeed(Chain.flower, 4, 1)],
+    leaves: 20,
+  ),
+  OrderTemplate(
+    id: 'stone_spirit',
+    title: '돌 정령의 버팀목',
+    needs: [OrderNeed(Chain.stone, 4, 1)],
+    leaves: 20,
+    stone: 4,
   ),
   OrderTemplate(
     id: 'crate',
     title: '요정의 보관함',
     needs: [OrderNeed(Chain.wood, 5, 1)],
-    leaves: 20,
+    leaves: 50,
     energy: 5,
+  ),
+  OrderTemplate(
+    id: 'old_tree',
+    title: '고목 정령의 지혜',
+    needs: [OrderNeed(Chain.wood, 6, 1)],
+    leaves: 125,
   ),
 ];
 

@@ -665,4 +665,26 @@ void main() {
     expect(h.labLevel, 1);
     expect(h.labResearch, 20);
   });
+
+  test('정령 납품 보상은 단계마다 2배 넘게 오른다', () {
+    for (var i = 1; i < spiritOrderLeaves.length; i++) {
+      expect(spiritOrderLeaves[i], greaterThan(spiritOrderLeaves[i - 1] * 2));
+    }
+    for (final t in [...dailyOrders, ...storyOrders]) {
+      final spiritLeaves = t.needs
+          .where((n) => isSpiritLevel(n.level) && n.level < maxLevel)
+          .fold(0, (a, n) => a + spiritOrderLeaves[n.level - 3] * n.count);
+      expect(t.leaves, greaterThanOrEqualTo(spiritLeaves), reason: t.id);
+    }
+  });
+
+  test('연구소 등장 장면을 봤는지와 Lv6 다음 지역 길이 저장된다', () {
+    final g = newGame()..labArrived = true;
+    expect(g.nextRegionOpen, isFalse);
+    g.labResearch = labLevelThresholds.last;
+    expect(g.nextRegionOpen, isTrue);
+    final h = ForestGame.fromJson(g.toJson())!;
+    expect(h.labArrived, isTrue);
+    expect(newGame().labArrived, isFalse);
+  });
 }

@@ -312,6 +312,12 @@ class ForestGame {
   /// 연구소의 융합 장치가 켜졌나 (흑색 시약을 연구소에 부으면).
   bool fusionOn = false;
 
+  /// 월드 지도에서 연구소가 숲 옆에 떨어지는 장면을 봤나.
+  bool labArrived = false;
+
+  /// 연구소 Lv6: 월드 지도에 다음 지역(용광로)으로 가는 길이 열린다.
+  bool get nextRegionOpen => labLevel >= labLevelThresholds.length;
+
   /// 융합 메뉴(실험 플라스크)가 열렸나.
   bool get fusionUnlocked => fusionOn;
 
@@ -868,6 +874,7 @@ class ForestGame {
     'dailyLeft': dailyLeft,
     'rainbowSpawned': rainbowSpawned,
     'fusionOn': fusionOn,
+    'labArrived': labArrived,
     'scene': [
       for (final l in scene) [l.speaker.name, l.text],
     ],
@@ -942,7 +949,8 @@ class ForestGame {
             ..storyDone = json['storyDone']! as int
             ..dailyLeft = json['dailyLeft']! as int
             ..rainbowSpawned = json['rainbowSpawned']! as bool
-            ..fusionOn = json['fusionOn']! as bool;
+            ..fusionOn = json['fusionOn']! as bool
+            ..labArrived = json['labArrived']! as bool;
       for (final l in json['scene']! as List) {
         final [sp, text] = l as List;
         g.scene.add(Line(Speaker.values.byName(sp as String), text as String));

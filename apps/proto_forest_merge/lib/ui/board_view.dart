@@ -143,12 +143,42 @@ class BoardView extends StatelessWidget {
               if (cave != null)
                 Positioned.fromRect(rect: geo.cave, child: cave!),
               for (final p in cells) _soil(geo, p, aura, inset),
+              // 균사: 상하좌우로 붙은 정령 사이에 빛나는 실.
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: CustomPaint(
+                    painter: _MyceliumPainter(geo, _myceliumLinks()),
+                  ),
+                ),
+              ),
               for (final p in cells) _cell(geo, p, inset),
             ],
           );
         },
       ),
     );
+  }
+
+  /// 균사로 이어진 정령 쌍 (오른쪽·아래쪽만 봐서 한 번씩).
+  List<(Pos, Pos)> _myceliumLinks() {
+    bool spirit(Pos p) {
+      final q = game.at(p);
+      return q is ItemPiece &&
+          q.isSpirit &&
+          !hidden.contains(p) &&
+          dragFrom != p;
+    }
+
+    return [
+      for (var row = 0; row < boardRows; row++)
+        for (var col = 0; col < boardColumns; col++)
+          if (spirit((col: col, row: row)))
+            for (final n in [
+              (col: col + 1, row: row),
+              (col: col, row: row + 1),
+            ])
+              if (ForestGame.inBoard(n) && spirit(n)) ((col: col, row: row), n),
+    ];
   }
 
   Widget _soil(BoardGeometry geo, Pos p, Set<Pos> aura, double inset) {
@@ -268,4 +298,33 @@ class _Sparkle extends StatelessWidget {
       ),
     );
   }
+}
+
+class _MyceliumPainter extends CustomPainter {
+  _MyceliumPainter(this.geo, this.links);
+  final BoardGeometry geo;
+  final List<(Pos, Pos)> links;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final glow = Paint()
+      ..color = const Color(0x668BE07A)
+      ..strokeWidth = geo.cellW * 0.12
+      ..strokeCap = StrokeCap.round
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4);
+    final thread = Paint()
+      ..color = const Color(0xFFD8FFC2)
+      ..strokeWidth = geo.cellW * 0.03
+      ..strokeCap = StrokeCap.round;
+    for (final (a, b) in links) {
+      final pa = geo.cellRect(a).center, pb = geo.cellRect(b).center;
+      canvas.drawLine(pa, pb, glow);
+      canvas.drawLine(pa, pb, thread);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_MyceliumPainter old) =>
+      old.links.length != links.length ||
+      !Iterable.generate(links.length).every((i) => old.links[i] == links[i]);
 }

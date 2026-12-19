@@ -9,6 +9,7 @@ import 'board_view.dart';
 import 'hud.dart';
 import 'nine_slice.dart';
 import 'piece_view.dart';
+import 'world_map.dart';
 
 class GameScreen extends StatefulWidget {
   const GameScreen({super.key, required this.repository, this.initial});
@@ -150,7 +151,12 @@ class _GameScreenState extends State<GameScreen> {
         await widget.repository.load() ??
         ForestGame(intro: true);
     g.tick(DateTime.now());
-    if (mounted) setState(() => _game = g);
+    if (mounted) {
+      setState(() {
+        _game = g;
+        _onMap = !g.labArrived;
+      });
+    }
   }
 
   @override
@@ -459,6 +465,65 @@ class _GameScreenState extends State<GameScreen> {
     _changed();
   }
 
+  /// 월드 지도 화면에 있는가. 새 게임은 지도에서 시작한다 (연구소 등장 장면).
+  bool _onMap = false;
+
+  Widget _mapScreen(ForestGame g) => Scaffold(
+    backgroundColor: _Ui.night,
+    body: SafeArea(
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 520),
+          child: Stack(
+            children: [
+              Positioned.fill(
+                child: WorldMapView(
+                  game: g,
+                  onEnterForest: () => setState(() => _onMap = false),
+                  onOpenLab: _openLab,
+                  onArrived: () {
+                    g.labArrived = true;
+                    _onMap = false;
+                    _changed();
+                  },
+                  onSay: _say,
+                ),
+              ),
+              if (_toast != null)
+                Positioned(
+                  left: 16,
+                  right: 16,
+                  bottom: 76,
+                  child: IgnorePointer(
+                    child: Center(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 8,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.78),
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Text(
+                          _toast!,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 14,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+
   static String _num(double v) =>
       v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(1);
 
@@ -684,6 +749,7 @@ class _GameScreenState extends State<GameScreen> {
     setState(() {
       _game = ForestGame(intro: true);
       _selected = null;
+      _onMap = true;
     });
   }
 
@@ -787,6 +853,7 @@ class _GameScreenState extends State<GameScreen> {
         ? hover
         : g.fairyPos;
 
+    if (_onMap) return _mapScreen(g);
     return Scaffold(
       backgroundColor: _Ui.night,
       body: Stack(
@@ -942,9 +1009,28 @@ class _GameScreenState extends State<GameScreen> {
           padding: const EdgeInsets.fromLTRB(12, 2, 12, 4),
           child: Row(
             children: [
+              GestureDetector(
+                onTap: () => setState(() => _onMap = true),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: _Ui.panel,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: _Ui.gold),
+                  ),
+                  child: const Text(
+                    '지도',
+                    style: TextStyle(color: Color(0xFFFFE9B0), fontSize: 12),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 6),
               Flexible(child: _progressChip(g)),
               const SizedBox(width: 6),
-              _labChip(g),
+              Flexible(child: _labChip(g)),
               if (g.furnaceTeased || g.stone > 0) ...[
                 const SizedBox(width: 6),
                 Text(
@@ -1338,6 +1424,7 @@ class _GameScreenState extends State<GameScreen> {
         ' · ⚡+${_num(g.powerPerTick)}/10분',
         style: const TextStyle(color: Color(0xFFFFE9B0), fontSize: 12),
         maxLines: 1,
+        overflow: TextOverflow.ellipsis,
       ),
     ),
   );
