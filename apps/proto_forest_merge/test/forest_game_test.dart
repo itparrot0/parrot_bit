@@ -27,9 +27,21 @@ void clearItems(ForestGame g) {
   g.coins = 0;
 }
 
+/// 저장본에 칸을 덧붙여 되살린다 (지정한 칸이 비어 있어야 한다).
+ForestGame place(ForestGame g, Map<Pos, String> codes) {
+  final json = g.toJson();
+  final cells = json['cells']! as List;
+  codes.forEach((p, code) {
+    assert(g.at(p) == null, '$p is not empty');
+    cells.add([p.col, p.row, code]);
+  });
+  final random = g.debugRandom;
+  return ForestGame.fromJson(json, random: random)!;
+}
+
 void main() {
   group('시작 상태', () {
-    test('6x8 보드, 묶인 칸 22개, 요정·그루터기·나뭇가지 2개·잃어버린 시약', () {
+    test('6x8 보드, 묶인 칸 22개, 요정·연구소·그루터기·나뭇가지 2개·잃어버린 시약', () {
       final g = newGame();
       final cells = g.cells.values;
       expect(cells.whereType<LockedPiece>(), hasLength(22));
@@ -37,7 +49,8 @@ void main() {
       expect(cells.whereType<GeneratorPiece>(), hasLength(1));
       expect(cells.whereType<ItemPiece>(), hasLength(2));
       expect(cells.whereType<ReagentPiece>(), hasLength(1));
-      expect(g.emptyCount, 48 - 27);
+      expect(g.at(startLab), isA<LabPiece>());
+      expect(g.emptyCount, 48 - 28);
       expect(g.energy, maxEnergy);
     });
 
@@ -72,6 +85,7 @@ void main() {
 
     test('보드가 꽉 차면 막히고 에너지는 그대로', () {
       final g = newGame();
+      (g.at(startStump)! as GeneratorPiece).charges = 999;
       while (g.emptyCount > 0) {
         g.tapGenerator(startStump);
       }
@@ -143,7 +157,7 @@ void main() {
       final g = newGame(rolls: [0.99, 0.99, 0.01]);
       g.unlockedGenerators.add(Chain.flower);
       clearItems(g);
-      const far = (col: 0, row: 6);
+      const far = (col: 1, row: 7);
       expect(g.fairyAura, isNot(contains(far)));
       final s1 = (g.tapGenerator(startStump) as Spawned).pos;
       final s2 = (g.tapGenerator(startStump) as Spawned).pos;
@@ -261,13 +275,13 @@ void main() {
       expect(g.scene, isNotEmpty);
     });
 
-    test('이끼 낀 바위는 나뭇잎 60 + 보드의 통나무 1개, 열리면 용광로 예고', () {
+    test('이끼 낀 바위는 나뭇잎 60 + 보드의 꼬마 나무 정령 1마리, 열리면 용광로 예고', () {
       final json = newGame().toJson()
         ..['leaves'] = 60
         ..['storyDone'] = 2 * storiesPerAct
         ..['generators'] = ['wood', 'flower'];
       final g = ForestGame.fromJson(json)!;
-      expect(g.unlockBlocker(Chain.stone), contains('통나무'));
+      expect(g.unlockBlocker(Chain.stone), contains('꼬마 나무 정령'));
       final json2 = g.toJson();
       (json2['cells']! as List).add([1, 4, 'i:wood:3']);
       final h = ForestGame.fromJson(json2)!;
@@ -398,7 +412,7 @@ void main() {
     expect(ForestGame(random: FixedRandom([0.9])).scene, isEmpty);
   });
 
-  test('시약: 꽃 생성기의 무지개 시약 + 보라 시약 → 흑색, 흑색 + 나무집 → 연구소(융합 메뉴)', () {
+  test('시약: 꽃 생성기의 무지개 시약 + 보라 시약 → 흑색, 흑색 + 연구소 → 융합 장치', () {
     final g = newGame(rolls: [0.01])
       ..leaves = 20
       ..storyDone = storiesPerAct;
@@ -418,18 +432,303 @@ void main() {
     expect(mixed.result, const ReagentPiece(ReagentKind.black));
     expect(g.at(first.pos), isNull);
 
-    // 나무집을 빈 칸에 놓고 흑색 시약을 붓는다
-    final json = g.toJson();
-    final empty = [
-      for (var r = 3; r < boardRows; r++)
-        for (var c = 0; c < boardColumns; c++)
-          if (g.at((col: c, row: r)) == null) (col: c, row: r),
-    ].first;
-    (json['cells']! as List).add([empty.col, empty.row, 'i:wood:7']);
-    final h = ForestGame.fromJson(json)!;
-    expect(h.drop(startReagent, empty), isA<Combined>());
-    expect(h.at(empty), isA<LabPiece>());
-    expect(h.fusionUnlocked, isTrue);
-    expect(ForestGame.fromJson(h.toJson())!.fusionUnlocked, isTrue);
+    // 흑색 시약을 연구소 칸에 붓는다: 시약은 사라지고 연구소는 제자리
+    expect(g.canCombine(g.at(startReagent)!, g.at(startLab)), isTrue);
+    expect(g.drop(startReagent, startLab), isA<FusionPowered>());
+    expect(g.at(startReagent), isNull);
+    expect(g.at(startLab), isA<LabPiece>());
+    expect(g.fusionUnlocked, isTrue);
+    expect(ForestGame.fromJson(g.toJson())!.fusionUnlocked, isTrue);
+  });
+
+  test('나무 7단계(숲지기 정령)에 흑색 시약을 부어도 연구소가 생기지 않는다', () {
+    final g = place(newGame(), {
+      (col: 1, row: 4): 'i:wood:7',
+      (col: 2, row: 4): 'r:black',
+    });
+    expect(g.drop((col: 2, row: 4), (col: 1, row: 4)), isA<Swapped>());
+    expect(g.cells.values.whereType<LabPiece>(), hasLength(1));
+  });
+
+  group('정령', () {
+    test('3단계부터 정령, 이름은 기획 문서의 임시 이름', () {
+      expect(const ItemPiece(Chain.wood, 2).isSpirit, isFalse);
+      expect(const ItemPiece(Chain.wood, 3).isSpirit, isTrue);
+      expect(itemName(Chain.wood, 3), '꼬마 나무 정령');
+      expect(itemName(Chain.flower, 7), '화관 정령');
+      expect(itemName(Chain.stone, 7), '산맥 정령');
+    });
+
+    test('보드에 두면 10분마다 에너지를 만든다 (숲 변환율 50%)', () {
+      final t0 = DateTime(2026);
+      final g = place(
+        ForestGame(random: FixedRandom([0.99]), now: t0)..energy = 50,
+        {(col: 1, row: 4): 'i:wood:3'},
+      );
+      expect(g.conversionRate, 0.5);
+      expect(g.powerPerTick, closeTo(0.5, 1e-9));
+      g.tick(t0.add(const Duration(minutes: 20)));
+      // 예비 발전기 20분 = 10, 정령 1.0
+      expect(g.energy, 61);
+    });
+
+    test('균사: 상하좌우로 붙은 정령마다 +20%, 대각선은 안 친다', () {
+      final g = place(newGame(), {
+        (col: 1, row: 4): 'i:wood:3',
+        (col: 2, row: 4): 'i:flower:3',
+        (col: 3, row: 3): 'i:stone:3', // (2,4)와 대각선
+      });
+      expect(g.linkedSpirits((col: 1, row: 4)), 1);
+      expect(g.linkedSpirits((col: 3, row: 3)), 0);
+      expect(g.spiritOutputAt((col: 1, row: 4)), closeTo(1.2, 1e-9));
+      // (1.2 + 1.2 + 1.0) x 0.5
+      expect(g.powerPerTick, closeTo(1.7, 1e-9));
+    });
+
+    test('재료는 생산하지 않고, 축전지 최대치를 넘지 않는다', () {
+      final t0 = DateTime(2026);
+      final g = place(ForestGame(random: FixedRandom([0.99]), now: t0), {
+        (col: 1, row: 4): 'i:wood:2',
+        (col: 2, row: 4): 'i:wood:7',
+      });
+      expect(g.spiritOutputAt((col: 1, row: 4)), 0);
+      g.energy = maxEnergy - 1;
+      g.tick(t0.add(const Duration(hours: 5)));
+      expect(g.energy, maxEnergy);
+    });
+  });
+
+  group('연구소', () {
+    test('정령을 연구소 칸에 놓으면 연구 데이터와 분석도가 오르고 보드를 떠난다', () {
+      final g = place(newGame(), {(col: 1, row: 4): 'i:wood:4'});
+      final r = g.drop((col: 1, row: 4), startLab) as SentToLab;
+      expect(r.research, spiritResearchOf(4));
+      expect(r.newLabLevel, isNull);
+      expect(g.labResearch, 5);
+      expect(g.forestAnalysis, 5);
+      expect(g.at((col: 1, row: 4)), isNull);
+      expect(g.at(startLab), isA<LabPiece>());
+    });
+
+    test('재료는 연구소에 보낼 수 없다', () {
+      final g = newGame();
+      expect(g.drop((col: 1, row: 5), startLab), isA<Rejected>());
+      expect(g.labResearch, 0);
+    });
+
+    test('Lv2에서 동시 주문 2개, Lv3에서 전력 최대 120', () {
+      final g = place(newGame(), {
+        (col: 1, row: 4): 'i:wood:3',
+        (col: 2, row: 4): 'i:wood:7',
+      })..labResearch = 8;
+      g.scene.clear();
+      final r = g.drop((col: 1, row: 4), startLab) as SentToLab;
+      expect(r.newLabLevel, 2);
+      expect(g.labLevel, 2);
+      expect(g.orders, hasLength(2));
+      expect(g.orders.where((o) => o.template.isStory), hasLength(1));
+      expect(g.scene, isNotEmpty);
+      expect(g.energyCap, maxEnergy);
+      g.drop((col: 2, row: 4), startLab); // +75 → 85
+      expect(g.labLevel, 3);
+      expect(g.energyCap, 120);
+    });
+
+    test('숲 변환율은 분석도에 따라 50%에서 100%까지', () {
+      final g = newGame();
+      g.forestAnalysis = conversionFullAt ~/ 2;
+      expect(g.conversionRate, closeTo(0.75, 1e-9));
+      g.forestAnalysis = conversionFullAt * 3;
+      expect(g.conversionRate, 1.0);
+    });
+
+    test('연구소는 팔 수 없고 요정처럼 옮길 수 있다', () {
+      final g = newGame();
+      expect(g.sell(startLab), isNull);
+      expect(g.drop(startLab, (col: 1, row: 4)), isA<Moved>());
+      expect(g.at((col: 1, row: 4)), isA<LabPiece>());
+    });
+  });
+
+  group('생성기 횟수와 쿨타임', () {
+    test('레벨 범위의 횟수를 다 쓰면 쉬고(1막은 짧게), 끝나면 횟수를 새로 정한다', () {
+      final t0 = DateTime(2026);
+      final g = ForestGame(random: FixedRandom([0.99]), now: t0);
+      final stump = g.at(startStump)! as GeneratorPiece;
+      expect(stump.level, 1);
+      expect(stump.charges, generatorLevels[0].minCharges); // nextInt → 0
+      for (var i = 0; i < 6; i++) {
+        expect(g.tapGenerator(startStump, now: t0), isA<Spawned>());
+      }
+      final rest = generatorCooldownForAct(g.act);
+      expect(rest, earlyGeneratorCooldown[1]);
+      expect(stump.cooldownUntil, t0.add(rest));
+      final blocked = g.tapGenerator(startStump, now: t0);
+      expect((blocked as SpawnBlocked).reason, contains('쉬는 중'));
+      expect(
+        g.tapGenerator(
+          startStump,
+          now: t0.add(rest - const Duration(seconds: 1)),
+        ),
+        isA<SpawnBlocked>(),
+      );
+      final later = t0.add(rest);
+      expect(g.tapGenerator(startStump, now: later), isA<Spawned>());
+      expect(stump.cooldownUntil, isNull);
+      expect(stump.charges, 5);
+    });
+
+    test('정령을 쓰면 쉬고 있는 그 체인 생성기가 바로 1회 쓸 수 있게 된다', () {
+      final t0 = DateTime(2026);
+      final g = place(ForestGame(random: FixedRandom([0.99]), now: t0), {
+        (col: 1, row: 4): 'i:wood:3',
+      });
+      final stump = g.at(startStump)! as GeneratorPiece..charges = 1;
+      g.tapGenerator(startStump, now: t0);
+      final until = stump.cooldownUntil;
+      expect(until, isNotNull);
+      g.drop((col: 1, row: 4), startLab);
+      expect(stump.charges, 1);
+      expect(g.tapGenerator(startStump, now: t0), isA<Spawned>());
+      expect(g.tapGenerator(startStump, now: t0), isA<SpawnBlocked>());
+      expect(stump.cooldownUntil, until);
+    });
+
+    test('주문에 정령을 내도 생성기 횟수가 1 회복된다', () {
+      final g = place(newGame(), {(col: 1, row: 4): 'i:wood:3'});
+      g.orders
+        ..clear()
+        ..add(ActiveOrder(orderById('one_log')));
+      final stump = g.at(startStump)! as GeneratorPiece;
+      final before = stump.charges;
+      expect(g.drop((col: 1, row: 4), g.fairyPos), isA<Delivered>());
+      expect(stump.charges, before + 1);
+    });
+
+    test('레벨이 높을수록 2단계가 자주 나온다', () {
+      final g = place(newGame(rolls: [0.5]), {
+        (col: 1, row: 4): 'g:wood:5:10:',
+      });
+      final hi = g.tapGenerator((col: 1, row: 4)) as Spawned;
+      expect((hi.item as ItemPiece).level, 2); // Lv5 55%
+      final lo = g.tapGenerator(startStump) as Spawned;
+      expect((lo.item as ItemPiece).level, 1); // Lv1 15%
+    });
+  });
+
+  group('생성기 사기와 레벨업', () {
+    test('나뭇잎으로 열린 체인의 생성기를 산다', () {
+      final g = newGame()..leaves = generatorPrice[Chain.wood]!;
+      expect(g.buyBlocker(Chain.flower), isNotNull);
+      final pos = g.buyGenerator(Chain.wood)!;
+      expect(g.at(pos), isA<GeneratorPiece>());
+      expect(g.leaves, 0);
+      expect(g.buyBlocker(Chain.wood), contains('나뭇잎'));
+    });
+
+    test('같은 종류·같은 레벨 둘을 합치면 한 레벨 높은 생성기, 남은 횟수는 합친다', () {
+      final g = newGame()..leaves = generatorPrice[Chain.wood]!;
+      final bought = g.buyGenerator(Chain.wood)!;
+      final r = g.drop(bought, startStump) as GeneratorMerged;
+      expect(r.result.level, 2);
+      expect(r.result.charges, 2 * generatorLevels[0].minCharges);
+      expect(r.result.cooldownUntil, isNull);
+      expect(g.at(bought), isNull);
+      expect(g.at(startStump), same(r.result));
+      expect(g.cells.values.whereType<GeneratorPiece>(), hasLength(1));
+    });
+
+    test('레벨이 다르면 자리만 바뀌고, Lv5끼리는 더 합칠 수 없다', () {
+      final g = place(newGame(), {
+        (col: 1, row: 4): 'g:wood:2:6:',
+        (col: 2, row: 4): 'g:wood:5:10:',
+        (col: 3, row: 4): 'g:wood:5:10:',
+      });
+      expect(g.drop((col: 1, row: 4), startStump), isA<Swapped>());
+      expect(g.drop((col: 2, row: 4), (col: 3, row: 4)), isA<Rejected>());
+    });
+  });
+
+  test('저장하고 되살리면 연구소·생성기 쿨타임·정령 생산 상태가 같다', () {
+    final t0 = DateTime(2026);
+    final g = place(ForestGame(random: FixedRandom([0.99]), now: t0), {
+      (col: 1, row: 4): 'i:wood:3',
+    });
+    final stump = g.at(startStump)! as GeneratorPiece..charges = 1;
+    g.tapGenerator(startStump, now: t0);
+    g
+      ..labResearch = 5
+      ..forestAnalysis = 12
+      ..energy = 50
+      ..tick(t0.add(const Duration(seconds: 40)));
+    expect(stump.cooldownUntil, isNotNull);
+    final h = ForestGame.fromJson(g.toJson())!;
+    expect(h.toJson(), g.toJson());
+    expect(
+      (h.at(startStump)! as GeneratorPiece).cooldownUntil,
+      stump.cooldownUntil,
+    );
+    expect(h.labLevel, 1);
+    expect(h.labResearch, 5);
+  });
+
+  test('정령 납품 보상은 단계마다 2배 넘게 오른다', () {
+    for (var i = 1; i < spiritOrderLeaves.length; i++) {
+      expect(spiritOrderLeaves[i], greaterThan(spiritOrderLeaves[i - 1] * 2));
+    }
+    for (final t in [...dailyOrders, ...storyOrders]) {
+      final spiritLeaves = t.needs
+          .where((n) => isSpiritLevel(n.level) && n.level < maxLevel)
+          .fold(0, (a, n) => a + spiritOrderLeaves[n.level - 3] * n.count);
+      expect(t.leaves, greaterThanOrEqualTo(spiritLeaves), reason: t.id);
+    }
+  });
+
+  test('연구소 등장 장면을 봤는지와 Lv6 다음 지역 길이 저장된다', () {
+    final g = newGame()..labArrived = true;
+    expect(g.nextRegionOpen, isFalse);
+    g.labResearch = labLevelThresholds.last;
+    expect(g.nextRegionOpen, isTrue);
+    final h = ForestGame.fromJson(g.toJson())!;
+    expect(h.labArrived, isTrue);
+    expect(newGame().labArrived, isFalse);
+  });
+
+  test('2막은 쉬는 시간이 조금 길고, 3막부터는 기획대로 30분', () {
+    expect(generatorCooldownForAct(1), lessThan(generatorCooldownForAct(2)));
+    expect(generatorCooldownForAct(2), lessThan(generatorCooldownForAct(3)));
+    expect(generatorCooldownForAct(3), generatorCooldown);
+    expect(generatorCooldown, const Duration(minutes: 30));
+  });
+
+  test('쉬고 있는 생성기를 합치면 쿨타임을 건너뛰지 못한다', () {
+    final t0 = DateTime(2026);
+    final until = t0.add(const Duration(minutes: 20));
+    final g = place(ForestGame(random: FixedRandom([0.99]), now: t0), {
+      (col: 1, row: 4): 'g:wood:1:0:${until.toIso8601String()}',
+    });
+    final stump = g.at(startStump)! as GeneratorPiece..charges = 3;
+    final r = g.drop((col: 1, row: 4), startStump) as GeneratorMerged;
+    expect(r.result.charges, 3);
+    expect(r.result.cooldownUntil, until);
+    expect(stump.level, 1);
+  });
+
+  test('같은 체인 생성기는 살수록 값이 오른다', () {
+    final g = newGame()..leaves = 1000;
+    final first = g.generatorPriceNow(Chain.wood);
+    expect(first, generatorPrice[Chain.wood]);
+    g.buyGenerator(Chain.wood);
+    expect(g.leaves, 1000 - first);
+    final second = g.generatorPriceNow(Chain.wood);
+    expect(second, greaterThan(first));
+    expect(
+      ForestGame.fromJson(g.toJson())!.generatorPriceNow(Chain.wood),
+      second,
+    );
+  });
+
+  test('연구소 Lv2는 꼬마 정령 5마리면 된다 (첫 세션 안에 레벨업)', () {
+    expect(labLevelThresholds[1], lessThanOrEqualTo(5 * spiritResearchOf(3)));
   });
 }

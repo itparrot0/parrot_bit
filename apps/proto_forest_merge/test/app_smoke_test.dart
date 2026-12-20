@@ -13,7 +13,7 @@ void main() {
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
 
-    final game = ForestGame(random: Random(1));
+    final game = ForestGame(random: Random(1))..labArrived = true;
     final repo = SaveRepository(InMemoryKeyValueStore());
     await tester.pumpWidget(
       MaterialApp(
@@ -24,7 +24,7 @@ void main() {
     expect(find.text('📜 1-1 불씨를 살려줘'), findsOneWidget);
 
     final before = game.cells.values.whereType<ItemPiece>().length;
-    await tester.tap(find.text('탭'));
+    await tester.tap(find.textContaining('탭 '));
     await tester.pump();
     expect(game.cells.values.whereType<ItemPiece>().length, before + 1);
     expect(await repo.load(), isNotNull);
@@ -35,7 +35,7 @@ void main() {
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
 
-    final game = ForestGame(random: Random(1));
+    final game = ForestGame(random: Random(1))..labArrived = true;
     final repo = SaveRepository(InMemoryKeyValueStore());
     await tester.pumpWidget(
       MaterialApp(
@@ -47,10 +47,108 @@ void main() {
     await tester.pump();
     expect(find.text('융합 실험'), findsNothing);
 
-    game.labBuilt = true;
+    game.fusionOn = true;
     await tester.tap(find.text('융합'));
     await tester.pumpAndSettle();
     expect(find.text('융합 실험'), findsOneWidget);
     await tester.pump(const Duration(seconds: 5)); // 안내 문구 타이머
+  });
+
+  testWidgets('연구소 칩을 누르면 연구소 정보, 생성기 버튼을 누르면 사기 창이 뜬다', (tester) async {
+    tester.view.physicalSize = const Size(390 * 3, 844 * 3);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+
+    final game = ForestGame(random: Random(1))
+      ..leaves = 20
+      ..labArrived = true;
+    final repo = SaveRepository(InMemoryKeyValueStore());
+    await tester.pumpWidget(
+      MaterialApp(
+        home: GameScreen(repository: repo, initial: game),
+      ),
+    );
+    await tester.pump();
+    await tester.tap(find.textContaining('🔬Lv1'));
+    await tester.pumpAndSettle();
+    expect(find.text('🔬 연구소 Lv1'), findsOneWidget);
+    expect(find.textContaining('숲 변환율 50%'), findsOneWidget);
+    await tester.tap(find.text('닫기'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('생성기'));
+    await tester.pumpAndSettle();
+    expect(find.text('생성기 사기'), findsOneWidget);
+    final gens = game.cells.values.whereType<GeneratorPiece>().length;
+    await tester.tap(find.text('사기').first);
+    await tester.pump();
+    expect(game.cells.values.whereType<GeneratorPiece>().length, gens + 1);
+    expect(game.leaves, 20 - generatorPrice[Chain.wood]!);
+    await tester.tap(find.text('닫기'));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 5)); // 안내 문구 타이머
+  });
+
+  testWidgets('새 게임은 월드 지도에서 연구소가 떨어지는 장면으로 시작해 숲으로 들어간다', (tester) async {
+    tester.view.physicalSize = const Size(390 * 3, 844 * 3);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+
+    final game = ForestGame(random: Random(1), intro: true);
+    final repo = SaveRepository(InMemoryKeyValueStore());
+    await tester.pumpWidget(
+      MaterialApp(
+        home: GameScreen(repository: repo, initial: game),
+      ),
+    );
+    await tester.pump();
+    expect(find.text('월드 지도'), findsOneWidget);
+    for (var i = 0; i < mapIntroScene.length - 1; i++) {
+      expect(find.text(mapIntroScene[i].text), findsOneWidget);
+      await tester.tap(find.text(mapIntroScene[i].text));
+      await tester.pump();
+    }
+    // 마지막 줄에서 연구소가 떨어진다.
+    await tester.pump(const Duration(seconds: 2));
+    expect(find.text('연구소 Lv1'), findsOneWidget);
+    await tester.tap(find.text(mapIntroScene.last.text));
+    await tester.pump();
+    expect(game.labArrived, isTrue);
+    expect(find.text('월드 지도'), findsNothing);
+    expect(find.text('지도'), findsOneWidget);
+
+    // 숲에서 지도로 갔다가 다시 숲으로.
+    await tester.tap(find.text('지도'));
+    await tester.pump();
+    expect(find.text('월드 지도'), findsOneWidget);
+    await tester.tap(find.text('숲으로 들어가기'));
+    await tester.pump();
+    expect(find.text('월드 지도'), findsNothing);
+    expect((await repo.load())!.labArrived, isTrue);
+    await tester.pump(const Duration(seconds: 5)); // 안내 문구 타이머
+  });
+
+  testWidgets('정령은 얼굴이 있고, 붙은 정령 사이에 균사 실이 그려진다', (tester) async {
+    tester.view.physicalSize = const Size(390 * 3, 844 * 3);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+
+    final json = (ForestGame(random: Random(1))..labArrived = true).toJson();
+    (json['cells']! as List)
+      ..add([1, 4, 'i:wood:3'])
+      ..add([2, 4, 'i:flower:3']);
+    final game = ForestGame.fromJson(json, random: Random(1))!;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: GameScreen(
+          repository: SaveRepository(InMemoryKeyValueStore()),
+          initial: game,
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(game.linkedSpirits((col: 1, row: 4)), 1);
+    expect(tester.takeException(), isNull);
+    await tester.pump(const Duration(seconds: 5));
   });
 }

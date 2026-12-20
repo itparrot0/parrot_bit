@@ -25,3 +25,14 @@ flutter:
     - assets/fairy/
     - assets/cast/
     - assets/energy/
+  # 웹 빌드는 글꼴을 외부에서 받아오지 못하는 곳(claude.ai 페이지)에서도 돌아야 해서
+  # 한글·이모지 글꼴을 함께 싣는다. 게임에 쓰는 글자만 남긴 부분 글꼴 (OFL, assets/fonts/*-OFL.txt).
+  fonts:
+    - family: NotoSansKR
+      fonts:
+        - asset: assets/fonts/NotoSansKR-Regular.ttf
+        - asset: assets/fonts/NotoSansKR-Bold.ttf
+          weight: 700
+    - family: NotoColorEmoji
+      fonts:
+        - asset: assets/fonts/NotoColorEmoji-subset.ttf
