@@ -55,9 +55,15 @@ class PieceView extends StatelessWidget {
     this.glow = false,
     this.reachable = true,
     this.fairyPose = FairyPose.idle,
+    this.labLevel = 1,
+    this.fusionOn = false,
   });
 
   final Piece piece;
+
+  /// 연구소 칸에 보일 연구소 레벨과 융합 장치 상태.
+  final int labLevel;
+  final bool fusionOn;
 
   /// 요정에게 끌고 가는 아이템이 주문에 맞을 때 등.
   final bool glow;
@@ -75,7 +81,7 @@ class PieceView extends StatelessWidget {
         final s = c.biggest.shortestSide;
         return switch (piece) {
           ItemPiece(:final chain, :final level) => _item(s, chain, level),
-          GeneratorPiece(:final spec) => _generator(s, spec),
+          final GeneratorPiece g => _generator(s, g),
           LockedPiece(:final chain, :final level) => _locked(s, chain, level),
           FairyPiece() => _fairy(s),
           ReagentPiece(:final kind) => _reagent(s, kind),
@@ -91,9 +97,25 @@ class PieceView extends StatelessWidget {
       Chain.flower => const Color(0xFFD45C9A),
       Chain.stone => const Color(0xFF5E7A8C),
     };
+    final spirit = isSpiritLevel(level);
     return Stack(
       alignment: Alignment.center,
       children: [
+        // 정령: 균사 빛(연두) 테두리와 후광으로 재료와 구분한다 (정령 그림은 아직 없음).
+        if (spirit)
+          Container(
+            width: s * 0.92,
+            height: s * 0.92,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: RadialGradient(
+                colors: [
+                  _Spirit.glow.withValues(alpha: 0.55),
+                  _Spirit.glow.withValues(alpha: 0),
+                ],
+              ),
+            ),
+          ),
         Container(
           width: s * 0.78,
           height: s * 0.78,
@@ -101,8 +123,8 @@ class PieceView extends StatelessWidget {
             shape: BoxShape.circle,
             color: const Color(0xFFFFF4DC).withValues(alpha: 0.35),
             border: Border.all(
-              color: color.withValues(alpha: 0.7),
-              width: s * 0.025,
+              color: spirit ? _Spirit.ring : color.withValues(alpha: 0.7),
+              width: s * (spirit ? 0.045 : 0.025),
             ),
             boxShadow: [
               if (level == maxLevel)
@@ -111,6 +133,7 @@ class PieceView extends StatelessWidget {
           ),
         ),
         itemImage(chain, level, s * 0.7),
+        if (spirit) _face(s),
         Positioned(
           right: s * 0.04,
           bottom: s * 0.04,
@@ -134,7 +157,77 @@ class PieceView extends StatelessWidget {
     );
   }
 
-  Widget _generator(double s, GeneratorSpec spec) => Stack(
+  /// 정령 얼굴: 눈 두 개와 작은 입 (임시, 정령 그림이 오면 바꾼다).
+  Widget _face(double s) => Positioned(
+    top: s * 0.08,
+    child: Container(
+      padding: EdgeInsets.symmetric(horizontal: s * 0.05, vertical: s * 0.015),
+      decoration: BoxDecoration(
+        color: const Color(0xEEFFF8E0),
+        borderRadius: BorderRadius.circular(s * 0.1),
+      ),
+      child: Text(
+        '•ᴗ•',
+        style: TextStyle(
+          fontSize: s * 0.15,
+          height: 1,
+          color: const Color(0xFF2E2418),
+          fontWeight: FontWeight.bold,
+        ),
+      ),
+    ),
+  );
+
+  Widget _generator(double s, GeneratorPiece g) {
+    final spec = g.spec;
+    final resting = g.uses <= 0;
+    final left = g.cooldownUntil?.difference(DateTime.now());
+    String fmt(Duration d) {
+      final sec = d.inSeconds.clamp(0, 1 << 30);
+      return '${sec ~/ 60}:${(sec % 60).toString().padLeft(2, '0')}';
+    }
+
+    return Stack(
+      alignment: Alignment.center,
+      children: [
+        Opacity(opacity: resting ? 0.55 : 1, child: _generatorBody(s, spec)),
+        Positioned(
+          left: s * 0.02,
+          top: s * 0.02,
+          child: _tag(s, 'Lv${g.level}', const Color(0xFF5A3E1B)),
+        ),
+        Positioned(
+          bottom: s * 0.0,
+          child: resting
+              ? _tag(
+                  s,
+                  '쉬는 중 ${left == null ? '' : fmt(left)}',
+                  const Color(0xCC2A2A2A),
+                )
+              : _tag(s, '탭 ×${g.uses}', const Color(0xCC3C6E2E)),
+        ),
+      ],
+    );
+  }
+
+  Widget _tag(double s, String text, Color bg) => Container(
+    padding: EdgeInsets.symmetric(horizontal: s * 0.05, vertical: s * 0.01),
+    decoration: BoxDecoration(
+      color: bg,
+      borderRadius: BorderRadius.circular(s * 0.08),
+    ),
+    child: Text(
+      text,
+      style: TextStyle(
+        color: const Color(0xFFFFF4D0),
+        fontSize: s * 0.13,
+        fontWeight: FontWeight.bold,
+        height: 1.1,
+      ),
+    ),
+  );
+
+  Widget _generatorBody(double s, GeneratorSpec spec) => Stack(
     alignment: Alignment.center,
     children: [
       Container(
@@ -151,17 +244,6 @@ class PieceView extends StatelessWidget {
         ),
       ),
       generatorImage(spec.chain, s * 0.92),
-      Positioned(
-        bottom: s * 0.03,
-        child: Text(
-          '탭',
-          style: TextStyle(
-            color: const Color(0xFFFFE9A8),
-            fontSize: s * 0.14,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-      ),
     ],
   );
 
@@ -211,7 +293,7 @@ class PieceView extends StatelessWidget {
     ],
   );
 
-  /// 연구소 (임시 그림: 나무집을 보랏빛으로 물들이고 시약 병을 얹은 것).
+  /// 연구소 칸 (임시 그림). 왼쪽 위에 연구소 레벨, 융합 장치가 켜졌으면 플라스크.
   Widget _lab(double s) => Stack(
     alignment: Alignment.center,
     children: [
@@ -234,6 +316,21 @@ class PieceView extends StatelessWidget {
         height: s * 0.86,
         filterQuality: FilterQuality.medium,
       ),
+      Positioned(
+        left: s * 0.02,
+        top: s * 0.02,
+        child: _tag(s, '연구소 Lv$labLevel', const Color(0xE64A3466)),
+      ),
+      if (fusionOn)
+        Positioned(
+          right: s * 0.02,
+          bottom: s * 0.02,
+          child: Image.asset(
+            'assets/ui/menu_fusion.png',
+            width: s * 0.3,
+            height: s * 0.3,
+          ),
+        ),
     ],
   );
 
@@ -263,4 +360,10 @@ class PieceView extends StatelessWidget {
       ),
     ],
   );
+}
+
+/// 정령 표시 색 (균사의 빛).
+abstract final class _Spirit {
+  static const glow = Color(0xFFB8F27C);
+  static const ring = Color(0xFF7CE0A0);
 }

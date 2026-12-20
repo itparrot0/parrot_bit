@@ -24,7 +24,7 @@ void main() {
     expect(find.text('📜 1-1 불씨를 살려줘'), findsOneWidget);
 
     final before = game.cells.values.whereType<ItemPiece>().length;
-    await tester.tap(find.text('탭'));
+    await tester.tap(find.textContaining('탭 ×'));
     await tester.pump();
     expect(game.cells.values.whereType<ItemPiece>().length, before + 1);
     expect(await repo.load(), isNotNull);
@@ -47,7 +47,7 @@ void main() {
     await tester.pump();
     expect(find.text('융합 실험'), findsNothing);
 
-    game.labBuilt = true;
+    game.fusionOn = true;
     await tester.tap(find.text('융합'));
     await tester.pumpAndSettle();
     expect(find.text('융합 실험'), findsOneWidget);

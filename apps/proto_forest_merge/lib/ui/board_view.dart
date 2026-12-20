@@ -66,7 +66,6 @@ class BoardView extends StatelessWidget {
   const BoardView({
     super.key,
     required this.game,
-    required this.auraCenter,
     this.dragFrom,
     this.hidden = const {},
     this.hover,
@@ -79,10 +78,6 @@ class BoardView extends StatelessWidget {
   });
 
   final ForestGame game;
-
-  /// 꽃 핀 흙을 깔 중심 (요정 위치, 요정을 끌고 있으면 손가락 아래 칸).
-  /// 요정의 힘이 돌아오기 전(꽃밭 해금 전)에는 null.
-  final Pos? auraCenter;
   final Pos? dragFrom;
 
   /// 조각이 날아오는 중이라 비워 둘 칸.
@@ -106,15 +101,6 @@ class BoardView extends StatelessWidget {
       child: LayoutBuilder(
         builder: (context, c) {
           final geo = BoardGeometry(c.biggest);
-          final center = auraCenter;
-          final aura = center == null
-              ? const <Pos>{}
-              : {
-                  for (var dc = -1; dc <= 1; dc++)
-                    for (var dr = -1; dr <= 1; dr++)
-                      if (dc != 0 || dr != 0)
-                        (col: center.col + dc, row: center.row + dr),
-                };
           final inset = geo.cellW * 0.035;
           final cells = [
             for (var row = 0; row < boardRows; row++)
@@ -142,7 +128,22 @@ class BoardView extends StatelessWidget {
               ),
               if (cave != null)
                 Positioned.fromRect(rect: geo.cave, child: cave!),
-              for (final p in cells) _soil(geo, p, aura, inset),
+              for (final p in cells) _soil(geo, p, inset),
+              // 균사: 상하좌우로 붙은 정령 사이를 잇는 빛나는 실.
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: CustomPaint(
+                    painter: _MyceliumPainter(
+                      links: [
+                        for (final (a, b) in game.myceliumLinks)
+                          if (a != dragFrom && b != dragFrom)
+                            (geo.cellRect(a).center, geo.cellRect(b).center),
+                      ],
+                      width: geo.cellW,
+                    ),
+                  ),
+                ),
+              ),
               for (final p in cells) _cell(geo, p, inset),
             ],
           );
@@ -151,21 +152,14 @@ class BoardView extends StatelessWidget {
     );
   }
 
-  Widget _soil(BoardGeometry geo, Pos p, Set<Pos> aura, double inset) {
-    final flowered = aura.contains(p);
-    return Positioned.fromRect(
-      rect: geo.cellRect(p).deflate(inset),
-      child: AnimatedSwitcher(
-        duration: const Duration(milliseconds: 220),
-        child: Image.asset(
-          flowered ? BoardArt.soilFlower : BoardArt.soilPlain,
-          key: ValueKey(flowered),
-          fit: BoxFit.fill,
-          filterQuality: FilterQuality.medium,
-        ),
-      ),
-    );
-  }
+  Widget _soil(BoardGeometry geo, Pos p, double inset) => Positioned.fromRect(
+    rect: geo.cellRect(p).deflate(inset),
+    child: Image.asset(
+      BoardArt.soilPlain,
+      fit: BoxFit.fill,
+      filterQuality: FilterQuality.medium,
+    ),
+  );
 
   Widget _cell(BoardGeometry geo, Pos p, double inset) {
     final rect = geo.cellRect(p).deflate(inset);
@@ -189,6 +183,8 @@ class BoardView extends StatelessWidget {
                 child: PieceView(
                   piece: piece,
                   fairyPose: fairyPose,
+                  labLevel: game.labLevel,
+                  fusionOn: game.fusionOn,
                   reachable: piece is! LockedPiece || game.isReachable(p),
                 ),
               ),
@@ -266,4 +262,33 @@ class _Sparkle extends StatelessWidget {
       ),
     );
   }
+}
+
+/// 균사 실: 정령 사이를 굵은 빛과 가는 심으로 잇는다.
+class _MyceliumPainter extends CustomPainter {
+  _MyceliumPainter({required this.links, required this.width});
+
+  final List<(Offset, Offset)> links;
+  final double width;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final glow = Paint()
+      ..color = const Color(0xFFB8F27C).withValues(alpha: 0.45)
+      ..strokeWidth = width * 0.16
+      ..strokeCap = StrokeCap.round
+      ..maskFilter = MaskFilter.blur(BlurStyle.normal, width * 0.06);
+    final core = Paint()
+      ..color = const Color(0xFFF2FFD8)
+      ..strokeWidth = width * 0.035
+      ..strokeCap = StrokeCap.round;
+    for (final (a, b) in links) {
+      canvas
+        ..drawLine(a, b, glow)
+        ..drawLine(a, b, core);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_MyceliumPainter old) => true;
 }
