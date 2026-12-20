@@ -520,7 +520,7 @@ void main() {
       final g = place(newGame(), {
         (col: 1, row: 4): 'i:wood:3',
         (col: 2, row: 4): 'i:wood:7',
-      })..labResearch = 28;
+      })..labResearch = 8;
       g.scene.clear();
       final r = g.drop((col: 1, row: 4), startLab) as SentToLab;
       expect(r.newLabLevel, 2);
@@ -529,7 +529,7 @@ void main() {
       expect(g.orders.where((o) => o.template.isStory), hasLength(1));
       expect(g.scene, isNotEmpty);
       expect(g.energyCap, maxEnergy);
-      g.drop((col: 2, row: 4), startLab); // +75 → 105
+      g.drop((col: 2, row: 4), startLab); // +75 → 85
       expect(g.labLevel, 3);
       expect(g.energyCap, 120);
     });
@@ -551,7 +551,7 @@ void main() {
   });
 
   group('생성기 횟수와 쿨타임', () {
-    test('레벨 범위의 횟수를 다 쓰면 30분 쉬고, 끝나면 횟수를 새로 정한다', () {
+    test('레벨 범위의 횟수를 다 쓰면 쉬고(1막은 짧게), 끝나면 횟수를 새로 정한다', () {
       final t0 = DateTime(2026);
       final g = ForestGame(random: FixedRandom([0.99]), now: t0);
       final stump = g.at(startStump)! as GeneratorPiece;
@@ -560,14 +560,19 @@ void main() {
       for (var i = 0; i < 6; i++) {
         expect(g.tapGenerator(startStump, now: t0), isA<Spawned>());
       }
-      expect(stump.cooldownUntil, t0.add(generatorCooldown));
+      final rest = generatorCooldownForAct(g.act);
+      expect(rest, earlyGeneratorCooldown[1]);
+      expect(stump.cooldownUntil, t0.add(rest));
       final blocked = g.tapGenerator(startStump, now: t0);
       expect((blocked as SpawnBlocked).reason, contains('쉬는 중'));
       expect(
-        g.tapGenerator(startStump, now: t0.add(const Duration(minutes: 29))),
+        g.tapGenerator(
+          startStump,
+          now: t0.add(rest - const Duration(seconds: 1)),
+        ),
         isA<SpawnBlocked>(),
       );
-      final later = t0.add(const Duration(minutes: 30));
+      final later = t0.add(rest);
       expect(g.tapGenerator(startStump, now: later), isA<Spawned>());
       expect(stump.cooldownUntil, isNull);
       expect(stump.charges, 5);
@@ -621,12 +626,13 @@ void main() {
       expect(g.buyBlocker(Chain.wood), contains('나뭇잎'));
     });
 
-    test('같은 종류·같은 레벨 둘을 합치면 한 레벨 높은 생성기, 횟수는 새 범위로', () {
+    test('같은 종류·같은 레벨 둘을 합치면 한 레벨 높은 생성기, 남은 횟수는 합친다', () {
       final g = newGame()..leaves = generatorPrice[Chain.wood]!;
       final bought = g.buyGenerator(Chain.wood)!;
       final r = g.drop(bought, startStump) as GeneratorMerged;
       expect(r.result.level, 2);
-      expect(r.result.charges, generatorLevels[1].minCharges);
+      expect(r.result.charges, 2 * generatorLevels[0].minCharges);
+      expect(r.result.cooldownUntil, isNull);
       expect(g.at(bought), isNull);
       expect(g.at(startStump), same(r.result));
       expect(g.cells.values.whereType<GeneratorPiece>(), hasLength(1));
@@ -651,10 +657,10 @@ void main() {
     final stump = g.at(startStump)! as GeneratorPiece..charges = 1;
     g.tapGenerator(startStump, now: t0);
     g
-      ..labResearch = 20
+      ..labResearch = 5
       ..forestAnalysis = 12
       ..energy = 50
-      ..tick(t0.add(const Duration(minutes: 7)));
+      ..tick(t0.add(const Duration(seconds: 40)));
     expect(stump.cooldownUntil, isNotNull);
     final h = ForestGame.fromJson(g.toJson())!;
     expect(h.toJson(), g.toJson());
@@ -663,7 +669,7 @@ void main() {
       stump.cooldownUntil,
     );
     expect(h.labLevel, 1);
-    expect(h.labResearch, 20);
+    expect(h.labResearch, 5);
   });
 
   test('정령 납품 보상은 단계마다 2배 넘게 오른다', () {
@@ -686,5 +692,43 @@ void main() {
     final h = ForestGame.fromJson(g.toJson())!;
     expect(h.labArrived, isTrue);
     expect(newGame().labArrived, isFalse);
+  });
+
+  test('2막은 쉬는 시간이 조금 길고, 3막부터는 기획대로 30분', () {
+    expect(generatorCooldownForAct(1), lessThan(generatorCooldownForAct(2)));
+    expect(generatorCooldownForAct(2), lessThan(generatorCooldownForAct(3)));
+    expect(generatorCooldownForAct(3), generatorCooldown);
+    expect(generatorCooldown, const Duration(minutes: 30));
+  });
+
+  test('쉬고 있는 생성기를 합치면 쿨타임을 건너뛰지 못한다', () {
+    final t0 = DateTime(2026);
+    final until = t0.add(const Duration(minutes: 20));
+    final g = place(ForestGame(random: FixedRandom([0.99]), now: t0), {
+      (col: 1, row: 4): 'g:wood:1:0:${until.toIso8601String()}',
+    });
+    final stump = g.at(startStump)! as GeneratorPiece..charges = 3;
+    final r = g.drop((col: 1, row: 4), startStump) as GeneratorMerged;
+    expect(r.result.charges, 3);
+    expect(r.result.cooldownUntil, until);
+    expect(stump.level, 1);
+  });
+
+  test('같은 체인 생성기는 살수록 값이 오른다', () {
+    final g = newGame()..leaves = 1000;
+    final first = g.generatorPriceNow(Chain.wood);
+    expect(first, generatorPrice[Chain.wood]);
+    g.buyGenerator(Chain.wood);
+    expect(g.leaves, 1000 - first);
+    final second = g.generatorPriceNow(Chain.wood);
+    expect(second, greaterThan(first));
+    expect(
+      ForestGame.fromJson(g.toJson())!.generatorPriceNow(Chain.wood),
+      second,
+    );
+  });
+
+  test('연구소 Lv2는 꼬마 정령 5마리면 된다 (첫 세션 안에 레벨업)', () {
+    expect(labLevelThresholds[1], lessThanOrEqualTo(5 * spiritResearchOf(3)));
   });
 }

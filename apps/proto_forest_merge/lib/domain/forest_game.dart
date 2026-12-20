@@ -511,7 +511,7 @@ class ForestGame {
     energy -= 1;
     g.charges -= 1;
     if (g.charges == 0 && g.cooldownUntil == null) {
-      g.cooldownUntil = at.add(generatorCooldown);
+      g.cooldownUntil = at.add(generatorCooldownForAct(act));
     }
     if (g.chain == Chain.flower &&
         !rainbowSpawned &&
@@ -584,7 +584,17 @@ class ForestGame {
               : '연구소 레벨을 올리면 더 합칠 수 있어요',
         );
       }
-      final merged = _newGenerator(a.chain, level: a.level + 1);
+      // 남은 횟수는 그대로 합친다 (새로 정하지 않는다: 합치기로 쿨타임을 건너뛰지 못하게).
+      // 하나라도 쉬고 있으면 더 늦게 끝나는 쿨타임을 이어받고, 끝나면 새 레벨 범위로 회복한다.
+      final cooling = [a.cooldownUntil, b.cooldownUntil].whereType<DateTime>();
+      final merged = GeneratorPiece(
+        a.chain,
+        level: a.level + 1,
+        charges: a.charges + b.charges,
+        cooldownUntil: cooling.isEmpty
+            ? null
+            : cooling.reduce((x, y) => x.isAfter(y) ? x : y),
+      );
       _cells.remove(from);
       _cells[to] = merged;
       return GeneratorMerged(merged);
@@ -821,10 +831,17 @@ class ForestGame {
     return pos;
   }
 
+  /// 체인별로 산 생성기 수 (살수록 값이 오른다).
+  final Map<Chain, int> generatorsBought = {};
+
+  /// 지금 그 체인 생성기를 하나 더 사는 값.
+  int generatorPriceNow(Chain chain) =>
+      generatorPriceFor(chain, generatorsBought[chain] ?? 0);
+
   /// 생성기를 하나 더 산다 (나뭇잎). 열린 체인만. 살 수 없으면 이유.
   String? buyBlocker(Chain chain) {
     if (!unlockedGenerators.contains(chain)) return '아직 깨어나지 않은 생성기예요';
-    final price = generatorPrice[chain]!;
+    final price = generatorPriceNow(chain);
     if (leaves < price) return '나뭇잎이 $price개 필요해요';
     if (emptyCount < 1) return '공간이 없어요';
     return null;
@@ -833,7 +850,8 @@ class ForestGame {
   /// 생성기를 사서 요정 가까운 빈칸에 놓는다. 놓인 칸 (못 사면 null).
   Pos? buyGenerator(Chain chain) {
     if (buyBlocker(chain) != null) return null;
-    leaves -= generatorPrice[chain]!;
+    leaves -= generatorPriceNow(chain);
+    generatorsBought[chain] = (generatorsBought[chain] ?? 0) + 1;
     final pos = _nearestEmpty(fairyPos)!;
     _cells[pos] = _newGenerator(chain);
     return pos;
@@ -874,6 +892,10 @@ class ForestGame {
     'dailyLeft': dailyLeft,
     'rainbowSpawned': rainbowSpawned,
     'fusionOn': fusionOn,
+    'generatorsBought': {
+      for (final MapEntry(:key, :value) in generatorsBought.entries)
+        key.name: value,
+    },
     'labArrived': labArrived,
     'scene': [
       for (final l in scene) [l.speaker.name, l.text],
@@ -951,6 +973,10 @@ class ForestGame {
             ..rainbowSpawned = json['rainbowSpawned']! as bool
             ..fusionOn = json['fusionOn']! as bool
             ..labArrived = json['labArrived']! as bool;
+      (json['generatorsBought']! as Map).forEach(
+        (k, v) =>
+            g.generatorsBought[Chain.values.byName(k as String)] = v as int,
+      );
       for (final l in json['scene']! as List) {
         final [sp, text] = l as List;
         g.scene.add(Line(Speaker.values.byName(sp as String), text as String));

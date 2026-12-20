@@ -603,7 +603,7 @@ class _GameScreenState extends State<GameScreen> {
               Text('가진 나뭇잎 🍃${g.leaves}'),
               const SizedBox(height: 4),
               const Text(
-                '같은 종류·같은 레벨 생성기 둘을 겹치면 레벨이 올라요 (최대 Lv5).',
+                '같은 종류·같은 레벨 생성기 둘을 겹치면 레벨이 올라요 (최대 Lv5). 남은 횟수는 합쳐지고, 살수록 값이 올라요.',
                 style: TextStyle(fontSize: 12),
               ),
               const SizedBox(height: 8),
@@ -614,7 +614,7 @@ class _GameScreenState extends State<GameScreen> {
                   leading: generatorImage(chain, 32),
                   title: Text(generators[chain]!.name),
                   subtitle: Text(
-                    g.buyBlocker(chain) ?? '🍃${generatorPrice[chain]}',
+                    g.buyBlocker(chain) ?? '🍃${g.generatorPriceNow(chain)}',
                   ),
                   trailing: FilledButton.tonal(
                     onPressed: g.buyBlocker(chain) != null
@@ -766,7 +766,7 @@ class _GameScreenState extends State<GameScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text(
-              '• 생성기를 탭하면 에너지 1로 재료(1~2단계)가 나와요. 레벨마다 정해진 횟수를 쓰면 30분 쉬어요\n'
+              '• 생성기를 탭하면 에너지 1로 재료(1~2단계)가 나와요. 레벨마다 정해진 횟수를 쓰면 쉬어요 (1막 3분, 2막 10분, 3막부터 30분)\n'
               '• 같은 아이템 2개를 겹치면 다음 단계. 2단계 둘을 합치면 정령(3단계)이 깨어나요\n'
               '• 정령은 보드에 두면 10분마다 에너지를 만들어요. 상하좌우로 붙은 정령마다 +20%(균사)\n'
               '• 정령을 주문에 내거나 연구소 칸에 보내면 보드를 떠나고, 그 체인의 생성기 횟수가 1 회복돼요\n'

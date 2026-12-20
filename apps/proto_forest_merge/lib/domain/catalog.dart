@@ -99,15 +99,31 @@ const List<GeneratorLevelSpec> generatorLevels = [
 
 GeneratorLevelSpec generatorLevelSpec(int level) => generatorLevels[level - 1];
 
-/// 횟수를 다 쓰면 들어가는 쿨타임.
+/// 횟수를 다 쓰면 들어가는 쿨타임 (기획 확정값, 3막부터).
 const Duration generatorCooldown = Duration(minutes: 30);
 
-/// 생성기 하나 더 사는 값 (나뭇잎). 기획 "정해야 할 것 4"가 정해지기 전 임시값.
+/// 초반 쿨타임: 1·2막에서는 짧게 쉬어서 첫 세션에 생성기보다 에너지가 먼저 바닥나게 한다.
+/// 자동 플레이로 확인한 임시값 (12-20). 없는 막은 [generatorCooldown].
+const Map<int, Duration> earlyGeneratorCooldown = {
+  1: Duration(minutes: 1),
+  2: Duration(minutes: 3),
+};
+
+Duration generatorCooldownForAct(int act) =>
+    earlyGeneratorCooldown[act] ?? generatorCooldown;
+
+/// 생성기 하나 더 사는 첫 값 (나뭇잎). 기획 "정해야 할 것 4"가 정해지기 전 임시값.
 const Map<Chain, int> generatorPrice = {
   Chain.wood: 15,
   Chain.flower: 25,
   Chain.stone: 40,
 };
+
+/// 같은 체인 생성기를 하나 살 때마다 값이 첫 값의 이만큼씩 오른다 (15 → 23 → 30 …).
+const double generatorPriceStep = 0.5;
+
+int generatorPriceFor(Chain chain, int bought) =>
+    (generatorPrice[chain]! * (1 + generatorPriceStep * bought)).round();
 
 /// 연구소 레벨로 생성기 레벨 상한을 둘지 (기획 "정해야 할 것 4"). 정해지기 전까지 끈다.
 /// 켜면 연구소 Lv4 전에는 Lv1, Lv4부터 Lv2까지만 합칠 수 있다 (보상표 그대로).
@@ -138,7 +154,8 @@ const int conversionFullAt = 500;
 // ── 연구소 레벨 (모든 테마 공통) ───────────────────────────
 
 /// 레벨별 누적 연구 데이터. index 0이 Lv1.
-const List<int> labLevelThresholds = [0, 30, 100, 250, 500, 900];
+/// 첫 세션 안에 Lv2~3이 되도록 앞쪽 문턱을 낮췄다 (12-20, 자동 플레이로 확인한 임시값).
+const List<int> labLevelThresholds = [0, 10, 40, 150, 400, 900];
 
 /// 레벨별 보상 설명 (보상표, 추정치).
 const List<String> labRewards = [
