@@ -47,7 +47,11 @@ class ForestMergeApp extends StatelessWidget {
               child: Text(
                 '판 $buildTag',
                 textDirection: TextDirection.ltr,
-                style: TextStyle(fontSize: 10, color: Color(0x99FFFFFF)),
+                style: TextStyle(
+                  fontSize: 10,
+                  color: Color(0x99FFFFFF),
+                  decoration: TextDecoration.none,
+                ),
               ),
             ),
           ),

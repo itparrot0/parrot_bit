@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
@@ -195,6 +194,10 @@ class _GameScreenState extends State<GameScreen> {
     _poseTimer?.cancel();
     super.dispose();
   }
+
+  /// 보드 그림 위쪽은 HUD 띠 아래까지, 아래쪽은 하단 버튼이 그림 테두리에 살짝 걸치게.
+  static const double _boardTop = 66;
+  static const double _boardBottom = 34;
 
   void _advanceScene() {
     final g = _game;
@@ -903,65 +906,70 @@ class _GameScreenState extends State<GameScreen> {
                 constraints: const BoxConstraints(maxWidth: 520),
                 child: Stack(
                   key: _rootKey,
+                  fit: StackFit.expand,
                   children: [
-                    Column(
-                      children: [
-                        _hud(g),
-                        Expanded(
-                          child: Stack(
-                            children: [
-                              Positioned.fill(
-                                child: GestureDetector(
-                                  behavior: HitTestBehavior.opaque,
-                                  onTapUp: (d) => _onTap(d.globalPosition),
-                                  onPanDown: (d) => _downAt = d.globalPosition,
-                                  onPanStart: _onPanStart,
-                                  onPanUpdate: _onPanUpdate,
-                                  onPanEnd: _onPanEnd,
-                                  child: Align(
-                                    alignment: Alignment.bottomCenter,
-                                    child: BoardView(
-                                      key: _boardKey,
-                                      game: g,
-                                      auraCenter: auraCenter,
-                                      dragFrom: drag?.from,
-                                      hidden: {
-                                        for (final f in _flights)
-                                          if (f.hide != null) f.hide!,
-                                      },
-                                      hover: hover,
-                                      hoverOk: hoverOk,
-                                      popPos: _popPos,
-                                      popTick: _popTick,
-                                      selected: _selected,
-                                      cave: _cave(g),
-                                      fairyPose: _fairyPose,
-                                    ),
-                                  ),
+                    // 보드 그림이 화면을 채우고, 위아래 UI는 그림 위에 떠 있다 (모바일 게임식).
+                    Positioned.fill(
+                      top: _boardTop,
+                      bottom: _boardBottom,
+                      child: Stack(
+                        children: [
+                          Positioned.fill(
+                            child: GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onTapUp: (d) => _onTap(d.globalPosition),
+                              onPanDown: (d) => _downAt = d.globalPosition,
+                              onPanStart: _onPanStart,
+                              onPanUpdate: _onPanUpdate,
+                              onPanEnd: _onPanEnd,
+                              child: Align(
+                                alignment: Alignment.bottomCenter,
+                                child: BoardView(
+                                  key: _boardKey,
+                                  game: g,
+                                  auraCenter: auraCenter,
+                                  dragFrom: drag?.from,
+                                  hidden: {
+                                    for (final f in _flights)
+                                      if (f.hide != null) f.hide!,
+                                  },
+                                  hover: hover,
+                                  hoverOk: hoverOk,
+                                  popPos: _popPos,
+                                  popTick: _popTick,
+                                  selected: _selected,
+                                  cave: _cave(g),
+                                  fairyPose: _fairyPose,
                                 ),
                               ),
-                              // 대사 중에는 보드 어디를 눌러도 다음 대사로 (말풍선만 누르지 않아도 된다).
-                              if (g.scene.isNotEmpty)
-                                Positioned.fill(
-                                  child: GestureDetector(
-                                    behavior: HitTestBehavior.opaque,
-                                    onTap: _advanceScene,
-                                  ),
-                                ),
-                              if (g.scene.isNotEmpty)
-                                Positioned(
-                                  right: 8,
-                                  bottom: 8,
-                                  child: FilledButton.tonal(
-                                    onPressed: _skipScene,
-                                    child: const Text('건너뛰기 ▶▶'),
-                                  ),
-                                ),
-                            ],
+                            ),
                           ),
-                        ),
-                        _bottomBar(g, drag),
-                      ],
+                          // 대사 중에는 보드 어디를 눌러도 다음 대사로 (말풍선만 누르지 않아도 된다).
+                          if (g.scene.isNotEmpty)
+                            Positioned.fill(
+                              child: GestureDetector(
+                                behavior: HitTestBehavior.opaque,
+                                onTap: _advanceScene,
+                              ),
+                            ),
+                          if (g.scene.isNotEmpty)
+                            Positioned(
+                              right: 8,
+                              bottom: 28,
+                              child: FilledButton.tonal(
+                                onPressed: _skipScene,
+                                child: const Text('건너뛰기 ▶▶'),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    Positioned(top: 0, left: 0, right: 0, child: _hud(g)),
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      bottom: 0,
+                      child: _bottomBar(g, drag),
                     ),
                     if (_toast != null)
                       Positioned(
@@ -1725,28 +1733,24 @@ abstract final class _Ui {
 class _Backdrop extends StatelessWidget {
   const _Backdrop();
 
+  /// 보드 그림 맨 위 하늘색과 맨 아래 땅색을 화면 끝까지 이어, 한 장의 그림처럼 보이게 한다.
   @override
-  Widget build(BuildContext context) => Stack(
-    fit: StackFit.expand,
-    children: [
-      ImageFiltered(
-        imageFilter: ui.ImageFilter.blur(sigmaX: 14, sigmaY: 14),
-        child: Image.asset(
-          BoardArt.image,
-          fit: BoxFit.cover,
-          alignment: Alignment.topCenter,
-        ),
+  Widget build(BuildContext context) => const DecoratedBox(
+    decoration: BoxDecoration(
+      gradient: LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [
+          Color(0xFF9CC3DF), // 하늘
+          Color(0xFFC3D7E2),
+          Color(0xFFC3D7E2),
+          Color(0xFF7A9A4E), // 동굴 옆 풀밭
+          Color(0xFF857265), // 보드 테두리 돌
+          Color(0xFF6E5D54),
+          Color(0xFF2E2424), // 땅
+        ],
+        stops: [0, 0.12, 0.26, 0.33, 0.37, 0.85, 1],
       ),
-      const DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color(0x99000000), Color(0x33000000), Color(0xAA000000)],
-            stops: [0, 0.45, 1],
-          ),
-        ),
-      ),
-    ],
+    ),
   );
 }
