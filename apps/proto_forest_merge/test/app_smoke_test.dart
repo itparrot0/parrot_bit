@@ -22,13 +22,18 @@ void main() {
       ),
     );
     await tester.pump();
-    expect(find.text('📜 1-1 불씨를 살려줘'), findsOneWidget);
+    // 주문은 요정 머리 위 작은 말풍선 (그림과 개수만). 누르면 제목을 알려 준다.
+    expect(find.text('0/2'), findsOneWidget);
+    await tester.tap(find.text('0/2'));
+    await tester.pump();
+    expect(find.textContaining('1-1 불씨를 살려줘'), findsOneWidget);
 
     final before = game.cells.values.whereType<ItemPiece>().length;
     await tester.tap(find.textContaining('탭 '));
     await tester.pump();
     expect(game.cells.values.whereType<ItemPiece>().length, before + 1);
     expect(await repo.load(), isNotNull);
+    await tester.pump(const Duration(seconds: 5)); // 안내 문구 타이머
   });
 
   testWidgets('흔들린 탭과 취소된 터치도 빠지지 않는다', (tester) async {
@@ -96,6 +101,37 @@ void main() {
     await touch.up();
     await tester.pump();
     expect(game.cells.values.whereType<ItemPiece>().length, before + 1);
+    // 앱 화면이 취소한 짧은 탭도 생성기 탭으로.
+    final t2 = await tester.startGesture(gen);
+    await t2.cancel();
+    await tester.pump();
+    expect(game.cells.values.whereType<ItemPiece>().length, before + 2);
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('아래 버튼은 터치가 취소돼도 눌린다', (tester) async {
+    tester.view.physicalSize = const Size(360 * 3, 640 * 3);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+
+    final game = ForestGame(random: Random(1))..labArrived = true;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: GameScreen(
+          repository: SaveRepository(InMemoryKeyValueStore()),
+          initial: game,
+        ),
+      ),
+    );
+    await tester.pump();
+    final touch = await tester.startGesture(
+      tester.getCenter(find.text('연구소')) - const Offset(0, 30),
+    );
+    await touch.cancel();
+    await tester.pumpAndSettle();
+    expect(find.text('🔬 연구소 Lv1'), findsOneWidget);
+    await tester.tap(find.text('닫기'));
+    await tester.pumpAndSettle();
     await tester.pump(const Duration(seconds: 5));
   });
 
@@ -138,7 +174,7 @@ void main() {
       ),
     );
     await tester.pump();
-    await tester.tap(find.textContaining('🔬Lv1'));
+    await tester.tap(find.text('연구소'));
     await tester.pumpAndSettle();
     expect(find.text('🔬 연구소 Lv1'), findsOneWidget);
     expect(find.textContaining('숲 변환율 50%'), findsOneWidget);

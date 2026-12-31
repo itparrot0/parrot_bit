@@ -127,6 +127,9 @@
         // 게임이 15초가 지나도 뜨지 않으면 버튼만이라도 보인다.
         var booting = window.forestIntroActive === undefined && Date.now() - started > 15000;
         box.style.display = active || booting ? 'flex' : 'none';
+        // "인트로 없이 시작"은 지도 인트로에서만 (게임 중 대사에서는 건너뛰기만).
+        document.getElementById('fv-start').style.display =
+          booting || String(window.forestIntroLine || '').indexOf('map') === 0 ? '' : 'none';
         if (!active) { lastLine = null; return; }
         if (window.forestIntroLine !== lastLine) { lastLine = window.forestIntroLine; since = Date.now(); return; }
         if (Date.now() - since > 8000 && window.forestNext) { since = Date.now(); window.forestNext(); }

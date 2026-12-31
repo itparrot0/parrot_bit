@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' show min;
 
 import 'package:flutter/material.dart';
 
@@ -7,7 +8,6 @@ import '../domain/forest_game.dart';
 import 'board_view.dart';
 import 'drag_hint.dart';
 import 'hud.dart';
-import 'nine_slice.dart';
 import 'piece_view.dart';
 import 'world_map.dart';
 import '../web/page_bridge.dart';
@@ -203,11 +203,10 @@ class _GameScreenState extends State<GameScreen> {
     super.dispose();
   }
 
-  /// 보드 그림 위쪽은 HUD 띠 아래까지, 아래쪽은 하단 버튼이 그림 테두리에 살짝 걸치게.
-  static const double _boardTop = 66;
-  static const double _boardBottom = 34;
-
   final _sceneFingers = OneLinePerTouch();
+  final _dockFingers = OneLinePerTouch();
+  Offset? _boardDown;
+  DateTime _boardDownAt = DateTime(0);
   final _mapKey = GlobalKey<WorldMapViewState>();
 
   /// HTML 층에서: 한 줄 넘기기.
@@ -942,111 +941,855 @@ class _GameScreenState extends State<GameScreen> {
       backgroundColor: _Ui.night,
       body: Stack(
         children: [
-          // 화면 전체 배경: 보드 그림을 흐리게 깔아 위아래 빈 곳도 숲으로 이어지게 한다.
           const Positioned.fill(child: _Backdrop()),
           SafeArea(
             child: Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 520),
-                child: Stack(
-                  key: _rootKey,
-                  fit: StackFit.expand,
-                  children: [
-                    // 보드 그림이 화면을 채우고, 위아래 UI는 그림 위에 떠 있다 (모바일 게임식).
-                    Positioned.fill(
-                      top: _boardTop,
-                      bottom: _boardBottom,
-                      child: Stack(
-                        children: [
-                          Positioned.fill(
-                            child: GestureDetector(
-                              behavior: HitTestBehavior.opaque,
-                              onTapUp: (d) => _onTap(d.globalPosition),
-                              onPanDown: (d) => _downAt = d.globalPosition,
-                              onPanStart: _onPanStart,
-                              onPanUpdate: _onPanUpdate,
-                              onPanEnd: _onPanEnd,
-                              child: Align(
-                                alignment: Alignment.bottomCenter,
-                                child: BoardView(
-                                  key: _boardKey,
-                                  game: g,
-                                  auraCenter: auraCenter,
-                                  dragFrom: drag?.from,
-                                  hidden: {
-                                    for (final f in _flights)
-                                      if (f.hide != null) f.hide!,
-                                  },
-                                  hover: hover,
-                                  hoverOk: hoverOk,
-                                  popPos: _popPos,
-                                  popTick: _popTick,
-                                  selected: _selected,
-                                  cave: _cave(g),
-                                  fairyPose: _fairyPose,
-                                ),
-                              ),
-                            ),
-                          ),
-                          // 대사 중에는 보드 어디를 눌러도 다음 대사로 (말풍선만 누르지 않아도 된다).
-                          if (g.scene.isNotEmpty)
-                            Positioned.fill(
-                              // 손가락이 닿는 순간 넘긴다: 앱 화면이 터치를 가져가 탭이 취소돼도 빠지지 않게.
-                              child: Listener(
-                                behavior: HitTestBehavior.opaque,
-                                onPointerDown: (e) {
-                                  if (_sceneFingers.down(e.pointer))
-                                    _advanceScene();
-                                },
-                                onPointerUp: (e) => _sceneFingers.up(e.pointer),
-                                onPointerCancel: (e) =>
-                                    _sceneFingers.up(e.pointer),
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                    Positioned(top: 0, left: 0, right: 0, child: _hud(g)),
-                    Positioned(
-                      left: 0,
-                      right: 0,
-                      bottom: 0,
-                      child: _bottomBar(g, drag),
-                    ),
-                    if (_toast != null)
-                      Positioned(
-                        left: 16,
-                        right: 16,
-                        bottom: 76, // 하단 메뉴 바로 위 (동굴 말풍선을 가리지 않게)
-                        child: IgnorePointer(
-                          child: Center(
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 14,
-                                vertical: 8,
-                              ),
-                              decoration: BoxDecoration(
-                                color: Colors.black.withValues(alpha: 0.78),
-                                borderRadius: BorderRadius.circular(20),
-                              ),
-                              child: Text(
-                                _toast!,
-                                textAlign: TextAlign.center,
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 14,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    for (final f in _flights) _flightView(f),
-                    if (drag == null && g.scene.isEmpty) _hintView(g),
-                    if (drag != null) _dragGhost(g, drag),
-                  ],
+                child: _forest(g, drag, hover, hoverOk, auraCenter),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ───────────── 시안 1 화면 (12-31 소현 님 선택) ─────────────
+  // 위: 동굴 장면과 요정·과학자, 머리 위 작은 주문 말풍선.
+  // 가운데: 나무 쟁반 보드. 아래: 큰 둥근 버튼. 재화 창은 맨 위에 떠 있다.
+
+  static const double _hudH = 48;
+  static const double _dockH = 110;
+  static const double _minScene = 132;
+
+  /// 화면 크기에서 장면과 쟁반 자리를 정한다. 짧은 화면에서는 쟁반을 줄여 장면 높이를 지킨다.
+  static ({Rect scene, Rect tray}) _areas(Size s) {
+    final avail = s.height - _hudH - _dockH;
+    var trayW = s.width - 20;
+    var trayH = trayW * BoardArt.height / BoardArt.width;
+    var sceneH = avail - trayH;
+    if (sceneH < _minScene) {
+      sceneH = _minScene;
+      trayH = avail - sceneH;
+      trayW = trayH * BoardArt.width / BoardArt.height;
+    }
+    return (
+      scene: Rect.fromLTWH(0, _hudH, s.width, sceneH),
+      tray: Rect.fromLTWH((s.width - trayW) / 2, _hudH + sceneH, trayW, trayH),
+    );
+  }
+
+  Widget _forest(
+    ForestGame g,
+    _Drag? drag,
+    Pos? hover,
+    bool hoverOk,
+    Pos? auraCenter,
+  ) {
+    return LayoutBuilder(
+      builder: (context, c) {
+        final size = c.biggest;
+        final a = _areas(size);
+        return Stack(
+          key: _rootKey,
+          fit: StackFit.expand,
+          children: [
+            // 동굴 장면 그림 (재화 창 뒤까지), 아래는 풀밭으로 녹인다.
+            Positioned(
+              left: 0,
+              right: 0,
+              top: -40,
+              height: a.scene.bottom + 40 + a.tray.height * 0.12,
+              child: const _CaveBackdrop(),
+            ),
+            Positioned.fromRect(rect: a.scene, child: _scene(g, a.scene.size)),
+            Positioned.fromRect(
+              rect: a.tray,
+              // 앱 화면이 짧은 탭을 취소해 버려도, 끌기가 시작되기 전이면 탭으로 받는다.
+              child: Listener(
+                onPointerDown: (e) {
+                  _boardDown = e.position;
+                  _boardDownAt = DateTime.now();
+                },
+                onPointerCancel: (_) {
+                  final at = _boardDown;
+                  final quick =
+                      DateTime.now().difference(_boardDownAt) <
+                      const Duration(milliseconds: 600);
+                  _boardDown = null;
+                  if (at != null && quick && _drag == null) _onTap(at);
+                },
+                onPointerUp: (_) => _boardDown = null,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTapUp: (d) => _onTap(d.globalPosition),
+                  onPanDown: (d) => _downAt = d.globalPosition,
+                  onPanStart: _onPanStart,
+                  onPanUpdate: _onPanUpdate,
+                  onPanEnd: _onPanEnd,
+                  child: BoardView(
+                    key: _boardKey,
+                    game: g,
+                    auraCenter: auraCenter,
+                    dragFrom: drag?.from,
+                    hidden: {
+                      for (final f in _flights)
+                        if (f.hide != null) f.hide!,
+                    },
+                    hover: hover,
+                    hoverOk: hoverOk,
+                    popPos: _popPos,
+                    popTick: _popTick,
+                    selected: _selected,
+                    fairyPose: _fairyPose,
+                  ),
                 ),
               ),
+            ),
+            // 대사 중에는 장면과 보드 어디든 손가락이 닿는 순간 다음 대사로.
+            if (g.scene.isNotEmpty)
+              Positioned(
+                left: 0,
+                right: 0,
+                top: a.scene.top,
+                bottom: _dockH,
+                child: Listener(
+                  behavior: HitTestBehavior.opaque,
+                  onPointerDown: (e) {
+                    if (_sceneFingers.down(e.pointer)) _advanceScene();
+                  },
+                  onPointerUp: (e) => _sceneFingers.up(e.pointer),
+                  onPointerCancel: (e) => _sceneFingers.up(e.pointer),
+                ),
+              ),
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              height: _hudH,
+              child: _pillHud(g),
+            ),
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              height: _dockH,
+              child: _dock(g, drag),
+            ),
+            if (_unlockChain(g) case final chain?)
+              Positioned(
+                left: 0,
+                right: 0,
+                top: a.scene.bottom - 46,
+                child: Center(child: _unlockPill(g, chain)),
+              ),
+            if (_toast != null)
+              Positioned(
+                left: 16,
+                right: 16,
+                bottom: _dockH + 8,
+                child: IgnorePointer(
+                  child: Center(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 8,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: 0.78),
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Text(
+                        _toast!,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 14,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            for (final f in _flights) _flightView(f),
+            if (drag == null && g.scene.isEmpty) _hintView(g),
+            if (drag != null) _dragGhost(g, drag),
+          ],
+        );
+      },
+    );
+  }
+
+  // 나무 질감 공통 색.
+  static const _wood = LinearGradient(
+    begin: Alignment.topCenter,
+    end: Alignment.bottomCenter,
+    colors: [Color(0xFFA8723C), Color(0xFF7A4C22)],
+  );
+  static const _woodDark = Color(0xFF3E2410);
+  static const _paper = Color(0xFFFFF4DC);
+  static const _ink = Color(0xFF5A3A1C);
+
+  /// 맨 위 재화 창: 아이콘과 숫자만.
+  Widget _pillHud(ForestGame g) {
+    final next = g.untilNextEnergy(DateTime.now());
+    Widget pill(Widget icon, String n, {String? sub, VoidCallback? onTap}) =>
+        GestureDetector(
+          onTap: onTap,
+          child: Container(
+            height: 34,
+            padding: const EdgeInsets.only(left: 2, right: 10),
+            decoration: BoxDecoration(
+              color: const Color(0xB8281A0C),
+              borderRadius: BorderRadius.circular(17),
+              border: Border.all(color: const Color(0xFFD9B46A), width: 2),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SizedBox(width: 28, height: 28, child: icon),
+                const SizedBox(width: 3),
+                Text(
+                  n,
+                  style: const TextStyle(
+                    color: Color(0xFFFFF6DC),
+                    fontSize: 15,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                if (sub != null)
+                  Padding(
+                    padding: const EdgeInsets.only(left: 4),
+                    child: Text(
+                      sub,
+                      style: const TextStyle(
+                        color: Color(0xB3FFF6DC),
+                        fontSize: 10,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        );
+    String fmt(Duration d) =>
+        '${d.inMinutes}:${(d.inSeconds % 60).toString().padLeft(2, '0')}';
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 7, 8, 7),
+      child: Row(
+        children: [
+          Expanded(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Row(
+                children: [
+                  pill(
+                    Image.asset('assets/energy/flame_forest.png'),
+                    '${g.energy}',
+                    sub: next == null ? null : fmt(next),
+                  ),
+                  const SizedBox(width: 6),
+                  pill(resIcon(Res.leaf, 26), '${g.leaves}'),
+                  const SizedBox(width: 6),
+                  pill(resIcon(Res.coin, 26), '${g.coins}'),
+                  if (g.furnaceTeased || g.stone > 0) ...[
+                    const SizedBox(width: 6),
+                    pill(
+                      const Center(
+                        child: Text('🪨', style: TextStyle(fontSize: 18)),
+                      ),
+                      '${g.stone}',
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(width: 6),
+          GestureDetector(
+            onTap: _menu,
+            child: Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(
+                color: const Color(0xB8281A0C),
+                shape: BoxShape.circle,
+                border: Border.all(color: const Color(0xFFD9B46A), width: 2),
+              ),
+              padding: const EdgeInsets.all(5),
+              child: Image.asset('assets/ui/menu_book.png'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 동굴 앞 장면: 요정(왼쪽)과 과학자(오른쪽), 머리 위 말풍선. 캐릭터는 아무것도 가리지 않는다.
+  Widget _scene(ForestGame g, Size size) {
+    final w = size.width, h = size.height;
+    final line = g.scene.firstOrNull;
+    final bustH = min(h * 0.64, w * 0.36);
+    final fairyW = bustH * 442 / 480;
+    final sciH = bustH * 1.04;
+    final sciW = sciH * 480 / 563;
+    final talking = line?.speaker;
+    // 주문은 말하는 이 쪽에. 두 개면 한쪽에 하나씩.
+    ActiveOrder? fairyOrder, sciOrder;
+    for (final o in g.orders) {
+      final wantsSci = o.template.speaker == Speaker.scientist;
+      if (wantsSci && sciOrder == null) {
+        sciOrder = o;
+      } else if (!wantsSci && fairyOrder == null) {
+        fairyOrder = o;
+      } else if (fairyOrder == null) {
+        fairyOrder = o;
+      } else {
+        sciOrder ??= o;
+      }
+    }
+    final bubbleBottom = bustH + 4; // 머리 바로 위
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        if (g.furnaceTeased)
+          Positioned(
+            left: w * 0.5 - w * 0.06,
+            bottom: 4,
+            child: _ieumdol(w * 0.12, lit: g.won),
+          ),
+        if (g.furnaceTeased)
+          Positioned(
+            left: w * 0.5 + w * 0.08,
+            bottom: 0,
+            child: _wiggle(
+              Text('🧔', style: TextStyle(fontSize: w * 0.085)),
+              active: talking == Speaker.dwarf,
+            ),
+          ),
+        Positioned(
+          left: 0,
+          bottom: 0,
+          width: fairyW,
+          height: bustH,
+          child: _wiggle(
+            Image.asset(
+              'assets/cast/fairy_bust.png',
+              fit: BoxFit.contain,
+              alignment: Alignment.bottomLeft,
+              filterQuality: FilterQuality.medium,
+            ),
+            active: talking == Speaker.fairy,
+          ),
+        ),
+        Positioned(
+          right: 0,
+          bottom: 0,
+          width: sciW,
+          height: sciH,
+          child: _wiggle(
+            Image.asset(
+              'assets/cast/scientist_bust.png',
+              fit: BoxFit.contain,
+              alignment: Alignment.bottomRight,
+              filterQuality: FilterQuality.medium,
+            ),
+            active: talking == Speaker.scientist,
+          ),
+        ),
+        // 막 진행 (작게, 가운데 위). 주문 말풍선이 두 개면 자리를 비켜 준다.
+        if (line == null && g.orders.length < 2)
+          Positioned(
+            top: 4,
+            left: 0,
+            right: 0,
+            child: Center(child: _progressPill(g)),
+          ),
+        if (line != null)
+          _lineBubble(line, w, h, bustH, fairyW, sciW)
+        else ...[
+          if (fairyOrder != null)
+            Positioned(
+              left: 6,
+              bottom: bubbleBottom,
+              child: _fit(
+                w * 0.47,
+                _orderBubble(g, fairyOrder, tailLeft: true),
+                Alignment.bottomLeft,
+              ),
+            ),
+          if (sciOrder != null)
+            Positioned(
+              right: 6,
+              bottom: sciH + 4,
+              child: _fit(
+                w * 0.47,
+                _orderBubble(g, sciOrder, tailLeft: false),
+                Alignment.bottomRight,
+              ),
+            ),
+          if (g.won && g.orders.isEmpty)
+            Positioned(
+              left: 6,
+              bottom: bubbleBottom,
+              child: _speech(
+                const Text('✨', style: TextStyle(fontSize: 22)),
+                tail: 0.25,
+              ),
+            ),
+        ],
+      ],
+    );
+  }
+
+  /// 좁은 화면에서 말풍선 두 개가 겹치지 않게 폭을 넘으면 줄인다.
+  Widget _fit(double maxW, Widget child, Alignment align) => ConstrainedBox(
+    constraints: BoxConstraints(maxWidth: maxW),
+    child: FittedBox(fit: BoxFit.scaleDown, alignment: align, child: child),
+  );
+
+  /// 말풍선 틀. [tail]은 꼬리 위치 (0 왼쪽 ~ 1 오른쪽), null이면 꼬리 없음.
+  Widget _speech(Widget child, {double? tail, EdgeInsets? padding}) {
+    return CustomPaint(
+      painter: _SpeechPainter(tail: tail),
+      child: Padding(
+        padding: padding ?? const EdgeInsets.fromLTRB(8, 5, 8, 11),
+        child: child,
+      ),
+    );
+  }
+
+  /// 주문 말풍선: 필요한 아이템 그림과 개수, 보상만. 누르면 제목과 부탁을 짧게 보여 준다.
+  Widget _orderBubble(ForestGame g, ActiveOrder o, {required bool tailLeft}) {
+    final t = o.template;
+    final index = g.orders.indexOf(o);
+    Widget need(int i) {
+      final n = t.needs[i];
+      final done = o.delivered[i] >= n.count;
+      return SizedBox(
+        width: 34,
+        height: 34,
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Positioned.fill(child: itemImage(n.chain, n.level, 34)),
+            Positioned(
+              right: -5,
+              bottom: -3,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 3),
+                decoration: BoxDecoration(
+                  color: done ? const Color(0xFF3C8A2E) : _ink,
+                  borderRadius: BorderRadius.circular(7),
+                  border: Border.all(color: const Color(0xFFC9A15B)),
+                ),
+                child: Text(
+                  done ? '✓' : '${o.delivered[i]}/${n.count}',
+                  style: const TextStyle(
+                    color: Color(0xFFFFE9B0),
+                    fontSize: 9.5,
+                    height: 1.3,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    final reward = Text.rich(
+      TextSpan(
+        style: const TextStyle(
+          color: _ink,
+          fontSize: 12,
+          fontWeight: FontWeight.bold,
+        ),
+        children: _rewardSpans(t, 16),
+      ),
+    );
+    return GestureDetector(
+      onTap: () => _say(
+        t.isStory
+            ? '📜 ${t.act}-${_storyNo(t)} ${t.title}'
+                  '${t.request == null ? '' : ' · ${t.request}'}'
+            : t.title,
+      ),
+      onLongPress: t.isStory
+          ? null
+          : () {
+              g.skipOrder(index);
+              _say('다른 부탁으로 바꿨어요');
+              _changed();
+            },
+      child: _speech(
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (t.isStory)
+              const Padding(
+                padding: EdgeInsets.only(right: 2),
+                child: Text('📜', style: TextStyle(fontSize: 12)),
+              ),
+            for (var i = 0; i < t.needs.length; i++) ...[
+              if (i > 0) const SizedBox(width: 8),
+              need(i),
+            ],
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 5),
+              child: Text(
+                '▸',
+                style: TextStyle(color: Color(0xFF8D6A3F), fontSize: 12),
+              ),
+            ),
+            reward,
+          ],
+        ),
+        tail: tailLeft ? 0.22 : 0.78,
+      ),
+    );
+  }
+
+  /// 대사 말풍선: 말하는 이 머리 위. 해설과 드래곤 목소리는 가운데 위.
+  Widget _lineBubble(
+    Line line,
+    double w,
+    double h,
+    double bustH,
+    double fairyW,
+    double sciW,
+  ) {
+    final who = speakerName[line.speaker]!;
+    final narr = line.speaker == Speaker.narrator;
+    final body = ConstrainedBox(
+      constraints: BoxConstraints(maxWidth: w * 0.66),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (who.isNotEmpty)
+            Text(
+              who,
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.bold,
+                color: line.speaker == Speaker.dwarf
+                    ? const Color(0xFF8A4B1F)
+                    : const Color(0xFF9B3F86),
+              ),
+            ),
+          Text(
+            line.text,
+            style: TextStyle(
+              fontSize: 14,
+              height: 1.3,
+              color: narr ? const Color(0xFF5A6B4A) : const Color(0xFF3B2A17),
+              fontStyle: narr ? FontStyle.italic : FontStyle.normal,
+            ),
+          ),
+          const Align(
+            alignment: Alignment.centerRight,
+            child: Text(
+              '▶',
+              style: TextStyle(fontSize: 10, color: Color(0xFF8D6A3F)),
+            ),
+          ),
+        ],
+      ),
+    );
+    final key = ValueKey('line-${line.text}');
+    // 머리 위에 자리가 모자라면 (짧은 화면) 캐릭터 옆에 띄운다. 어느 쪽이든 캐릭터를 가리지 않는다.
+    final above = h - bustH - 4 >= 66;
+    final b = bustH + 4;
+    Widget side(Widget child) => ConstrainedBox(
+      constraints: BoxConstraints(maxWidth: w - fairyW - sciW - 12),
+      child: child,
+    );
+    return switch (line.speaker) {
+      Speaker.fairy when above => Positioned(
+        key: key,
+        left: 6,
+        bottom: b,
+        child: _speech(body, tail: 0.18),
+      ),
+      Speaker.fairy => Positioned(
+        key: key,
+        left: fairyW + 4,
+        top: 4,
+        child: side(_speech(body)),
+      ),
+      Speaker.scientist when above => Positioned(
+        key: key,
+        right: 6,
+        bottom: b,
+        child: _speech(body, tail: 0.82),
+      ),
+      Speaker.scientist => Positioned(
+        key: key,
+        right: sciW + 4,
+        top: 4,
+        child: side(_speech(body)),
+      ),
+      Speaker.dwarf => Positioned(
+        key: key,
+        right: w * 0.2,
+        bottom: h * 0.42,
+        child: _speech(body, tail: 0.6),
+      ),
+      _ => Positioned(
+        key: key,
+        left: 0,
+        right: 0,
+        top: 4,
+        child: Center(child: _speech(body)),
+      ),
+    };
+  }
+
+  Widget _progressPill(ForestGame g) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+    decoration: BoxDecoration(
+      color: const Color(0x99281A0C),
+      borderRadius: BorderRadius.circular(10),
+    ),
+    child: Text.rich(
+      g.goalRevealed
+          ? TextSpan(
+              children: [
+                for (final (c, l) in goalParts) ...[
+                  itemSpan(c, l, 16),
+                  TextSpan(
+                    text: g.goalDelivered.contains((c, l)) ? '✅ ' : '⬜ ',
+                  ),
+                ],
+              ],
+            )
+          : TextSpan(text: '${g.act}막 ${g.actProgress}/$storiesPerAct'),
+      style: const TextStyle(color: Color(0xFFFFE9B0), fontSize: 11),
+    ),
+  );
+
+  /// 1막·2막을 마치면 나오는 생성기 열기.
+  Chain? _unlockChain(ForestGame g) => g.act == 1 && g.actComplete
+      ? Chain.flower
+      : g.act == 2 && g.actComplete
+      ? Chain.stone
+      : null;
+
+  Widget _unlockPill(ForestGame g, Chain chain) {
+    final spec = generators[chain]!;
+    final ready = g.unlockBlocker(chain) == null;
+    return GestureDetector(
+      onTap: () => _unlock(chain),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(6, 4, 12, 4),
+        decoration: BoxDecoration(
+          color: ready ? const Color(0xFFFFD45C) : _paper,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: _woodDark, width: 2),
+          boxShadow: const [BoxShadow(color: _woodDark, offset: Offset(0, 3))],
+        ),
+        child: Text.rich(
+          TextSpan(
+            style: const TextStyle(
+              color: _ink,
+              fontSize: 13,
+              fontWeight: FontWeight.bold,
+            ),
+            children: [
+              WidgetSpan(
+                alignment: PlaceholderAlignment.middle,
+                child: generatorImage(chain, 26),
+              ),
+              TextSpan(text: ' ${spec.name} 열기  '),
+              resSpan(Res.leaf, spec.leafCost, 16),
+              if (spec.logCost > 0) itemSpan(Chain.wood, 3, 18),
+              if (spec.logCost > 0) TextSpan(text: '×${spec.logCost}'),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// 아래 버튼 줄: 지도, 판매, 생성기(가운데 큰 버튼), 융합, 연구소.
+  Widget _dock(ForestGame g, _Drag? drag) {
+    final sellHot = drag != null && _overSell(drag.global);
+    final sellable = drag?.piece is ItemPiece;
+    final next = g.nextLabThreshold;
+    final labProgress = next == null
+        ? 1.0
+        : (g.labResearch / next).clamp(0.0, 1.0);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(10, 0, 10, 14),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceAround,
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          _dockButton(
+            label: '지도',
+            onTap: () => setState(() => _onMap = true),
+            child: const Icon(
+              Icons.map_rounded,
+              size: 34,
+              color: Color(0xFFFFE9B0),
+            ),
+          ),
+          _dockButton(
+            key: _sellKey,
+            label: sellable ? '여기에 판매' : '판매',
+            color: sellHot
+                ? const Color(0xFFE07A5F)
+                : sellable
+                ? const Color(0xFF9A5A3A)
+                : null,
+            child: resIcon(Res.coin, 38),
+          ),
+          _dockButton(
+            label: '생성기',
+            big: true,
+            onTap: _openShop,
+            child: generatorImage(Chain.wood, 54),
+          ),
+          _dockButton(
+            label: '융합',
+            onTap: _openFusion,
+            locked: !g.fusionUnlocked,
+            child: Image.asset('assets/ui/menu_fusion.png', width: 40),
+          ),
+          _dockButton(
+            label: '연구소',
+            onTap: _openLab,
+            badge: 'Lv${g.labLevel}',
+            progress: labProgress,
+            child: Image.asset('assets/items/lab.png', width: 42),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _dockButton({
+    Key? key,
+    required String label,
+    required Widget child,
+    VoidCallback? onTap,
+    bool big = false,
+    bool locked = false,
+    Color? color,
+    String? badge,
+    double? progress,
+  }) {
+    final side = big ? 70.0 : 56.0;
+    Widget face = child;
+    if (locked) {
+      face = Opacity(
+        opacity: 0.5,
+        child: ColorFiltered(
+          colorFilter: const ColorFilter.matrix([
+            0.33, 0.33, 0.33, 0, 0, //
+            0.33, 0.33, 0.33, 0, 0, //
+            0.33, 0.33, 0.33, 0, 0, //
+            0, 0, 0, 1, 0,
+          ]),
+          child: child,
+        ),
+      );
+    }
+    // 손가락이 닿는 순간 누른 것으로 본다 (앱 화면이 터치를 취소해도 빠지지 않게).
+    return Listener(
+      behavior: HitTestBehavior.opaque,
+      onPointerDown: onTap == null
+          ? null
+          : (e) {
+              if (_dockFingers.down(e.pointer)) onTap();
+            },
+      onPointerUp: (e) => _dockFingers.up(e.pointer),
+      onPointerCancel: (e) => _dockFingers.up(e.pointer),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          AnimatedContainer(
+            key: key,
+            duration: const Duration(milliseconds: 120),
+            width: side,
+            height: side,
+            decoration: BoxDecoration(
+              color: color,
+              gradient: color != null
+                  ? null
+                  : big
+                  ? const RadialGradient(
+                      center: Alignment(0, -0.3),
+                      colors: [Color(0xFFFFE58A), Color(0xFFE8A72A)],
+                    )
+                  : _wood,
+              borderRadius: BorderRadius.circular(big ? side / 2 : 18),
+              border: Border.all(color: _woodDark, width: 3),
+              boxShadow: const [
+                BoxShadow(color: _woodDark, offset: Offset(0, 4)),
+              ],
+            ),
+            child: Stack(
+              clipBehavior: Clip.none,
+              alignment: Alignment.center,
+              children: [
+                face,
+                if (locked)
+                  const Positioned(
+                    right: 2,
+                    top: 1,
+                    child: Text('🔒', style: TextStyle(fontSize: 12)),
+                  ),
+                if (badge != null)
+                  Positioned(
+                    right: -8,
+                    top: -8,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 5),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF7B4FB8),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: Colors.white, width: 1.5),
+                      ),
+                      child: Text(
+                        badge,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 10,
+                          height: 1.35,
+                        ),
+                      ),
+                    ),
+                  ),
+                if (progress != null)
+                  Positioned(
+                    left: 6,
+                    right: 6,
+                    bottom: 4,
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(3),
+                      child: LinearProgressIndicator(
+                        value: progress,
+                        minHeight: 5,
+                        backgroundColor: const Color(0xFF3A2A18),
+                        color: const Color(0xFFB48CFF),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 5),
+          Text(
+            label,
+            style: const TextStyle(
+              color: Color(0xFFFFF6DC),
+              fontSize: 11,
+              fontWeight: FontWeight.bold,
+              shadows: [Shadow(blurRadius: 2)],
             ),
           ),
         ],
@@ -1122,141 +1865,6 @@ class _GameScreenState extends State<GameScreen> {
     );
   }
 
-  Widget _hud(ForestGame g) {
-    final next = g.untilNextEnergy(DateTime.now());
-    String fmt(Duration d) =>
-        '${d.inMinutes}:${(d.inSeconds % 60).toString().padLeft(2, '0')}';
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(4, 4, 4, 0),
-          child: Hud(
-            energy: g.energy,
-            maxEnergy: g.energyCap,
-            nextEnergy: next == null ? null : fmt(next),
-            leaves: g.leaves,
-            coins: g.coins,
-            onMenu: _menu,
-            theme: _theme,
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(12, 2, 12, 4),
-          child: Row(
-            children: [
-              GestureDetector(
-                onTap: () => setState(() => _onMap = true),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 3,
-                  ),
-                  decoration: BoxDecoration(
-                    color: _Ui.panel,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: _Ui.gold),
-                  ),
-                  child: const Text(
-                    '지도',
-                    style: TextStyle(color: Color(0xFFFFE9B0), fontSize: 12),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 6),
-              Flexible(child: _progressChip(g)),
-              const SizedBox(width: 6),
-              Flexible(child: _labChip(g)),
-              if (g.furnaceTeased || g.stone > 0) ...[
-                const SizedBox(width: 6),
-                Text(
-                  '🪨 ${g.stone}',
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: Color(0xFFFFE9B0),
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  /// 동굴 앞: 요정(3막부터 드워프도)이 말풍선으로 대사를 하고 부탁을 하나씩 한다.
-  /// 가운데에는 숲의 이음돌. 2막 끝에 바위 아래에서 드러나고, 첫 융합을 바치면 다시 빛난다.
-  Widget _cave(ForestGame g) {
-    return LayoutBuilder(
-      builder: (context, c) {
-        final w = c.maxWidth, h = c.maxHeight;
-        final line = g.scene.firstOrNull;
-        final order = g.orders.firstOrNull;
-        final speaker =
-            line?.speaker ??
-            (order?.template.isStory == true
-                ? order!.template.speaker
-                : Speaker.fairy);
-        return Stack(
-          clipBehavior: Clip.none,
-          children: [
-            if (g.furnaceTeased)
-              Positioned(
-                left: w * 0.5 - w * 0.07,
-                top: h * 0.66,
-                child: _ieumdol(w * 0.14, lit: g.won),
-              ),
-            Positioned(
-              left: w * 0.03,
-              bottom: 0,
-              height: h * 0.44,
-              child: _wiggle(
-                Image.asset(
-                  'assets/cast/fairy_bust.png',
-                  fit: BoxFit.contain,
-                  filterQuality: FilterQuality.medium,
-                ),
-                active: speaker == Speaker.fairy,
-              ),
-            ),
-            if (line != null)
-              Positioned(
-                right: 0,
-                bottom: 0,
-                height: h * 0.46,
-                child: _wiggle(
-                  Image.asset(
-                    'assets/cast/scientist_bust.png',
-                    fit: BoxFit.contain,
-                    filterQuality: FilterQuality.medium,
-                  ),
-                  active: speaker == Speaker.scientist,
-                ),
-              ),
-            if (g.furnaceTeased)
-              Positioned(
-                right: w * 0.25,
-                top: h * 0.62,
-                child: _wiggle(
-                  Text('🧔', style: TextStyle(fontSize: w * 0.095)),
-                  active: speaker == Speaker.dwarf,
-                ),
-              ),
-            Positioned(
-              left: w * 0.12,
-              right: w * 0.12,
-              top: 0,
-              child: GestureDetector(
-                onTap: line == null ? null : _advanceScene,
-                child: _bubble(g, line, order, w),
-              ),
-            ),
-          ],
-        );
-      },
-    );
-  }
-
   /// 이음돌 (가칭): 빛을 잃은 고대의 돌.
   Widget _ieumdol(double size, {required bool lit}) => Container(
     width: size,
@@ -1301,498 +1909,95 @@ class _GameScreenState extends State<GameScreen> {
     );
   }
 
-  Widget _bubble(ForestGame g, Line? line, ActiveOrder? order, double w) {
-    final text = TextStyle(
-      color: const Color(0xFF3B2A17),
-      fontSize: w * 0.034,
-      height: 1.3,
-    );
-    final small = text.copyWith(
-      fontSize: w * 0.028,
-      color: const Color(0xFF7A6148),
-    );
-    Widget who(Speaker s) => speakerName[s]!.isEmpty
-        ? const SizedBox.shrink()
-        : Text(
-            speakerName[s]!,
-            style: small.copyWith(
-              fontWeight: FontWeight.bold,
-              color: s == Speaker.dwarf
-                  ? const Color(0xFF8A4B1F)
-                  : const Color(0xFF9B3F86),
-            ),
-          );
-
-    final Widget body;
-    if (line != null) {
-      body = Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          who(line.speaker),
-          Text(
-            line.text,
-            style: line.speaker == Speaker.narrator
-                ? text.copyWith(
-                    fontStyle: FontStyle.italic,
-                    color: const Color(0xFF5A6B4A),
-                  )
-                : text,
-          ),
-          Align(
-            alignment: Alignment.centerRight,
-            child: Text('탭해서 계속 ▶', style: small),
-          ),
-        ],
-      );
-    } else if (g.won) {
-      body = Text('숲의 이음돌이 빛나고 있어요. 다음 이야기: 용광로', style: text);
-    } else if (order == null) {
-      body = Text('지금은 부탁할 게 없어', style: text);
-    } else {
-      final t = order.template;
-      body = Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Row(
-            children: [
-              if (t.isStory) who(t.speaker),
-              if (t.isStory) const SizedBox(width: 6),
-              Expanded(
-                child: Text(
-                  t.isStory ? '📜 ${t.act}-${_storyNo(t)} ${t.title}' : t.title,
-                  style: text.copyWith(fontWeight: FontWeight.bold),
-                ),
-              ),
-              if (!t.isStory)
-                InkWell(
-                  onTap: () {
-                    g.skipOrder();
-                    _say('요정: 그럼 다른 걸 부탁할게');
-                    _changed();
-                  },
-                  child: Padding(
-                    padding: const EdgeInsets.all(2),
-                    child: Icon(
-                      Icons.refresh,
-                      size: w * 0.045,
-                      color: const Color(0xFF8D6A3F),
-                    ),
-                  ),
-                ),
-            ],
-          ),
-          if (t.request != null) Text(t.request!, style: text),
-          SizedBox(height: w * 0.01),
-          Wrap(
-            spacing: w * 0.025,
-            runSpacing: w * 0.008,
-            children: [
-              for (var i = 0; i < t.needs.length; i++)
-                Text.rich(
-                  TextSpan(
-                    children: [
-                      itemSpan(t.needs[i].chain, t.needs[i].level, w * 0.07),
-                      TextSpan(
-                        text:
-                            ' ${itemName(t.needs[i].chain, t.needs[i].level)} '
-                            '${order.delivered[i]}/${t.needs[i].count}',
-                      ),
-                    ],
-                  ),
-                  style: text.copyWith(
-                    fontWeight: FontWeight.w600,
-                    color: order.delivered[i] >= t.needs[i].count
-                        ? const Color(0xFF3C8A2E)
-                        : null,
-                  ),
-                ),
-            ],
-          ),
-          SizedBox(height: w * 0.006),
-          Text.rich(
-            TextSpan(
-              style: small,
-              children: [
-                const TextSpan(text: '보상 '),
-                ..._rewardSpans(t, w * 0.036),
-                const TextSpan(text: '· 보드 위 요정에게 가져다줘'),
-              ],
-            ),
-          ),
-          // 연구소 Lv2부터 받는 두 번째 주문 (한 줄로).
-          for (final (i, o) in g.orders.indexed.skip(1))
-            Row(
-              children: [
-                Expanded(
-                  child: Text.rich(
-                    TextSpan(
-                      style: small.copyWith(fontWeight: FontWeight.w600),
-                      children: [
-                        TextSpan(text: '＋ ${o.template.title}: '),
-                        for (var k = 0; k < o.template.needs.length; k++) ...[
-                          itemSpan(
-                            o.template.needs[k].chain,
-                            o.template.needs[k].level,
-                            w * 0.05,
-                          ),
-                          TextSpan(
-                            text:
-                                '${o.delivered[k]}/${o.template.needs[k].count} ',
-                          ),
-                        ],
-                        ..._rewardSpans(o.template, w * 0.03),
-                      ],
-                    ),
-                  ),
-                ),
-                if (!o.template.isStory)
-                  InkWell(
-                    onTap: () {
-                      g.skipOrder(i);
-                      _changed();
-                    },
-                    child: Icon(
-                      Icons.refresh,
-                      size: w * 0.04,
-                      color: const Color(0xFF8D6A3F),
-                    ),
-                  ),
-              ],
-            ),
-        ],
-      );
-    }
-    // 말하는 이에 따라 말풍선 그림(소현 제공)과 꼬리가 바뀐다. 모서리 장식은 그대로 두고 가운데만 늘린다.
-    final speaker =
-        line?.speaker ??
-        (order?.template.isStory == true
-            ? order!.template.speaker
-            : Speaker.fairy);
-    if (speaker == Speaker.scientist) {
-      // 과학자 말풍선 (assets/ui/bubble_lab*.png, 틀 825x780 + 꼬리 따로).
-      // 꼬리는 오른쪽 아래 과학자 쪽, 틀 아래 테두리 뒤로 살짝 숨긴다.
-      const art = 4.5;
-      return Stack(
-        clipBehavior: Clip.none,
-        children: [
-          Positioned(
-            right: w * 0.09,
-            bottom: -125 / art + 14,
-            width: 130 / art,
-            height: 125 / art,
-            child: Image.asset(
-              'assets/ui/bubble_lab_tail_r.png',
-              filterQuality: FilterQuality.medium,
-            ),
-          ),
-          const Positioned.fill(
-            child: NineSlice(
-              asset: 'assets/ui/bubble_lab.png',
-              centerSlice: Rect.fromLTRB(180, 300, 680, 690),
-              scale: art,
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              175 / art,
-              165 / art,
-              140 / art,
-              80 / art,
-            ),
-            child: body,
-          ),
-        ],
-      );
-    }
-    // 숲 말풍선 (assets/ui/bubble_*.png, 1033x380). 꼬리는 말하는 쪽:
-    // 요정(왼쪽 상체)은 왼쪽, 드워프는 오른쪽, 해설·드래곤 목소리는 꼬리 없음.
-    const art = 3.5; // 그림 px → 화면 논리 px 비율
-    final asset = switch (speaker) {
-      Speaker.fairy => 'assets/ui/bubble_left.png',
-      Speaker.dwarf => 'assets/ui/bubble_right.png',
-      _ => 'assets/ui/bubble_none.png',
-    };
-    return Stack(
-      children: [
-        Positioned.fill(
-          child: NineSlice(
-            asset: asset,
-            centerSlice: const Rect.fromLTRB(200, 165, 830, 205),
-            scale: art,
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-            70 / art,
-            100 / art,
-            60 / art,
-            150 / art,
-          ),
-          child: body,
-        ),
-      ],
-    );
-  }
-
   static int _storyNo(OrderTemplate t) =>
       storyOrders.indexOf(t) - (t.act - 1) * storiesPerAct + 1;
-
-  /// 연구소 칩: 레벨, 연구 데이터, 정령 생산. 탭하면 연구소 정보.
-  Widget _labChip(ForestGame g) => GestureDetector(
-    onTap: _openLab,
-    child: Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        color: _Ui.panel,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFB58CE0)),
-      ),
-      child: Text(
-        '🔬Lv${g.labLevel} ${g.labResearch}${g.nextLabThreshold == null ? '' : '/${g.nextLabThreshold}'}'
-        ' · ⚡+${_num(g.powerPerTick)}/10분',
-        style: const TextStyle(color: Color(0xFFFFE9B0), fontSize: 12),
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-      ),
-    ),
-  );
-
-  /// 상단 진행 칩: 3막을 마치기 전엔 막 진행도, 그 뒤엔 첫 융합 재료.
-  Widget _progressChip(ForestGame g) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-    decoration: BoxDecoration(
-      color: _Ui.panel,
-      borderRadius: BorderRadius.circular(12),
-      border: Border.all(color: _Ui.gold.withValues(alpha: 0.7)),
-    ),
-    child: Text.rich(
-      g.goalRevealed
-          ? TextSpan(
-              children: [
-                const TextSpan(text: '첫 융합 '),
-                for (final (c, l) in goalParts) ...[
-                  itemSpan(c, l, 20),
-                  TextSpan(
-                    text: g.goalDelivered.contains((c, l)) ? '✅ ' : '⬜ ',
-                  ),
-                ],
-              ],
-            )
-          : TextSpan(
-              text:
-                  '${g.act}막 ${actTitles[g.act - 1]} ${g.actProgress}/$storiesPerAct',
-            ),
-      style: const TextStyle(color: Color(0xFFFFE9B0), fontSize: 12),
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-    ),
-  );
-
-  Widget _bottomBar(ForestGame g, _Drag? drag) {
-    final sellHot = drag != null && _overSell(drag.global);
-    final sellable = drag?.piece is ItemPiece;
-    Widget unlockButton(Chain chain) {
-      final spec = generators[chain]!;
-      final cost = Text.rich(
-        TextSpan(
-          style: const TextStyle(fontSize: 10.5),
-          children: [
-            resSpan(Res.leaf, spec.leafCost, 13),
-            if (spec.logCost > 0) const TextSpan(text: '+ '),
-            if (spec.logCost > 0) itemSpan(Chain.wood, 3, 14),
-            if (spec.logCost > 0) TextSpan(text: '정령${spec.logCost}'),
-          ],
-        ),
-      );
-      final ready = g.unlockBlocker(chain) == null;
-      return Padding(
-        padding: const EdgeInsets.only(left: 6),
-        child: FilledButton.tonal(
-          style: FilledButton.styleFrom(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-            backgroundColor: ready ? const Color(0xFFFFD45C) : null,
-            foregroundColor: ready ? const Color(0xFF3B2A17) : null,
-          ),
-          onPressed: () => _unlock(chain),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  generatorImage(chain, 18),
-                  Text(
-                    ' ${spec.name} 열기',
-                    style: const TextStyle(fontSize: 12),
-                  ),
-                ],
-              ),
-              cost,
-            ],
-          ),
-        ),
-      );
-    }
-
-    return Container(
-      padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Color(0x00000000), Color(0x99000000)],
-        ),
-      ),
-      child: Row(
-        children: [
-          AnimatedContainer(
-            key: _sellKey,
-            duration: const Duration(milliseconds: 120),
-            width: 76,
-            height: 52,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: sellHot
-                  ? const Color(0xFFE07A5F)
-                  : sellable
-                  ? const Color(0xFF7A4A3A)
-                  : _Ui.panel,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: _Ui.gold, width: 1.5),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                resIcon(Res.coin, 18),
-                Text(
-                  sellable ? '여기 놓으면 판매' : '판매',
-                  style: const TextStyle(
-                    fontSize: 11,
-                    color: Color(0xFFFFE9B0),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          _fusionButton(g),
-          const SizedBox(width: 6),
-          FilledButton.tonal(
-            style: FilledButton.styleFrom(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-            ),
-            onPressed: _openShop,
-            child: const Text('생성기', style: TextStyle(fontSize: 12)),
-          ),
-          const Spacer(),
-          if (g.act == 1 && g.actComplete) unlockButton(Chain.flower),
-          if (g.act == 2 && g.actComplete) unlockButton(Chain.stone),
-          if (g.unlockedGenerators.length == Chain.values.length)
-            Text(
-              '머지 ${g.mergeCount}번',
-              style: const TextStyle(color: Colors.white60),
-            ),
-        ],
-      ),
-    );
-  }
-
-  /// 융합 메뉴 버튼 (소현 제공 플라스크). 잠겨 있으면 흑백에 자물쇠.
-  Widget _fusionButton(ForestGame g) {
-    final open = g.fusionUnlocked;
-    Widget flask = Image.asset(
-      'assets/ui/menu_fusion.png',
-      width: 32,
-      height: 32,
-      filterQuality: FilterQuality.medium,
-    );
-    if (!open) {
-      flask = Opacity(
-        opacity: 0.55,
-        child: ColorFiltered(
-          colorFilter: const ColorFilter.matrix([
-            0.33, 0.33, 0.33, 0, 0, //
-            0.33, 0.33, 0.33, 0, 0, //
-            0.33, 0.33, 0.33, 0, 0, //
-            0, 0, 0, 1, 0,
-          ]),
-          child: flask,
-        ),
-      );
-    }
-    return GestureDetector(
-      onTap: _openFusion,
-      child: Container(
-        width: 60,
-        height: 52,
-        decoration: BoxDecoration(
-          color: open ? const Color(0xE64A3466) : _Ui.panel,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: open ? const Color(0xFFB58CE0) : _Ui.gold,
-            width: 1.5,
-          ),
-        ),
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                flask,
-                Text(
-                  '융합',
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: open ? Colors.white : const Color(0xB3FFE9B0),
-                  ),
-                ),
-              ],
-            ),
-            if (!open)
-              const Positioned(
-                right: 4,
-                top: 3,
-                child: Text('🔒', style: TextStyle(fontSize: 11)),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
 }
 
 /// 화면 공용 색 (상단 금빛 프레임에 맞춘다).
 abstract final class _Ui {
   static const night = Color(0xFF16200F);
-  static const gold = Color(0xFFC9963B);
-  static const panel = Color(0xD92A1D12);
 }
 
-/// 화면 전체 배경: 보드 그림을 크게 흐려 깔고 위·아래를 살짝 어둡게.
 class _Backdrop extends StatelessWidget {
   const _Backdrop();
 
-  /// 보드 그림 맨 위 하늘색과 맨 아래 땅색을 화면 끝까지 이어, 한 장의 그림처럼 보이게 한다.
+  /// 화면 전체: 위는 하늘, 그 아래는 풀밭 (동굴 그림이 그 위에 얹힌다).
   @override
   Widget build(BuildContext context) => const DecoratedBox(
     decoration: BoxDecoration(
-      gradient: LinearGradient(
-        begin: Alignment.topCenter,
-        end: Alignment.bottomCenter,
-        colors: [
-          Color(0xFF9CC3DF), // 하늘
-          Color(0xFFC3D7E2),
-          Color(0xFFC3D7E2),
-          Color(0xFF7A9A4E), // 동굴 옆 풀밭
-          Color(0xFF857265), // 보드 테두리 돌
-          Color(0xFF6E5D54),
-          Color(0xFF2E2424), // 땅
-        ],
-        stops: [0, 0.12, 0.26, 0.33, 0.37, 0.85, 1],
+      gradient: RadialGradient(
+        center: Alignment(0, -0.2),
+        radius: 1.2,
+        colors: [Color(0xFF79A84A), Color(0xFF5D8A3A), Color(0xFF3D5F27)],
+        stops: [0, 0.45, 1],
       ),
     ),
   );
+}
+
+/// 위쪽 동굴 장면 그림. 아래는 풀밭색으로 녹인다.
+class _CaveBackdrop extends StatelessWidget {
+  const _CaveBackdrop();
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    fit: StackFit.expand,
+    children: [
+      Image.asset(
+        BoardArt.caveImage,
+        fit: BoxFit.cover,
+        alignment: Alignment.bottomCenter,
+        filterQuality: FilterQuality.medium,
+      ),
+      const DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0x00000000), Color(0x00000000), Color(0xFF5D8A3A)],
+            stops: [0, 0.72, 1],
+          ),
+        ),
+      ),
+    ],
+  );
+}
+
+/// 말풍선: 종이색 둥근 상자와 아래 꼬리.
+class _SpeechPainter extends CustomPainter {
+  _SpeechPainter({this.tail});
+  final double? tail;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const tailH = 7.0;
+    final body = RRect.fromRectAndRadius(
+      Rect.fromLTWH(0, 0, size.width, size.height - tailH),
+      const Radius.circular(14),
+    );
+    final path = Path()..addRRect(body);
+    if (tail != null) {
+      final x = (size.width * tail!).clamp(16.0, size.width - 16);
+      path
+        ..moveTo(x - 7, size.height - tailH - 1)
+        ..lineTo(x, size.height)
+        ..lineTo(x + 7, size.height - tailH - 1)
+        ..close();
+    }
+    canvas.drawPath(
+      path.shift(const Offset(0, 3)),
+      Paint()..color = const Color(0xFF8D6A3F),
+    );
+    canvas.drawPath(path, Paint()..color = const Color(0xFFFFF4DC));
+    canvas.drawPath(
+      path,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2
+        ..color = const Color(0xFF8D6A3F),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_SpeechPainter old) => old.tail != tail;
 }
