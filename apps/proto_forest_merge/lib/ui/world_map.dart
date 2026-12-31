@@ -53,7 +53,10 @@ class _WorldMapViewState extends State<WorldMapView>
 
   int _line = 0;
 
-  bool get _intro => !widget.game.labArrived;
+  /// 이미 본 사람이 "인트로 다시 보기"로 다시 트는 중.
+  bool _replaying = false;
+
+  bool get _intro => !widget.game.labArrived || _replaying;
 
   @override
   void initState() {
@@ -79,7 +82,17 @@ class _WorldMapViewState extends State<WorldMapView>
       return;
     }
     if (_drop.isAnimating) return;
+    _replaying = false;
     widget.onArrived();
+  }
+
+  void _replay() {
+    setState(() {
+      _replaying = true;
+      _line = 0;
+      _drop.value = 0;
+      _shake.value = 0;
+    });
   }
 
   @override
@@ -128,116 +141,139 @@ class _WorldMapViewState extends State<WorldMapView>
             final shake = sin(_shake.value * pi * 6) * (1 - _shake.value) * 8;
             final fall = Curves.bounceOut.transform(_drop.value);
             final labTop = lab.translate(0, -h * 0.6 * (1 - fall));
-            return Transform.translate(
-              offset: Offset(shake, 0),
-              child: Stack(
-                clipBehavior: Clip.hardEdge,
-                children: [
-                  Positioned.fill(
-                    child: CustomPaint(
-                      painter: _MapPainter(
-                        forest: forest,
-                        lab: lab,
-                        furnace: furnace,
-                        landed: landed && _drop.value >= 1,
-                        furnaceOpen: g.nextRegionOpen,
+            return GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              // 인트로 중에는 화면 어디를 눌러도 다음 장면으로.
+              onTap: _intro ? _next : null,
+              child: Transform.translate(
+                offset: Offset(shake, 0),
+                child: Stack(
+                  clipBehavior: Clip.hardEdge,
+                  children: [
+                    Positioned.fill(
+                      child: CustomPaint(
+                        painter: _MapPainter(
+                          forest: forest,
+                          lab: lab,
+                          furnace: furnace,
+                          landed: landed && _drop.value >= 1,
+                          furnaceOpen: g.nextRegionOpen,
+                        ),
                       ),
                     ),
-                  ),
-                  Positioned(
-                    top: s * 0.03,
-                    left: 0,
-                    right: 0,
-                    child: Text(
-                      '월드 지도',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: s * 0.07,
-                        fontWeight: FontWeight.bold,
-                        color: const Color(0xFF4A3520),
+                    Positioned(
+                      top: s * 0.03,
+                      left: 0,
+                      right: 0,
+                      child: Text(
+                        '월드 지도',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: s * 0.07,
+                          fontWeight: FontWeight.bold,
+                          color: const Color(0xFF4A3520),
+                        ),
                       ),
                     ),
-                  ),
-                  region(
-                    center: furnace,
-                    size: s * 0.26,
-                    dim: !g.nextRegionOpen,
-                    label: '용광로',
-                    sub: g.nextRegionOpen ? '길이 열렸어요' : '연구소 Lv6에서 열려요',
-                    onTap: _intro
-                        ? null
-                        : () => widget.onSay(
-                            g.nextRegionOpen
-                                ? '용광로로 가는 길이 열렸어요 · 다음 이야기는 준비 중이에요'
-                                : '연구소가 Lv6이 되면 용광로로 가는 길이 열려요',
-                          ),
-                    child: Image.asset(
-                      'assets/energy/ring_furnace.png',
-                      fit: BoxFit.contain,
-                    ),
-                  ),
-                  region(
-                    center: forest,
-                    size: s * (0.34 + (landed ? 0.02 * _pulse.value : 0)),
-                    label: '숲',
-                    sub: landed ? '눌러서 들어가기' : null,
-                    onTap: _intro ? null : widget.onEnterForest,
-                    child: Stack(
-                      alignment: Alignment.center,
-                      children: [
-                        Positioned(
-                          left: 0,
-                          bottom: 0,
-                          width: s * 0.2,
-                          child: Image.asset('assets/items/wood_7.png'),
-                        ),
-                        Positioned(
-                          right: 0,
-                          top: 0,
-                          width: s * 0.16,
-                          child: Image.asset('assets/items/flower_6.png'),
-                        ),
-                        Positioned(
-                          right: s * 0.02,
-                          bottom: 0,
-                          width: s * 0.13,
-                          child: Image.asset('assets/items/stone_5.png'),
-                        ),
-                      ],
-                    ),
-                  ),
-                  if (_drop.value > 0 || !_intro)
                     region(
-                      center: labTop,
-                      size: s * 0.28,
-                      label: '연구소 Lv${g.labLevel}',
-                      sub: g.fusionOn ? '융합 장치 켜짐' : '전력이 꺼져 있어요',
-                      onTap: _intro ? null : widget.onOpenLab,
+                      center: furnace,
+                      size: s * 0.26,
+                      dim: !g.nextRegionOpen,
+                      label: '용광로',
+                      sub: g.nextRegionOpen ? '길이 열렸어요' : '연구소 Lv6에서 열려요',
+                      onTap: _intro
+                          ? null
+                          : () => widget.onSay(
+                              g.nextRegionOpen
+                                  ? '용광로로 가는 길이 열렸어요 · 다음 이야기는 준비 중이에요'
+                                  : '연구소가 Lv6이 되면 용광로로 가는 길이 열려요',
+                            ),
                       child: Image.asset(
-                        'assets/items/lab.png',
+                        'assets/energy/ring_furnace.png',
                         fit: BoxFit.contain,
                       ),
                     ),
-                  if (_intro)
-                    Positioned(
-                      left: s * 0.04,
-                      right: s * 0.04,
-                      bottom: s * 0.04,
-                      child: _introBubble(s),
-                    )
-                  else
-                    Positioned(
-                      left: 0,
-                      right: 0,
-                      bottom: s * 0.05,
-                      child: Center(
-                        child: FilledButton(
-                          onPressed: widget.onEnterForest,
-                          child: const Text('숲으로 들어가기'),
-                        ),
+                    region(
+                      center: forest,
+                      size: s * (0.34 + (landed ? 0.02 * _pulse.value : 0)),
+                      label: '숲',
+                      sub: _intro ? null : '눌러서 들어가기',
+                      onTap: _intro ? null : widget.onEnterForest,
+                      child: Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          Positioned(
+                            left: 0,
+                            bottom: 0,
+                            width: s * 0.2,
+                            child: Image.asset('assets/items/wood_7.png'),
+                          ),
+                          Positioned(
+                            right: 0,
+                            top: 0,
+                            width: s * 0.16,
+                            child: Image.asset('assets/items/flower_6.png'),
+                          ),
+                          Positioned(
+                            right: s * 0.02,
+                            bottom: 0,
+                            width: s * 0.13,
+                            child: Image.asset('assets/items/stone_5.png'),
+                          ),
+                        ],
                       ),
                     ),
-                ],
+                    if (_drop.value > 0 || !_intro)
+                      region(
+                        center: labTop,
+                        size: s * 0.28,
+                        label: '연구소 Lv${g.labLevel}',
+                        sub: g.fusionOn ? '융합 장치 켜짐' : '전력이 꺼져 있어요',
+                        onTap: _intro ? null : widget.onOpenLab,
+                        child: Image.asset(
+                          'assets/items/lab.png',
+                          fit: BoxFit.contain,
+                        ),
+                      ),
+                    if (_intro && _line < mapIntroScene.length - 1)
+                      Positioned(
+                        left: lab.dx - s * 0.3,
+                        top: lab.dy - s * 0.42,
+                        width: s * 0.6,
+                        height: s * 0.6,
+                        child: IgnorePointer(child: _vignette(s)),
+                      ),
+                    if (_intro)
+                      Positioned(
+                        left: s * 0.04,
+                        right: s * 0.04,
+                        bottom: s * 0.04,
+                        child: _introBubble(s),
+                      )
+                    else
+                      Positioned(
+                        left: 0,
+                        right: 0,
+                        bottom: s * 0.05,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            FilledButton(
+                              onPressed: widget.onEnterForest,
+                              child: const Text('숲으로 들어가기'),
+                            ),
+                            TextButton(
+                              onPressed: _replay,
+                              style: TextButton.styleFrom(
+                                foregroundColor: const Color(0xFF4A3520),
+                              ),
+                              child: const Text('인트로 다시 보기'),
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
               ),
             );
           },
@@ -276,11 +312,57 @@ class _WorldMapViewState extends State<WorldMapView>
     ),
   );
 
+  /// 인트로 그림: 첫 줄은 과학자가 보라 시약 두 병을 섞고, 둘째 줄은 소환의 빛.
+  /// 셋째 줄(연구소가 떨어짐)은 지도 위 연구소 그림이 맡는다.
+  Widget _vignette(double s) {
+    final t = _pulse.value;
+    if (_line == 0) {
+      return Stack(
+        alignment: Alignment.center,
+        children: [
+          Positioned(
+            bottom: 0,
+            height: s * 0.42,
+            child: Image.asset('assets/cast/scientist_bust.png'),
+          ),
+          for (final side in [-1.0, 1.0])
+            Positioned(
+              left: s * 0.3 + side * s * (0.13 - 0.05 * t) - s * 0.06,
+              top: s * 0.04,
+              width: s * 0.12,
+              child: Transform.rotate(
+                angle: -side * (0.2 + 0.25 * t),
+                child: Image.asset('assets/items/reagent_purple.png'),
+              ),
+            ),
+        ],
+      );
+    }
+    return Center(
+      child: Container(
+        width: s * (0.3 + 0.25 * t),
+        height: s * (0.3 + 0.25 * t),
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          gradient: RadialGradient(
+            colors: [
+              Colors.white,
+              const Color(0xFFE6C8FF).withValues(alpha: 0.8),
+              const Color(0x00B98AFF),
+            ],
+          ),
+        ),
+        alignment: Alignment.center,
+        child: Text('✨', style: TextStyle(fontSize: s * 0.1)),
+      ),
+    );
+  }
+
   Widget _introBubble(double s) {
     final line = mapIntroScene[_line];
     final who = speakerName[line.speaker]!;
-    return GestureDetector(
-      onTap: _next,
+    return KeyedSubtree(
+      key: ValueKey('intro-line-$_line'),
       child: Container(
         padding: EdgeInsets.all(s * 0.035),
         decoration: BoxDecoration(

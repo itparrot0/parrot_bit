@@ -178,3 +178,19 @@ const List<Line> finaleScene = [
 
 OrderTemplate orderById(String id) =>
     [...storyOrders, ...dailyOrders].firstWhere((t) => t.id == id);
+
+/// 지금 판의 모든 대사 문장. 예전 판 저장에 남은 대사를 거를 때 쓴다.
+final Set<String> currentStoryLines = {
+  for (final l in [
+    ...mapIntroScene,
+    ...introScene,
+    ...labLevelUpScene,
+    ...rainbowScene,
+    ...blackReagentScene,
+    ...fusionScene,
+    ...finaleScene,
+    for (final s in unlockScenes.values) ...s,
+    for (final t in storyOrders) ...t.done,
+  ])
+    l.text,
+};

@@ -1039,9 +1039,14 @@ class ForestGame {
         (k, v) =>
             g.generatorsBought[Chain.values.byName(k as String)] = v as int,
       );
-      for (final l in json['scene']! as List) {
-        final [sp, text] = l as List;
-        g.scene.add(Line(Speaker.values.byName(sp as String), text as String));
+      final saved = [
+        for (final l in json['scene']! as List)
+          if (l case [final String sp, final String text])
+            Line(Speaker.values.byName(sp), text),
+      ];
+      // 예전 판에서 저장한 긴 대사는 버린다 (대사를 줄인 뒤에도 옛 문장이 뜨지 않게).
+      if (saved.every((l) => currentStoryLines.contains(l.text))) {
+        g.scene.addAll(saved);
       }
       for (final f in json['freed']! as List) {
         final [col, row] = f as List;

@@ -167,6 +167,14 @@ class _GameScreenState extends State<GameScreen> {
     super.dispose();
   }
 
+  void _advanceScene() {
+    final g = _game;
+    if (g == null || g.scene.isEmpty) return;
+    g.advanceScene();
+    _changed();
+    if (g.scene.isEmpty && g.won) _showWin();
+  }
+
   void _changed() {
     setState(() {});
     final g = _game;
@@ -871,33 +879,47 @@ class _GameScreenState extends State<GameScreen> {
                       children: [
                         _hud(g),
                         Expanded(
-                          child: GestureDetector(
-                            behavior: HitTestBehavior.opaque,
-                            onTapUp: (d) => _onTap(d.globalPosition),
-                            onPanDown: (d) => _downAt = d.globalPosition,
-                            onPanStart: _onPanStart,
-                            onPanUpdate: _onPanUpdate,
-                            onPanEnd: _onPanEnd,
-                            child: Align(
-                              alignment: Alignment.bottomCenter,
-                              child: BoardView(
-                                key: _boardKey,
-                                game: g,
-                                auraCenter: auraCenter,
-                                dragFrom: drag?.from,
-                                hidden: {
-                                  for (final f in _flights)
-                                    if (f.hide != null) f.hide!,
-                                },
-                                hover: hover,
-                                hoverOk: hoverOk,
-                                popPos: _popPos,
-                                popTick: _popTick,
-                                selected: _selected,
-                                cave: _cave(g),
-                                fairyPose: _fairyPose,
+                          child: Stack(
+                            children: [
+                              Positioned.fill(
+                                child: GestureDetector(
+                                  behavior: HitTestBehavior.opaque,
+                                  onTapUp: (d) => _onTap(d.globalPosition),
+                                  onPanDown: (d) => _downAt = d.globalPosition,
+                                  onPanStart: _onPanStart,
+                                  onPanUpdate: _onPanUpdate,
+                                  onPanEnd: _onPanEnd,
+                                  child: Align(
+                                    alignment: Alignment.bottomCenter,
+                                    child: BoardView(
+                                      key: _boardKey,
+                                      game: g,
+                                      auraCenter: auraCenter,
+                                      dragFrom: drag?.from,
+                                      hidden: {
+                                        for (final f in _flights)
+                                          if (f.hide != null) f.hide!,
+                                      },
+                                      hover: hover,
+                                      hoverOk: hoverOk,
+                                      popPos: _popPos,
+                                      popTick: _popTick,
+                                      selected: _selected,
+                                      cave: _cave(g),
+                                      fairyPose: _fairyPose,
+                                    ),
+                                  ),
+                                ),
                               ),
-                            ),
+                              // 대사 중에는 보드 어디를 눌러도 다음 대사로 (말풍선만 누르지 않아도 된다).
+                              if (g.scene.isNotEmpty)
+                                Positioned.fill(
+                                  child: GestureDetector(
+                                    behavior: HitTestBehavior.opaque,
+                                    onTap: _advanceScene,
+                                  ),
+                                ),
+                            ],
                           ),
                         ),
                         _bottomBar(g, drag),
@@ -1137,13 +1159,7 @@ class _GameScreenState extends State<GameScreen> {
               right: w * 0.12,
               top: 0,
               child: GestureDetector(
-                onTap: line == null
-                    ? null
-                    : () {
-                        g.advanceScene();
-                        _changed();
-                        if (g.scene.isEmpty && g.won) _showWin();
-                      },
+                onTap: line == null ? null : _advanceScene,
                 child: _bubble(g, line, order, w),
               ),
             ),

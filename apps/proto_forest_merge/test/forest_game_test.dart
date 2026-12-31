@@ -791,4 +791,14 @@ void main() {
       expect(o.request!.length, lessThanOrEqualTo(30), reason: o.id);
     }
   });
+
+  test('예전 판 저장에 남은 긴 대사는 불러올 때 버린다', () {
+    final g = ForestGame(random: Random(1), intro: true);
+    final json = g.toJson();
+    expect(ForestGame.fromJson(json)!.scene.length, introScene.length);
+    json['scene'] = [
+      ['narrator', '한밤의 연구실. 과학자가 양손에 보라색 시약 두 병을 들고 있다.'],
+    ];
+    expect(ForestGame.fromJson(json)!.scene, isEmpty);
+  });
 }

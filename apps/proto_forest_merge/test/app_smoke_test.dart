@@ -128,6 +128,57 @@ void main() {
     await tester.pump(const Duration(seconds: 5)); // 안내 문구 타이머
   });
 
+  testWidgets('인트로는 말풍선이 아닌 곳을 눌러도 넘어가고, 다시 볼 수 있다', (tester) async {
+    tester.view.physicalSize = const Size(390 * 3, 844 * 3);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+
+    final game = ForestGame(random: Random(1), intro: true);
+    final repo = SaveRepository(InMemoryKeyValueStore());
+    await tester.pumpWidget(
+      MaterialApp(
+        home: GameScreen(repository: repo, initial: game),
+      ),
+    );
+    await tester.pump();
+    // 지도 가운데 빈 곳 (말풍선 밖)을 누른다.
+    const empty = Offset(195, 560);
+    for (var i = 0; i < mapIntroScene.length - 1; i++) {
+      expect(find.text(mapIntroScene[i].text), findsOneWidget);
+      await tester.tapAt(empty);
+      await tester.pump();
+    }
+    await tester.pump(const Duration(seconds: 2));
+    expect(find.text(mapIntroScene.last.text), findsOneWidget);
+    await tester.tapAt(empty);
+    await tester.pump();
+    expect(game.labArrived, isTrue);
+
+    // 숲의 첫 대사도 보드를 누르면 넘어가고, 그동안 보드는 움직이지 않는다.
+    final cells = Map.of(game.cells);
+    for (final l in introScene) {
+      expect(find.text(l.text), findsOneWidget);
+      await tester.tapAt(const Offset(195, 600));
+      await tester.pump();
+    }
+    expect(game.scene, isEmpty);
+    expect(game.cells, cells);
+
+    // 지도에서 인트로 다시 보기.
+    await tester.tap(find.text('지도'));
+    await tester.pump();
+    await tester.tap(find.text('인트로 다시 보기'));
+    await tester.pump();
+    expect(find.text(mapIntroScene.first.text), findsOneWidget);
+    for (var i = 0; i < mapIntroScene.length; i++) {
+      await tester.tapAt(empty);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 2));
+    }
+    expect(find.text('월드 지도'), findsNothing);
+    await tester.pump(const Duration(seconds: 5));
+  });
+
   testWidgets('정령은 얼굴이 있고, 붙은 정령 사이에 균사 실이 그려진다', (tester) async {
     tester.view.physicalSize = const Size(390 * 3, 844 * 3);
     tester.view.devicePixelRatio = 3;
