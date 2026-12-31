@@ -731,4 +731,24 @@ void main() {
   test('연구소 Lv2는 꼬마 정령 5마리면 된다 (첫 세션 안에 레벨업)', () {
     expect(labLevelThresholds[1], lessThanOrEqualTo(5 * spiritResearchOf(3)));
   });
+
+  test('첫 정령이 깨어나면 과학자가 두 역할을, 정령이 둘이 되면 균사를 한 번씩 알려 준다', () {
+    final g = place(newGame(), {
+      (col: 1, row: 4): 'i:wood:2',
+      (col: 2, row: 4): 'i:wood:2',
+      (col: 3, row: 3): 'i:flower:2',
+      (col: 4, row: 3): 'i:flower:2',
+    });
+    g.scene.clear();
+    g.drop((col: 1, row: 4), (col: 2, row: 4));
+    expect(g.spiritIntroShown, isTrue);
+    expect(g.scene.map((l) => l.text), contains(firstSpiritScene.last.text));
+    expect(g.myceliumHintShown, isFalse);
+    g.scene.clear();
+    g.drop((col: 3, row: 3), (col: 4, row: 3));
+    expect(g.scene.single.text, myceliumScene.single.text);
+    expect(g.myceliumHintShown, isTrue);
+    final h = ForestGame.fromJson(g.toJson())!;
+    expect(h.spiritIntroShown && h.myceliumHintShown, isTrue);
+  });
 }

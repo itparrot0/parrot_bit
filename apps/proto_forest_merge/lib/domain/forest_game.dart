@@ -315,6 +315,10 @@ class ForestGame {
   /// 월드 지도에서 연구소가 숲 옆에 떨어지는 장면을 봤나.
   bool labArrived = false;
 
+  /// 첫 정령 장면과 균사 안내를 보여 줬나 (한 번씩).
+  bool spiritIntroShown = false;
+  bool myceliumHintShown = false;
+
   /// 연구소 Lv6: 월드 지도에 다음 지역(용광로)으로 가는 길이 열린다.
   bool get nextRegionOpen => labLevel >= labLevelThresholds.length;
 
@@ -670,6 +674,16 @@ class ForestGame {
     _cells[to] = result;
     mergeCount++;
     if (unlocked) freed.add(to);
+    if (result.isSpirit && !spiritIntroShown) {
+      spiritIntroShown = true;
+      scene.addAll(firstSpiritScene);
+    }
+    if (!myceliumHintShown &&
+        _cells.values.whereType<ItemPiece>().where((i) => i.isSpirit).length >=
+            2) {
+      myceliumHintShown = true;
+      scene.addAll(myceliumScene);
+    }
     return Merged(result, fairyBonus: bonus, unlocked: unlocked);
   }
 
@@ -897,6 +911,8 @@ class ForestGame {
         key.name: value,
     },
     'labArrived': labArrived,
+    'spiritIntroShown': spiritIntroShown,
+    'myceliumHintShown': myceliumHintShown,
     'scene': [
       for (final l in scene) [l.speaker.name, l.text],
     ],
@@ -972,7 +988,9 @@ class ForestGame {
             ..dailyLeft = json['dailyLeft']! as int
             ..rainbowSpawned = json['rainbowSpawned']! as bool
             ..fusionOn = json['fusionOn']! as bool
-            ..labArrived = json['labArrived']! as bool;
+            ..labArrived = json['labArrived']! as bool
+            ..spiritIntroShown = json['spiritIntroShown'] as bool? ?? false
+            ..myceliumHintShown = json['myceliumHintShown'] as bool? ?? false;
       (json['generatorsBought']! as Map).forEach(
         (k, v) =>
             g.generatorsBought[Chain.values.byName(k as String)] = v as int,
