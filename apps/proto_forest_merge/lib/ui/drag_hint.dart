@@ -6,7 +6,8 @@ import 'piece_view.dart';
 /// 글 없는 그림 안내: 손가락이 조각을 [from]에서 [to]로 끌어가는 모습을 되풀이한다.
 ///
 /// - 연구소로 보내기: 정령 위에 ⚡(두면 에너지), 도착하면 연구소 위에 🔬(연구 데이터).
-/// - 정령끼리 붙이기([mycelium]): 도착하면 두 정령 사이에 균사 실이 빛나고 +20%.
+/// - 정령끼리 붙이기: 도착하면 +20%.
+/// - 시약 섞기: 도착하면 ✨. 흑색 시약 붓기: 도착하면 🧪.
 /// 누르는 것을 막지 않는다. 직접 한 번 해 보면 사라진다 ([ForestGame.noteHints]).
 class DragHint extends StatefulWidget {
   const DragHint({
@@ -15,14 +16,14 @@ class DragHint extends StatefulWidget {
     required this.to,
     required this.cell,
     required this.piece,
-    required this.mycelium,
+    required this.kind,
   });
 
   /// 화면 쌓기(Stack) 안 좌표: 칸 가운데.
   final Offset from, to;
   final double cell;
   final Piece piece;
-  final bool mycelium;
+  final HintKind kind;
 
   @override
   State<DragHint> createState() => _DragHintState();
@@ -62,25 +63,24 @@ class _DragHintState extends State<DragHint>
             clipBehavior: Clip.none,
             children: [
               // 출발 칸 위: 두면 만드는 것 (⚡).
-              if (!widget.mycelium)
+              if (widget.kind == HintKind.lab)
                 _icon(widget.from.translate(0, -s * 0.62), '⚡', s, 1 - move),
-              // 도착하면: 연구소 위 🔬, 또는 균사 실과 +20%.
-              if (arrive > 0 && !widget.mycelium)
+              // 도착하면 무엇이 되는지.
+              if (arrive > 0)
                 _icon(
                   widget.to.translate(0, -s * 0.62),
-                  '🔬',
+                  switch (widget.kind) {
+                    HintKind.lab => '🔬',
+                    HintKind.mycelium => '+20%',
+                    HintKind.mix => '✨',
+                    HintKind.fusion => '🧪',
+                  },
                   s,
                   arrive * fade,
                   scale: 0.7 + 0.5 * arrive,
-                ),
-              if (arrive > 0 && widget.mycelium)
-                _icon(
-                  widget.to.translate(0, -s * 0.62),
-                  '+20%',
-                  s,
-                  arrive * fade,
-                  scale: 0.7 + 0.5 * arrive,
-                  color: const Color(0xFFB8F27C),
+                  color: widget.kind == HintKind.mycelium
+                      ? const Color(0xFFB8F27C)
+                      : const Color(0xFFFFF4A0),
                 ),
               // 끌려가는 조각 (반투명).
               Positioned(

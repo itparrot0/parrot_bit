@@ -4,6 +4,9 @@ import 'catalog.dart';
 
 export 'catalog.dart';
 
+/// 그림 안내의 종류: 정령을 연구소로, 정령끼리 붙이기, 시약 섞기, 흑색 시약 붓기.
+enum HintKind { lab, mycelium, mix, fusion }
+
 /// 칸에 놓인 것.
 sealed class Piece {
   const Piece();
@@ -327,12 +330,25 @@ class ForestGame {
 
   /// 지금 보여 줄 그림 안내: 어디서 어디로 끄는지 (없으면 null).
   /// 먼저 정령을 연구소로 보내는 법, 그다음 정령 둘을 붙이는 법.
-  ({Pos from, Pos to, bool mycelium})? get dragHint {
+  ({Pos from, Pos to, HintKind kind})? get dragHint {
+    Pos? find(bool Function(Piece) test) =>
+        _cells.entries.where((e) => test(e.value)).firstOrNull?.key;
+    bool reagent(Piece p, ReagentKind k) => p is ReagentPiece && p.kind == k;
+    final lab = find((p) => p is LabPiece)!;
+    // 시약: 무지개 → 보라로 섞기, 흑색 → 연구소에 붓기 (글 대신 그림으로).
+    final rainbow = find((p) => reagent(p, ReagentKind.rainbow));
+    final purple = find((p) => reagent(p, ReagentKind.purple));
+    if (rainbow != null && purple != null) {
+      return (from: rainbow, to: purple, kind: HintKind.mix);
+    }
+    final black = find((p) => reagent(p, ReagentKind.black));
+    if (black != null && !fusionOn) {
+      return (from: black, to: lab, kind: HintKind.fusion);
+    }
     final spirits = _spiritCells;
     if (spirits.isEmpty) return null;
     if (!spiritIntroShown) {
-      final lab = _cells.entries.firstWhere((e) => e.value is LabPiece).key;
-      return (from: spirits.first, to: lab, mycelium: false);
+      return (from: spirits.first, to: lab, kind: HintKind.lab);
     }
     if (myceliumHintShown || spirits.length < 2) return null;
     if (spirits.any((p) => linkedSpirits(p) > 0)) return null;
@@ -341,7 +357,7 @@ class ForestGame {
       for (final n in _orthogonal(b)) {
         if (_cells[n] != null) continue;
         final a = spirits.firstWhere((p) => p != b);
-        return (from: a, to: n, mycelium: true);
+        return (from: a, to: n, kind: HintKind.mycelium);
       }
     }
     return null;

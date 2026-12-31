@@ -377,7 +377,7 @@ class _GameScreenState extends State<GameScreen> {
         _pose(FairyPose.sparkle);
         _say('🧪 융합 장치가 켜졌어요! 융합 메뉴가 열렸어요');
         _changed();
-      case SentToLab(:final spirit, :final research, :final newLabLevel):
+      case SentToLab(:final research, :final newLabLevel):
         _fly(drag.piece, start, _cellCenter(to!), endScale: 0.2);
         _pop(to);
         _say(
@@ -982,12 +982,12 @@ class _GameScreenState extends State<GameScreen> {
     }
     return Positioned.fill(
       child: DragHint(
-        key: ValueKey('${hint.from}${hint.to}${hint.mycelium}'),
+        key: ValueKey('${hint.from}${hint.to}${hint.kind}'),
         from: root.globalToLocal(from),
         to: root.globalToLocal(to),
         cell: geo.cellW,
         piece: piece,
-        mycelium: hint.mycelium,
+        kind: hint.kind,
       ),
     );
   }

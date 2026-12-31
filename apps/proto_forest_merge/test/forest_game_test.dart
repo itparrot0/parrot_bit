@@ -740,18 +740,55 @@ void main() {
     });
     final scene = g.scene.length;
     final first = g.dragHint!;
-    expect(first.mycelium, isFalse);
+    expect(first.kind, HintKind.lab);
     expect(g.at(first.to), isA<LabPiece>());
     g.noteHints(g.drop((col: 2, row: 3), startLab));
     expect(g.spiritIntroShown, isTrue);
     expect(g.scene.length, scene); // 글 대사는 더 나오지 않는다
 
     final second = g.dragHint!;
-    expect(second.mycelium, isTrue);
+    expect(second.kind, HintKind.mycelium);
     g.noteHints(g.drop(second.from, second.to));
     expect(g.myceliumHintShown, isTrue);
     expect(g.dragHint, isNull);
     final h = ForestGame.fromJson(g.toJson())!;
     expect(h.spiritIntroShown && h.myceliumHintShown, isTrue);
+  });
+
+  test('시약도 그림으로 안내한다: 무지개를 보라에, 흑색을 연구소에', () {
+    final g = place(newGame(), {(col: 1, row: 4): 'r:rainbow'});
+    final mix = g.dragHint!;
+    expect(mix.kind, HintKind.mix);
+    expect(mix.to, startReagent);
+    g.drop(mix.from, mix.to);
+    final pour = g.dragHint!;
+    expect(pour.kind, HintKind.fusion);
+    expect(g.at(pour.to), isA<LabPiece>());
+    g.drop(pour.from, pour.to);
+    expect(g.fusionOn, isTrue);
+    expect(g.dragHint, isNull);
+  });
+
+  test('이야기 글은 짧다: 대사 한 줄 40자 이하, 장면은 3줄 이하', () {
+    final scenes = [
+      mapIntroScene,
+      introScene,
+      labLevelUpScene,
+      rainbowScene,
+      blackReagentScene,
+      fusionScene,
+      finaleScene,
+      ...unlockScenes.values,
+      for (final o in storyOrders) o.done,
+    ];
+    for (final scene in scenes) {
+      expect(scene.length, lessThanOrEqualTo(3));
+      for (final l in scene) {
+        expect(l.text.length, lessThanOrEqualTo(40), reason: l.text);
+      }
+    }
+    for (final o in storyOrders) {
+      expect(o.request!.length, lessThanOrEqualTo(30), reason: o.id);
+    }
   });
 }
