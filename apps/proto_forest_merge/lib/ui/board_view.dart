@@ -6,19 +6,18 @@ import 'piece_view.dart';
 /// 보드판 이미지(`assets/forest/board.webp`, 937×1679) 안에서 6×8 칸이 차지하는 범위 (픽셀).
 /// 이미지를 바꾸면 여기만 고친다.
 abstract final class BoardArt {
-  static const String image = 'assets/forest/board.webp';
+  /// 위쪽 장면 그림 (동굴 앞). 보드 뒤 배경으로 깐다.
+  static const String caveImage = 'assets/forest/cave.webp';
   static const String soilPlain = 'assets/forest/soil_plain.png';
   static const String soilFlower = 'assets/forest/soil_flower.png';
 
+  /// 나무 쟁반 보드 (시안 1, 12-31 소현 님 선택). 단위는 가상의 그림 px.
   static const double width = 937;
-  static const double height = 1679;
-  static const Rect grid = Rect.fromLTRB(72, 580, 863, 1607);
-
-  /// 보드 위 동굴 그림 영역 (요정의 요청·용광로 예고를 띄우는 자리).
-  static const Rect cave = Rect.fromLTRB(0, 0, 937, 548);
-
-  /// 이음돌 자리 (동굴 입구 아래쪽 가운데). 풀린 칸의 빛줄기가 여기로 모인다.
-  static const Offset ieumdol = Offset(468, 414);
+  static const double pad = 30;
+  static const double cellW = (width - pad * 2) / 6;
+  static const double cellH = cellW * 0.974;
+  static const double height = pad * 2 + cellH * 8;
+  static const Rect grid = Rect.fromLTWH(pad, pad, cellW * 6, cellH * 8);
 }
 
 /// 화면 크기에 맞춘 보드 좌표 계산.
@@ -52,13 +51,6 @@ class BoardGeometry {
     final p = (col: col, row: row);
     return ForestGame.inBoard(p) ? p : null;
   }
-
-  Rect get cave => Rect.fromLTRB(
-    BoardArt.cave.left * scale,
-    BoardArt.cave.top * scale,
-    BoardArt.cave.right * scale,
-    BoardArt.cave.bottom * scale,
-  );
 }
 
 /// 보드 그림. 입력은 [GameScreen]이 받아서 넘겨준다.
@@ -74,7 +66,6 @@ class BoardView extends StatelessWidget {
     this.popPos,
     this.popTick = 0,
     this.selected,
-    this.cave,
     this.fairyPose = FairyPose.idle,
   });
 
@@ -92,9 +83,6 @@ class BoardView extends StatelessWidget {
   final Pos? popPos;
   final int popTick;
   final Pos? selected;
-
-  /// 동굴 그림 위에 겹칠 것 (요정의 요청 말풍선 등). 동굴 영역 크기로 놓인다.
-  final Widget? cave;
 
   /// 보드 위 요정의 자세·표정 (축복, 배달 때 잠깐 바뀐다).
   final FairyPose fairyPose;
@@ -123,32 +111,80 @@ class BoardView extends StatelessWidget {
           return Stack(
             clipBehavior: Clip.none,
             children: [
-              // 위 가장자리를 배경 쪽으로 부드럽게 녹인다.
+              // 나무 쟁반.
               Positioned.fill(
-                child: ShaderMask(
-                  blendMode: BlendMode.dstIn,
-                  shaderCallback: (r) => const LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [Color(0x00FFFFFF), Color(0xFFFFFFFF)],
-                    stops: [0, 0.06],
-                  ).createShader(r),
-                  child: Image.asset(
-                    BoardArt.image,
-                    fit: BoxFit.fill,
-                    filterQuality: FilterQuality.medium,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(geo.scale * 60),
+                    gradient: const LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [Color(0xFF8A5A2E), Color(0xFF6B4220)],
+                    ),
+                    border: Border.all(
+                      color: const Color(0xFF3E2410),
+                      width: geo.scale * 8,
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: const Color(0xFF4A2C14),
+                        offset: Offset(0, geo.scale * 26),
+                      ),
+                      BoxShadow(
+                        color: const Color(0x73000000),
+                        offset: Offset(0, geo.scale * 46),
+                        blurRadius: geo.scale * 70,
+                      ),
+                    ],
                   ),
                 ),
               ),
-              if (cave != null)
-                Positioned.fromRect(rect: geo.cave, child: cave!),
+              Positioned.fromRect(
+                rect: geo.grid.inflate(geo.scale * 4),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF4A2C14),
+                    borderRadius: BorderRadius.circular(geo.scale * 40),
+                  ),
+                ),
+              ),
               for (final p in cells) _soil(geo, p, aura, inset),
+              // 균사: 상하좌우로 붙은 정령 사이에 빛나는 실.
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: CustomPaint(
+                    painter: _MyceliumPainter(geo, _myceliumLinks()),
+                  ),
+                ),
+              ),
               for (final p in cells) _cell(geo, p, inset),
             ],
           );
         },
       ),
     );
+  }
+
+  /// 균사로 이어진 정령 쌍 (오른쪽·아래쪽만 봐서 한 번씩).
+  List<(Pos, Pos)> _myceliumLinks() {
+    bool spirit(Pos p) {
+      final q = game.at(p);
+      return q is ItemPiece &&
+          q.isSpirit &&
+          !hidden.contains(p) &&
+          dragFrom != p;
+    }
+
+    return [
+      for (var row = 0; row < boardRows; row++)
+        for (var col = 0; col < boardColumns; col++)
+          if (spirit((col: col, row: row)))
+            for (final n in [
+              (col: col + 1, row: row),
+              (col: col, row: row + 1),
+            ])
+              if (ForestGame.inBoard(n) && spirit(n)) ((col: col, row: row), n),
+    ];
   }
 
   Widget _soil(BoardGeometry geo, Pos p, Set<Pos> aura, double inset) {
@@ -190,6 +226,8 @@ class BoardView extends StatelessWidget {
                   piece: piece,
                   fairyPose: fairyPose,
                   reachable: piece is! LockedPiece || game.isReachable(p),
+                  labLevel: game.labLevel,
+                  linked: game.linkedSpirits(p),
                 ),
               ),
             ),
@@ -266,4 +304,33 @@ class _Sparkle extends StatelessWidget {
       ),
     );
   }
+}
+
+class _MyceliumPainter extends CustomPainter {
+  _MyceliumPainter(this.geo, this.links);
+  final BoardGeometry geo;
+  final List<(Pos, Pos)> links;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final glow = Paint()
+      ..color = const Color(0x668BE07A)
+      ..strokeWidth = geo.cellW * 0.12
+      ..strokeCap = StrokeCap.round
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4);
+    final thread = Paint()
+      ..color = const Color(0xFFD8FFC2)
+      ..strokeWidth = geo.cellW * 0.03
+      ..strokeCap = StrokeCap.round;
+    for (final (a, b) in links) {
+      final pa = geo.cellRect(a).center, pb = geo.cellRect(b).center;
+      canvas.drawLine(pa, pb, glow);
+      canvas.drawLine(pa, pb, thread);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_MyceliumPainter old) =>
+      old.links.length != links.length ||
+      !Iterable.generate(links.length).every((i) => old.links[i] == links[i]);
 }
