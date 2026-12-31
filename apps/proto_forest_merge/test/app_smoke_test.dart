@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:proto_forest_merge/data/save_repository.dart';
 import 'package:proto_forest_merge/domain/forest_game.dart';
 import 'package:proto_forest_merge/ui/game_screen.dart';
+import 'package:proto_forest_merge/web/page_bridge.dart';
 
 void main() {
   testWidgets('보드가 뜨고, 생성기를 탭하면 아이템이 하나 늘어난다', (tester) async {
@@ -28,6 +29,74 @@ void main() {
     await tester.pump();
     expect(game.cells.values.whereType<ItemPiece>().length, before + 1);
     expect(await repo.load(), isNotNull);
+  });
+
+  testWidgets('흔들린 탭과 취소된 터치도 빠지지 않는다', (tester) async {
+    tester.view.physicalSize = const Size(412 * 3, 915 * 3);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+
+    final game = ForestGame(random: Random(1), intro: true);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: GameScreen(
+          repository: SaveRepository(InMemoryKeyValueStore()),
+          initial: game,
+        ),
+      ),
+    );
+    await tester.pump();
+    const at = Offset(206, 560);
+    // 1) 앱 화면이 터치를 가져가 취소돼도 지도 인트로는 넘어간다.
+    var touch = await tester.startGesture(at);
+    await touch.cancel();
+    await tester.pump();
+    expect(find.text(mapIntroScene[1].text), findsOneWidget);
+    // 2) 손가락이 20px 흔들려도 넘어간다.
+    touch = await tester.startGesture(at);
+    await touch.moveBy(const Offset(20, 10));
+    await touch.up();
+    await tester.pump();
+    expect(find.text(mapIntroScene[2].text), findsOneWidget);
+    // 3) 두 손가락이 함께 닿아도 한 줄만 넘긴다 (마지막 줄에서 숲으로).
+    final a = await tester.startGesture(at);
+    final b = await tester.startGesture(at + const Offset(60, 40), pointer: 9);
+    await a.up();
+    await b.up();
+    await tester.pump();
+    expect(game.labArrived, isTrue);
+    expect(game.scene.length, introScene.length);
+    // 4) 숲 대사도 취소된 터치로 넘어간다.
+    touch = await tester.startGesture(const Offset(206, 600));
+    await touch.cancel();
+    await tester.pump();
+    expect(game.scene.length, introScene.length - 1);
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('보드에서 손가락이 조금 흔들린 탭도 생성기 탭으로 받는다', (tester) async {
+    tester.view.physicalSize = const Size(390 * 3, 844 * 3);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+
+    final game = ForestGame(random: Random(1))..labArrived = true;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: GameScreen(
+          repository: SaveRepository(InMemoryKeyValueStore()),
+          initial: game,
+        ),
+      ),
+    );
+    await tester.pump();
+    final before = game.cells.values.whereType<ItemPiece>().length;
+    final gen = tester.getCenter(find.textContaining('탭 '));
+    final touch = await tester.startGesture(gen);
+    await touch.moveBy(const Offset(12, 14));
+    await touch.up();
+    await tester.pump();
+    expect(game.cells.values.whereType<ItemPiece>().length, before + 1);
+    await tester.pump(const Duration(seconds: 5));
   });
 
   testWidgets('융합 메뉴: 잠겨 있으면 안 열리고, 3막을 마치면 레시피가 뜬다', (tester) async {
@@ -227,7 +296,7 @@ void main() {
     await tester.pump();
     expect(g2.labArrived, isTrue);
 
-    // 3) 건너뛰기: 지도 인트로와 숲 대사를 한 번에 끝낸다.
+    // 3) 건너뛰기 (게임 밖 HTML 버튼이 부르는 조작): 지도 인트로와 숲 대사를 한 번에 끝낸다.
     final g3 = ForestGame(random: Random(3), intro: true);
     await tester.pumpWidget(
       MaterialApp(
@@ -239,14 +308,17 @@ void main() {
       ),
     );
     await tester.pump();
-    await tester.tap(find.text('건너뛰기 ▶▶'));
+    IntroControls.current!.skip();
     await tester.pump();
     expect(g3.labArrived, isTrue);
-    expect(g3.scene, isNotEmpty);
-    await tester.tap(find.text('건너뛰기 ▶▶'));
+    expect(g3.scene, isEmpty); // 지도에서 건너뛰면 숲 첫 대사까지 건너뛴다
+    g3.scene.addAll(introScene);
+    IntroControls.current!.next();
+    await tester.pump();
+    expect(g3.scene.length, introScene.length - 1);
+    IntroControls.current!.skip();
     await tester.pump();
     expect(g3.scene, isEmpty);
-    expect(find.text('건너뛰기 ▶▶'), findsNothing);
     await tester.pump(const Duration(seconds: 5));
   });
 

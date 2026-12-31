@@ -10,6 +10,7 @@ import 'hud.dart';
 import 'nine_slice.dart';
 import 'piece_view.dart';
 import 'world_map.dart';
+import '../web/page_bridge.dart';
 
 class GameScreen extends StatefulWidget {
   const GameScreen({super.key, required this.repository, this.initial});
@@ -137,6 +138,7 @@ class _GameScreenState extends State<GameScreen> {
   @override
   void initState() {
     super.initState();
+    exposeIntroControls(IntroControls(next: _outsideNext, skip: _outsideSkip));
     _load();
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
       final g = _game;
@@ -180,6 +182,12 @@ class _GameScreenState extends State<GameScreen> {
         await widget.repository.load() ??
         ForestGame(intro: true);
     g.tick(DateTime.now());
+    // 게임 밖 "인트로 없이 시작" 버튼으로 다시 열었으면 인트로를 건너뛴다.
+    if (takeSkipIntroRequest()) {
+      g.labArrived = true;
+      g.scene.clear();
+      unawaited(widget.repository.save(g));
+    }
     if (mounted) {
       setState(() {
         _game = g;
@@ -198,6 +206,26 @@ class _GameScreenState extends State<GameScreen> {
   /// 보드 그림 위쪽은 HUD 띠 아래까지, 아래쪽은 하단 버튼이 그림 테두리에 살짝 걸치게.
   static const double _boardTop = 66;
   static const double _boardBottom = 34;
+
+  final _sceneFingers = OneLinePerTouch();
+  final _mapKey = GlobalKey<WorldMapViewState>();
+
+  /// HTML 층에서: 한 줄 넘기기.
+  void _outsideNext() {
+    final m = _mapKey.currentState;
+    if (_onMap && m != null && m.inIntro) {
+      m.nextLine();
+    } else if (!_onMap) {
+      _advanceScene();
+    }
+  }
+
+  /// HTML 층에서: 지도 인트로와 대사를 모두 건너뛰기.
+  void _outsideSkip() {
+    final m = _mapKey.currentState;
+    if (_onMap && m != null && m.inIntro) m.skipAll();
+    if (!_onMap) _skipScene();
+  }
 
   void _advanceScene() {
     final g = _game;
@@ -316,7 +344,12 @@ class _GameScreenState extends State<GameScreen> {
     });
   }
 
+  /// 손가락이 조금 흔들려 끌기로 잡혀도 이 거리 안이면 탭으로 본다 (폰에서 탭이 빠지지 않게).
+  static const double _tapWobble = 28;
+  Offset? _panAt;
+
   void _onPanUpdate(DragUpdateDetails d) {
+    _panAt = d.globalPosition;
     final drag = _drag;
     if (drag == null) return;
     setState(() {
@@ -327,6 +360,15 @@ class _GameScreenState extends State<GameScreen> {
 
   void _onPanEnd(DragEndDetails _) {
     final drag = _drag;
+    final down = _downAt, end = _panAt ?? _downAt;
+    _panAt = null;
+    final wobble =
+        down != null && end != null && (end - down).distance < _tapWobble;
+    if (wobble) {
+      if (drag != null) setState(() => _drag = null);
+      _onTap(down);
+      return;
+    }
     if (drag == null) return;
     final g = _game!;
     final start = _ghostCenter(drag.global);
@@ -518,6 +560,7 @@ class _GameScreenState extends State<GameScreen> {
             children: [
               Positioned.fill(
                 child: WorldMapView(
+                  key: _mapKey,
                   game: g,
                   onEnterForest: () => setState(() => _onMap = false),
                   onOpenLab: _openLab,
@@ -894,6 +937,7 @@ class _GameScreenState extends State<GameScreen> {
         : g.fairyPos;
 
     if (_onMap) return _mapScreen(g);
+    reportIntro(active: g.scene.isNotEmpty, line: 'scene${g.scene.length}');
     return Scaffold(
       backgroundColor: _Ui.night,
       body: Stack(
@@ -947,18 +991,16 @@ class _GameScreenState extends State<GameScreen> {
                           // 대사 중에는 보드 어디를 눌러도 다음 대사로 (말풍선만 누르지 않아도 된다).
                           if (g.scene.isNotEmpty)
                             Positioned.fill(
-                              child: GestureDetector(
+                              // 손가락이 닿는 순간 넘긴다: 앱 화면이 터치를 가져가 탭이 취소돼도 빠지지 않게.
+                              child: Listener(
                                 behavior: HitTestBehavior.opaque,
-                                onTap: _advanceScene,
-                              ),
-                            ),
-                          if (g.scene.isNotEmpty)
-                            Positioned(
-                              right: 8,
-                              bottom: 28,
-                              child: FilledButton.tonal(
-                                onPressed: _skipScene,
-                                child: const Text('건너뛰기 ▶▶'),
+                                onPointerDown: (e) {
+                                  if (_sceneFingers.down(e.pointer))
+                                    _advanceScene();
+                                },
+                                onPointerUp: (e) => _sceneFingers.up(e.pointer),
+                                onPointerCancel: (e) =>
+                                    _sceneFingers.up(e.pointer),
                               ),
                             ),
                         ],

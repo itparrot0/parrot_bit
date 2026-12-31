@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import '../domain/forest_game.dart';
+import '../web/page_bridge.dart';
 
 /// 월드 지도 (기획 "세계관 전제: 연구소째 소환").
 ///
@@ -29,10 +30,10 @@ class WorldMapView extends StatefulWidget {
   final void Function(String) onSay;
 
   @override
-  State<WorldMapView> createState() => _WorldMapViewState();
+  State<WorldMapView> createState() => WorldMapViewState();
 }
 
-class _WorldMapViewState extends State<WorldMapView>
+class WorldMapViewState extends State<WorldMapView>
     with TickerProviderStateMixin {
   /// 연구소가 떨어지는 움직임 (0 하늘 → 1 땅).
   late final AnimationController _drop = AnimationController(
@@ -84,6 +85,14 @@ class _WorldMapViewState extends State<WorldMapView>
     if (_intro) _auto = Timer(autoAdvance, _next);
   }
 
+  final _fingers = OneLinePerTouch();
+
+  /// 게임 밖 HTML 층의 버튼·타이머가 부르는 조작.
+  bool get inIntro => _intro;
+  int get line => _line;
+  void nextLine() => _next();
+  void skipAll() => _finish();
+
   void _next() {
     if (!mounted || !_intro) return;
     if (_line < mapIntroScene.length - 1) {
@@ -122,6 +131,7 @@ class _WorldMapViewState extends State<WorldMapView>
 
   @override
   Widget build(BuildContext context) {
+    reportIntro(active: _intro, line: 'map$_line');
     final g = widget.game;
     final landed = !_intro || _line >= mapIntroScene.length - 1;
     return LayoutBuilder(
@@ -166,10 +176,15 @@ class _WorldMapViewState extends State<WorldMapView>
             final shake = sin(_shake.value * pi * 6) * (1 - _shake.value) * 8;
             final fall = Curves.bounceOut.transform(_drop.value);
             final labTop = lab.translate(0, -h * 0.6 * (1 - fall));
-            return GestureDetector(
+            return Listener(
               behavior: HitTestBehavior.opaque,
-              // 인트로 중에는 화면 어디를 눌러도 다음 장면으로.
-              onTap: _intro ? _next : null,
+              // 인트로 중에는 화면 어디든 손가락이 닿는 순간 다음 장면으로.
+              // (탭이 끝나기를 기다리면 앱 화면이 터치를 가져갈 때 빠진다.)
+              onPointerDown: (e) {
+                if (_intro && _fingers.down(e.pointer)) _next();
+              },
+              onPointerUp: (e) => _fingers.up(e.pointer),
+              onPointerCancel: (e) => _fingers.up(e.pointer),
               child: Transform.translate(
                 offset: Offset(shake, 0),
                 child: Stack(
@@ -200,19 +215,6 @@ class _WorldMapViewState extends State<WorldMapView>
                         ),
                       ),
                     ),
-                    if (_intro)
-                      Positioned(
-                        top: s * 0.02,
-                        right: s * 0.02,
-                        child: TextButton(
-                          onPressed: _finish,
-                          style: TextButton.styleFrom(
-                            foregroundColor: const Color(0xFF4A3520),
-                            backgroundColor: const Color(0xCCFFF4DC),
-                          ),
-                          child: const Text('건너뛰기 ▶▶'),
-                        ),
-                      ),
                     region(
                       center: furnace,
                       size: s * 0.26,
@@ -539,4 +541,20 @@ class _MapPainter extends CustomPainter {
       old.landed != landed ||
       old.furnaceOpen != furnaceOpen ||
       old.forest != forest;
+}
+
+/// 손가락이 닿을 때마다 한 번만 넘기도록 센다. 두 손가락이 함께 닿아도 한 줄만 넘긴다.
+/// 떼는 신호가 오지 않은 손가락은 1초가 지나면 잊는다 (그 때문에 멈추지 않게).
+class OneLinePerTouch {
+  final Map<int, Stopwatch> _down = {};
+
+  /// 이 손가락으로 넘겨도 되면 true.
+  bool down(int pointer) {
+    _down.removeWhere((_, w) => w.elapsed > const Duration(seconds: 1));
+    final first = _down.isEmpty;
+    _down[pointer] = Stopwatch()..start();
+    return first;
+  }
+
+  void up(int pointer) => _down.remove(pointer);
 }

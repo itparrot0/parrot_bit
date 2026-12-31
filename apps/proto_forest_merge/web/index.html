@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html>
+<html lang="ko">
 <head>
   <!--
     If you are serving your web app in a path other than the root, change the
@@ -31,6 +31,8 @@
     which is what `SafeArea` is for.
   -->
   <!-- <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"> -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <style>html, body { touch-action: none; overscroll-behavior: none; }</style>
 
   <!-- iOS meta tags & icons -->
   <meta name="mobile-web-app-capable" content="yes">
@@ -45,6 +47,92 @@
   <link rel="manifest" href="manifest.json">
 </head>
 <body>
+  <!-- 게임 밖 HTML 층: 게임 화면이 멈추거나 터치가 빠져도 동작하는 인트로 버튼, 판 번호, 오류 문구. -->
+  <style>
+    #fv-tag { position: fixed; left: 4px; bottom: 2px; z-index: 20; pointer-events: none;
+      font: 10px sans-serif; color: rgba(255,255,255,.75); text-shadow: 0 0 2px #000; }
+    #fv-err { position: fixed; left: 8px; right: 8px; top: 8px; z-index: 21; display: none;
+      padding: 8px 10px; border-radius: 10px; background: #b3261e; color: #fff;
+      font: 13px/1.4 sans-serif; white-space: pre-wrap; word-break: break-all; }
+    #fv-intro { position: fixed; right: 10px; bottom: 96px; z-index: 20; display: none;
+      flex-direction: column; align-items: flex-end; gap: 8px; }
+    #fv-intro button { font: bold 14px sans-serif; padding: 10px 14px; border-radius: 18px;
+      border: 2px solid #8d6a3f; background: rgba(255,244,220,.95); color: #4a3520;
+      touch-action: manipulation; box-shadow: 0 2px 6px rgba(0,0,0,.35); }
+  </style>
+  <div id="fv-tag"></div>
+  <div id="fv-err"></div>
+  <div id="fv-intro">
+    <button id="fv-skip" type="button">건너뛰기 ▶▶</button>
+    <button id="fv-start" type="button">인트로 없이 시작</button>
+  </div>
+  <script>
+    (function () {
+      var TAG = 'dev';
+      var tag = document.getElementById('fv-tag');
+      var err = document.getElementById('fv-err');
+      var box = document.getElementById('fv-intro');
+      tag.textContent = '판 ' + TAG;
+      var shown = 0;
+      window.forestShowError = function (msg) {
+        if (shown++ > 3) return;
+        var line = String(msg || '').split('\n')[0].slice(0, 160);
+        err.textContent = '판 ' + TAG + ' · 오류: ' + line + '\n(이 화면을 캡처해서 보내 주세요)';
+        err.style.display = 'block';
+      };
+      window.addEventListener('error', function (e) { window.forestShowError(e.message); });
+      window.addEventListener('unhandledrejection', function (e) {
+        window.forestShowError(e.reason && e.reason.message ? e.reason.message : e.reason);
+      });
+      // 화면 그리기(WebGL)가 끊기면 알린다.
+      function hookContext(proto) {
+        if (!proto || !proto.getContext) return;
+        var orig = proto.getContext;
+        proto.getContext = function (type) {
+          var ctx = orig.apply(this, arguments);
+          if (ctx && /webgl/.test(String(type)) && !this.__fvHooked) {
+            this.__fvHooked = true;
+            this.addEventListener('webglcontextlost', function () {
+              window.forestShowError('화면 그리기가 끊겼어요 (WebGL context lost)');
+            });
+          }
+          return ctx;
+        };
+      }
+      hookContext(window.HTMLCanvasElement && HTMLCanvasElement.prototype);
+      hookContext(window.OffscreenCanvas && OffscreenCanvas.prototype);
+      // "인트로 없이 시작"으로 다시 연 경우.
+      var skipFlag = /[?&]skipintro=1/.test(location.search);
+      try {
+        if (localStorage.getItem('forest.skipIntro') === '1') skipFlag = true;
+        localStorage.removeItem('forest.skipIntro');
+      } catch (e) {}
+      window.forestSkipRequested = skipFlag;
+      document.getElementById('fv-skip').addEventListener('click', function () {
+        if (window.forestSkip) window.forestSkip();
+      });
+      document.getElementById('fv-start').addEventListener('click', function () {
+        if (window.forestSkip) window.forestSkip();
+        setTimeout(function () {
+          if (!window.forestIntroActive) return;
+          // 게임이 대답하지 않으면 인트로를 건너뛰는 표시를 남기고 다시 연다.
+          try { localStorage.setItem('forest.skipIntro', '1'); } catch (e) {}
+          location.replace(location.pathname + '?skipintro=1');
+        }, 800);
+      });
+      // 버튼 보이기와, 게임 타이머가 멈췄을 때를 위한 자동 넘김 (8초).
+      var lastLine = null, since = Date.now(), started = Date.now();
+      setInterval(function () {
+        var active = window.forestIntroActive === true;
+        // 게임이 15초가 지나도 뜨지 않으면 버튼만이라도 보인다.
+        var booting = window.forestIntroActive === undefined && Date.now() - started > 15000;
+        box.style.display = active || booting ? 'flex' : 'none';
+        if (!active) { lastLine = null; return; }
+        if (window.forestIntroLine !== lastLine) { lastLine = window.forestIntroLine; since = Date.now(); return; }
+        if (Date.now() - since > 8000 && window.forestNext) { since = Date.now(); window.forestNext(); }
+      }, 500);
+    })();
+  </script>
   <!--
     You can customize the "flutter_bootstrap.js" script.
     This is useful to provide a custom configuration to the Flutter loader
