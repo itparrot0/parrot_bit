@@ -315,9 +315,47 @@ class ForestGame {
   /// 월드 지도에서 연구소가 숲 옆에 떨어지는 장면을 봤나.
   bool labArrived = false;
 
-  /// 첫 정령 장면과 균사 안내를 보여 줬나 (한 번씩).
+  /// 그림 안내(글 없이 손가락이 끄는 모습)를 마쳤나. 직접 한 번 해 보면 끝난다.
+  /// [spiritIntroShown]: 정령을 연구소 칸으로 보내기. [myceliumHintShown]: 정령끼리 붙이기.
   bool spiritIntroShown = false;
   bool myceliumHintShown = false;
+
+  List<Pos> get _spiritCells => [
+    for (final MapEntry(key: p, value: v) in _cells.entries)
+      if (v is ItemPiece && v.isSpirit) p,
+  ];
+
+  /// 지금 보여 줄 그림 안내: 어디서 어디로 끄는지 (없으면 null).
+  /// 먼저 정령을 연구소로 보내는 법, 그다음 정령 둘을 붙이는 법.
+  ({Pos from, Pos to, bool mycelium})? get dragHint {
+    final spirits = _spiritCells;
+    if (spirits.isEmpty) return null;
+    if (!spiritIntroShown) {
+      final lab = _cells.entries.firstWhere((e) => e.value is LabPiece).key;
+      return (from: spirits.first, to: lab, mycelium: false);
+    }
+    if (myceliumHintShown || spirits.length < 2) return null;
+    if (spirits.any((p) => linkedSpirits(p) > 0)) return null;
+    // 정령 하나를 다른 정령 옆 빈칸으로 옮기는 모습.
+    for (final b in spirits) {
+      for (final n in _orthogonal(b)) {
+        if (_cells[n] != null) continue;
+        final a = spirits.firstWhere((p) => p != b);
+        return (from: a, to: n, mycelium: true);
+      }
+    }
+    return null;
+  }
+
+  /// 드롭이 끝난 뒤: 안내한 동작을 직접 했으면 그 안내를 끝낸다.
+  void noteHints(DropResult r) {
+    if (r is SentToLab || (r is Delivered && r.item.isSpirit)) {
+      spiritIntroShown = true;
+    }
+    if (spiritIntroShown && _spiritCells.any((p) => linkedSpirits(p) > 0)) {
+      myceliumHintShown = true;
+    }
+  }
 
   /// 연구소 Lv6: 월드 지도에 다음 지역(용광로)으로 가는 길이 열린다.
   bool get nextRegionOpen => labLevel >= labLevelThresholds.length;
@@ -674,16 +712,6 @@ class ForestGame {
     _cells[to] = result;
     mergeCount++;
     if (unlocked) freed.add(to);
-    if (result.isSpirit && !spiritIntroShown) {
-      spiritIntroShown = true;
-      scene.addAll(firstSpiritScene);
-    }
-    if (!myceliumHintShown &&
-        _cells.values.whereType<ItemPiece>().where((i) => i.isSpirit).length >=
-            2) {
-      myceliumHintShown = true;
-      scene.addAll(myceliumScene);
-    }
     return Merged(result, fairyBonus: bonus, unlocked: unlocked);
   }
 

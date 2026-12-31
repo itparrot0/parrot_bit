@@ -58,18 +58,6 @@ const List<Line> introScene = [
   Line(_f, '잃어버린 병은 숲 어딘가에 있을 거야. 숲을 살리다 보면 찾게 될지도.'),
 ];
 
-/// 처음으로 정령이 깨어났을 때 (분석먼저 채널 브랜치 claude/forest-spirits에서 옮김).
-const List<Line> firstSpiritScene = [
-  Line(_n, '2단계 재료 둘이 합쳐지자 작은 얼굴이 눈을 뜬다.'),
-  Line(_s, '이 세계의 재료는 다듬을수록 에너지를 품는군! 정령이 깨어났어!'),
-  Line(_s, '보드에 두면 전력을 만들고, 연구소 칸에 보내면 연구 데이터를 줘. 어느 쪽이 좋을까?'),
-];
-
-/// 보드에 정령이 둘 생겼을 때 (균사 안내, 같은 브랜치에서 옮김).
-const List<Line> myceliumScene = [
-  Line(_s, '정령들이 땅속 균사로 이어져 있어! 상하좌우로 붙여 두면 하나마다 생산 +20%야.'),
-];
-
 /// 연구소가 처음 레벨업했을 때 (한 번).
 const List<Line> labLevelUpScene = [
   Line(_s, '크하하! 이 세계의 에너지 구조가 조금씩 보인다! 연구소가 한 단계 살아났어!'),

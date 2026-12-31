@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../data/save_repository.dart';
 import '../domain/forest_game.dart';
 import 'board_view.dart';
+import 'drag_hint.dart';
 import 'hud.dart';
 import 'nine_slice.dart';
 import 'piece_view.dart';
@@ -244,14 +245,12 @@ class _GameScreenState extends State<GameScreen> {
         );
       case ItemPiece(:final chain, :final level, :final isSpirit):
         setState(() => _selected = p);
-        final next = level < maxLevel
-            ? ' · 2개 합치면 ${itemName(chain, level + 1)}'
-            : ' · 최고 단계';
-        final role = isSpirit
-            ? ' · ⚡${_num(spiritProductionOf(level) * (1 + myceliumBonusPerNeighbor * g.linkedSpirits(p)) * g.conversionRate)}/10분'
-                  ' · 연구소로 보내면 🔬${spiritResearchOf(level)}'
-            : '';
-        _say('${itemName(chain, level)} ($level단계)$next$role');
+        final next = level < maxLevel ? ' → ${itemName(chain, level + 1)}' : '';
+        _say(
+          isSpirit
+              ? '${itemName(chain, level)} · ⚡${_num(spiritProductionOf(level) * (1 + myceliumBonusPerNeighbor * g.linkedSpirits(p)) * g.conversionRate)} · 🔬${spiritResearchOf(level)}'
+              : '${itemName(chain, level)}$next',
+        );
       case FairyPiece():
         _say(
           g.auraActive
@@ -326,6 +325,7 @@ class _GameScreenState extends State<GameScreen> {
 
     final to = _posAtGlobal(drag.global);
     final result = to == null ? const Rejected() : g.drop(drag.from, to);
+    g.noteHints(result);
     switch (result) {
       case Rejected(:final reason):
         snapBack();
@@ -383,7 +383,7 @@ class _GameScreenState extends State<GameScreen> {
         _say(
           newLabLevel != null
               ? '🔬 연구소 Lv$newLabLevel! ${labRewards[newLabLevel - 1]}'
-              : '${spirit.name}이(가) 연구소를 돕고 숲으로 돌아갔어요 · 연구 데이터 +$research',
+              : '🔬 +$research',
         );
         _changed();
       case GeneratorMerged(:final result):
@@ -932,6 +932,7 @@ class _GameScreenState extends State<GameScreen> {
                         ),
                       ),
                     for (final f in _flights) _flightView(f),
+                    if (drag == null && g.scene.isEmpty) _hintView(g),
                     if (drag != null) _dragGhost(g, drag),
                   ],
                 ),
@@ -964,6 +965,31 @@ class _GameScreenState extends State<GameScreen> {
       return a == b.item && g.isReachable(to) && a.level < maxLevel;
     }
     return a is ItemPiece && b is ItemPiece && a == b && a.level < maxLevel;
+  }
+
+  /// 글 없는 그림 안내 (정령을 연구소로, 정령끼리 붙이기).
+  Widget _hintView(ForestGame g) {
+    final hint = g.dragHint;
+    final root = _rootKey.currentContext?.findRenderObject() as RenderBox?;
+    final geo = _geo;
+    if (hint == null || root == null || geo == null) {
+      return const SizedBox.shrink();
+    }
+    final from = _cellCenter(hint.from), to = _cellCenter(hint.to);
+    final piece = g.at(hint.from);
+    if (from == null || to == null || piece == null) {
+      return const SizedBox.shrink();
+    }
+    return Positioned.fill(
+      child: DragHint(
+        key: ValueKey('${hint.from}${hint.to}${hint.mycelium}'),
+        from: root.globalToLocal(from),
+        to: root.globalToLocal(to),
+        cell: geo.cellW,
+        piece: piece,
+        mycelium: hint.mycelium,
+      ),
+    );
   }
 
   Widget _dragGhost(ForestGame g, _Drag drag) {
