@@ -143,7 +143,36 @@ class _GameScreenState extends State<GameScreen> {
       final g = _game;
       if (g == null) return;
       setState(() => g.tick(DateTime.now()));
+      _autoAdvanceScene(g);
     });
+  }
+
+  /// 대사 한 줄을 이만큼 두면 저절로 다음 줄로 (어떤 기기에서도 대사에 갇히지 않게).
+  static const Duration sceneAutoAdvance = Duration(seconds: 6);
+  Line? _sceneLine;
+  int _sceneSeconds = 0; // 1초 타이머가 같은 줄을 본 횟수
+
+  void _autoAdvanceScene(ForestGame g) {
+    final line = g.scene.firstOrNull;
+    if (!identical(line, _sceneLine) || _onMap) {
+      _sceneLine = line;
+      _sceneSeconds = 0;
+      return;
+    }
+    if (line != null && ++_sceneSeconds >= sceneAutoAdvance.inSeconds) {
+      _sceneSeconds = 0;
+      _advanceScene();
+    }
+  }
+
+  void _skipScene() {
+    final g = _game;
+    if (g == null) return;
+    while (g.scene.isNotEmpty) {
+      g.advanceScene();
+    }
+    _changed();
+    if (g.won) _showWin();
   }
 
   Future<void> _load() async {
@@ -917,6 +946,15 @@ class _GameScreenState extends State<GameScreen> {
                                   child: GestureDetector(
                                     behavior: HitTestBehavior.opaque,
                                     onTap: _advanceScene,
+                                  ),
+                                ),
+                              if (g.scene.isNotEmpty)
+                                Positioned(
+                                  right: 8,
+                                  bottom: 8,
+                                  child: FilledButton.tonal(
+                                    onPressed: _skipScene,
+                                    child: const Text('건너뛰기 ▶▶'),
                                   ),
                                 ),
                             ],

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
@@ -62,26 +63,49 @@ class _WorldMapViewState extends State<WorldMapView>
   void initState() {
     super.initState();
     if (!_intro) _drop.value = 1;
+    _armAuto();
   }
 
   @override
   void dispose() {
+    _auto?.cancel();
     _drop.dispose();
     _shake.dispose();
     _pulse.dispose();
     super.dispose();
   }
 
-  Future<void> _next() async {
+  /// 한 줄을 이만큼 두면 저절로 다음 줄로 (어떤 기기에서도 인트로에 갇히지 않게).
+  static const Duration autoAdvance = Duration(seconds: 5);
+  Timer? _auto;
+
+  void _armAuto() {
+    _auto?.cancel();
+    if (_intro) _auto = Timer(autoAdvance, _next);
+  }
+
+  void _next() {
+    if (!mounted || !_intro) return;
     if (_line < mapIntroScene.length - 1) {
       setState(() => _line++);
       if (_line == mapIntroScene.length - 1) {
-        await _drop.forward();
-        await _shake.forward(from: 0);
+        // 애니메이션이 끝나기를 기다리지 않는다: 다음 탭은 언제든 숲으로 간다.
+        _drop.forward().then((_) {
+          if (mounted) _shake.forward(from: 0);
+        });
       }
+      _armAuto();
       return;
     }
-    if (_drop.isAnimating) return;
+    _finish();
+  }
+
+  /// 마지막 줄을 넘기거나 건너뛰기: 연구소를 땅에 두고 숲으로.
+  void _finish() {
+    if (!mounted || !_intro) return;
+    _auto?.cancel();
+    _drop.value = 1;
+    _shake.value = 1;
     _replaying = false;
     widget.onArrived();
   }
@@ -93,6 +117,7 @@ class _WorldMapViewState extends State<WorldMapView>
       _drop.value = 0;
       _shake.value = 0;
     });
+    _armAuto();
   }
 
   @override
@@ -175,6 +200,19 @@ class _WorldMapViewState extends State<WorldMapView>
                         ),
                       ),
                     ),
+                    if (_intro)
+                      Positioned(
+                        top: s * 0.02,
+                        right: s * 0.02,
+                        child: TextButton(
+                          onPressed: _finish,
+                          style: TextButton.styleFrom(
+                            foregroundColor: const Color(0xFF4A3520),
+                            backgroundColor: const Color(0xCCFFF4DC),
+                          ),
+                          child: const Text('건너뛰기 ▶▶'),
+                        ),
+                      ),
                     region(
                       center: furnace,
                       size: s * 0.26,

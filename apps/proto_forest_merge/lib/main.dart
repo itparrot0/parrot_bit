@@ -10,6 +10,12 @@ void main() {
   );
 }
 
+/// 빌드할 때 `--dart-define=BUILD_TAG=...`로 넣는 판 번호.
+const String buildTag = String.fromEnvironment(
+  'BUILD_TAG',
+  defaultValue: 'dev',
+);
+
 class ForestMergeApp extends StatelessWidget {
   const ForestMergeApp({super.key, required this.repository});
 
@@ -30,6 +36,23 @@ class ForestMergeApp extends StatelessWidget {
         scaffoldBackgroundColor: const Color(0xFF243A2A),
       ),
       home: GameScreen(repository: repository),
+      // 화면 구석의 작은 판 번호: 새 판을 보고 있는지 알 수 있게.
+      builder: (context, child) => Stack(
+        children: [
+          ?child,
+          const Positioned(
+            left: 4,
+            bottom: 2,
+            child: IgnorePointer(
+              child: Text(
+                '판 $buildTag',
+                textDirection: TextDirection.ltr,
+                style: TextStyle(fontSize: 10, color: Color(0x99FFFFFF)),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

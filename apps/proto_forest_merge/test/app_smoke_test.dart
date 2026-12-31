@@ -179,6 +179,77 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
   });
 
+  testWidgets('인트로는 누르지 않아도 저절로 넘어가고, 건너뛰기로 바로 끝난다', (tester) async {
+    tester.view.physicalSize = const Size(412 * 3, 915 * 3);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+
+    // 1) 아무것도 누르지 않아도 지도 인트로가 끝나고 숲으로 간다.
+    final game = ForestGame(random: Random(1), intro: true);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: GameScreen(
+          repository: SaveRepository(InMemoryKeyValueStore()),
+          initial: game,
+        ),
+      ),
+    );
+    await tester.pump();
+    for (var i = 0; i < mapIntroScene.length + 1; i++) {
+      await tester.pump(const Duration(seconds: 6));
+    }
+    expect(game.labArrived, isTrue);
+    expect(find.text('월드 지도'), findsNothing);
+    // 숲의 첫 대사도 저절로 넘어간다.
+    for (var i = 0; i < (introScene.length + 1) * 7; i++) {
+      await tester.pump(const Duration(seconds: 1));
+    }
+    expect(game.scene, isEmpty);
+
+    // 2) 연구소가 떨어지는 도중에 눌러도 바로 숲으로 간다.
+    final g2 = ForestGame(random: Random(2), intro: true);
+    await tester.pumpWidget(
+      MaterialApp(
+        key: UniqueKey(),
+        home: GameScreen(
+          repository: SaveRepository(InMemoryKeyValueStore()),
+          initial: g2,
+        ),
+      ),
+    );
+    await tester.pump();
+    for (var i = 0; i < mapIntroScene.length - 1; i++) {
+      await tester.tapAt(const Offset(206, 600));
+      await tester.pump();
+    }
+    await tester.pump(const Duration(milliseconds: 100)); // 떨어지는 중
+    await tester.tapAt(const Offset(206, 600));
+    await tester.pump();
+    expect(g2.labArrived, isTrue);
+
+    // 3) 건너뛰기: 지도 인트로와 숲 대사를 한 번에 끝낸다.
+    final g3 = ForestGame(random: Random(3), intro: true);
+    await tester.pumpWidget(
+      MaterialApp(
+        key: UniqueKey(),
+        home: GameScreen(
+          repository: SaveRepository(InMemoryKeyValueStore()),
+          initial: g3,
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.tap(find.text('건너뛰기 ▶▶'));
+    await tester.pump();
+    expect(g3.labArrived, isTrue);
+    expect(g3.scene, isNotEmpty);
+    await tester.tap(find.text('건너뛰기 ▶▶'));
+    await tester.pump();
+    expect(g3.scene, isEmpty);
+    expect(find.text('건너뛰기 ▶▶'), findsNothing);
+    await tester.pump(const Duration(seconds: 5));
+  });
+
   testWidgets('정령은 얼굴이 있고, 붙은 정령 사이에 균사 실이 그려진다', (tester) async {
     tester.view.physicalSize = const Size(390 * 3, 844 * 3);
     tester.view.devicePixelRatio = 3;
